@@ -1,4 +1,5 @@
-import { CharacterDefSchema, type CharacterDef, type BoneDef } from "@animatic/core";
+import { CharacterDefSchema, createScene, discreteTrack, scalarTrack, type CharacterDef, type BoneDef } from "@animatic/core";
+import { frameToSvg } from "@animatic/render";
 import { z } from "zod";
 
 export interface RigDoctorIssue {
@@ -77,6 +78,13 @@ function roleFor(attrs: Record<string, string>): string | undefined {
   const role = attrs["data-role"] ?? attrs["id"];
   return role && KNOWN_ROLES.has(role) ? role : undefined;
 }
+const DEFAULT_PARENT: Partial<Record<(typeof REQUIRED_ROLES)[number], string>> = {
+  hips: "root", torso: "hips", head: "torso",
+  upperArm_L: "torso", forearm_L: "upperArm_L", hand_L: "forearm_L",
+  upperArm_R: "torso", forearm_R: "upperArm_R", hand_R: "forearm_R",
+  thigh_L: "hips", shin_L: "thigh_L", foot_L: "shin_L",
+  thigh_R: "hips", shin_R: "thigh_R", foot_R: "shin_R",
+};
 function translatedPosition(transform: string | undefined, attrs: Record<string, string>): { x: number; y: number } {
   const m = transform?.match(/translate\(\s*(-?[\d.]+)(?:[\s,]+(-?[\d.]+))?\s*\)/);
   const x = m ? Number(m[1]) : Number(attrs["data-x"] ?? 0);
@@ -104,24 +112,37 @@ export function autoRigSvg(svg: string): AutoRigResult {
     const pos = translatedPosition(attrs["transform"], attrs);
     const length = Number(attrs["data-length"] ?? 0);
     if (!Number.isFinite(length) || length < 0) throw new AutoRigInputError(`Bone layer "${id}" has an invalid data-length.`, "Set data-length to a finite number greater than or equal to zero.");
-    layers.push({ id, role, parent: attrs["data-parent"] || null, ...pos, length, ...(attrs["data-color"] ? { color: attrs["data-color"] } : {}) });
+    layers.push({ id, role, parent: attrs["data-parent"] || DEFAULT_PARENT[role as (typeof REQUIRED_ROLES)[number]] || null, ...pos, length, ...(attrs["data-color"] ? { color: attrs["data-color"] } : {}) });
   }
   if (!layers.length) throw new AutoRigInputError("No bone groups were found.", "Add <g> layers with data-role values such as root, hips, torso, head, upperArm_L, or thigh_R.");
   const roles = new Set<string>();
+  const ids = new Set<string>();
   for (const layer of layers) {
+    if (ids.has(layer.id)) throw new AutoRigInputError(`Bone layer id "${layer.id}" is repeated.`, "Assign a unique id to each bone group and keep data-parent references pointed at the intended id.");
+    ids.add(layer.id);
     if (roles.has(layer.role)) throw new AutoRigInputError(`More than one layer maps to role "${layer.role}".`, "Give each semantic role one SVG group; use child shapes inside that group for its artwork.");
     roles.add(layer.role);
   }
   if (!roles.has("root")) throw new AutoRigInputError("No root role is present.", "Add one group with data-role=\"root\" and no data-parent.");
   const layerById = new Map(layers.map((layer) => [layer.id, layer]));
+  const visited = new Set<string>(), visiting = new Set<string>();
+  const checkParents = (layer: typeof layers[number]): void => {
+    if (visiting.has(layer.id)) throw new AutoRigInputError(`Bone hierarchy cycles at "${layer.id}".`, "Edit data-parent attributes so every chain terminates at the root layer.");
+    if (visited.has(layer.id)) return;
+    visiting.add(layer.id);
+    if (layer.parent) {
+      const parent = layerById.get(layer.parent);
+      if (!parent) throw new AutoRigInputError(`Layer "${layer.id}" names missing parent "${layer.parent}".`, `Add a bone group with id="${layer.parent}" or correct data-parent on "${layer.id}".`);
+      checkParents(parent);
+    }
+    visiting.delete(layer.id);
+    visited.add(layer.id);
+  };
+  for (const layer of layers) checkParents(layer);
   const world = new Map<string, { x: number; y: number }>();
-  const resolve = (layer: typeof layers[number], path = new Set<string>()): { x: number; y: number } => {
+  const resolve = (layer: typeof layers[number]): { x: number; y: number } => {
     const cached = world.get(layer.id);
     if (cached) return cached;
-    if (path.has(layer.id)) throw new AutoRigInputError(`Bone hierarchy cycles at "${layer.id}".`, "Edit data-parent attributes so every chain terminates at the root layer.");
-    path.add(layer.id);
-    const parent = layer.parent ? layerById.get(layer.parent) : undefined;
-    if (layer.parent && !parent) throw new AutoRigInputError(`Layer "${layer.id}" names missing parent "${layer.parent}".`, `Add a bone group with id="${layer.parent}" or correct data-parent on "${layer.id}".`);
     const result = { x: layer.x, y: layer.y };
     world.set(layer.id, result);
     return result;
@@ -140,6 +161,67 @@ export function autoRigSvg(svg: string): AutoRigResult {
   });
   const warnings = layers.length < REQUIRED_ROLES.length ? [`Rig Doctor will report ${REQUIRED_ROLES.length - layers.length} missing required role(s).`] : [];
   return { character: char, warnings };
+}
+
+const SHEET_EMOTIONS: Record<string, Record<string, number>> = {
+  neutral: {},
+  happy: { mouthCornerUp: 0.8, cheekRaise: 0.6, browOuter: 0.25, lidOpen: 0.2 },
+  sad: { browInner: 0.7, mouthCornerDown: 0.7, lidOpen: -0.25 },
+  angry: { browLower: 0.85, lipPress: 0.6, noseWrinkle: 0.35, mouthCornerDown: 0.3 },
+  fear: { browInner: 0.8, browOuter: 0.5, eyeWide: 0.8, pupil: 0.6, mouthCornerDown: 0.25 },
+  disgust: { noseWrinkle: 0.9, browLower: 0.4, mouthCornerDown: 0.5 },
+  smug: { mouthCornerUp: 0.45, lidOpen: -0.2, squint: 0.25 },
+  sleepy: { lidOpen: -0.7, squint: 0.3 },
+  confused: { browInner: 0.6, browOuter: 0.2, mouthCornerDown: 0.35, jawSide: 0.4 },
+  surprise: { browOuter: 0.7, eyeWide: 0.7, lidOpen: 0.5, pupil: 0.5 },
+  excited: { mouthCornerUp: 0.9, cheekRaise: 0.7, browOuter: 0.6, eyeWide: 0.4, pupil: 0.4 },
+  embarrassed: { cheekRaise: 0.9, browInner: 0.45, mouthCornerUp: 0.3, lidOpen: -0.3 },
+};
+export interface CharacterSheetOptions {
+  emotions?: string[];
+  visemes?: string[];
+  columns?: number;
+  cellWidth?: number;
+  cellHeight?: number;
+}
+function xmlEscape(text: string): string { return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+/** Render a deterministic SVG contact sheet for selected expressions and mouth poses. */
+export function characterSheetSvg(character: CharacterDef, options: CharacterSheetOptions = {}): string {
+  const emotions = options.emotions ?? Object.keys(SHEET_EMOTIONS);
+  const visemeSets: Record<string, string[]> = {
+    vis9: ["REST", "MBP", "AI", "E", "O", "U", "FV", "L", "DTS"],
+    vis15: ["REST", "MBP", "AI", "E", "I", "O", "OU", "U", "W", "FV", "L", "TH", "SZ", "R", "DTS"],
+  };
+  const visemes = options.visemes ?? visemeSets[character.mouthSet] ?? visemeSets.vis9!;
+  for (const emotion of emotions) if (!SHEET_EMOTIONS[emotion]) throw new Error(`Unknown sheet emotion "${emotion}". Available: ${Object.keys(SHEET_EMOTIONS).join(", ")}`);
+  const cells = [
+    ...emotions.map((name) => ({ kind: "expression" as const, name })),
+    ...visemes.map((name) => ({ kind: "viseme" as const, name })),
+  ];
+  const columns = Math.max(1, Math.floor(options.columns ?? 5));
+  const cellWidth = Math.max(120, Math.floor(options.cellWidth ?? 240));
+  const cellHeight = Math.max(140, Math.floor(options.cellHeight ?? 230));
+  const width = columns * cellWidth;
+  const height = Math.ceil(cells.length / columns) * cellHeight;
+  const embedded: string[] = [];
+  cells.forEach((cell, index) => {
+    const x = index % columns * cellWidth, y = Math.floor(index / columns) * cellHeight;
+    const scene = createScene({ width: cellWidth, height: cellHeight, fps: 30, duration: 1, background: "#ffffff" });
+    const scale = Math.max(0.25, Math.min(1, 150 / character.height));
+    scene.character("sheet-character", character, { x: cellWidth / 2, y: cellHeight - 18, scaleX: scale, scaleY: scale });
+    if (cell.kind === "expression") {
+      for (const [channel, value] of Object.entries(SHEET_EMOTIONS[cell.name]!)) {
+        scene.addTrack(scalarTrack(`sheet-character.${channel}`, [{ t: 0, v: 0 }, { t: 1, v: value }]) as never);
+      }
+    } else {
+      scene.addTrack(discreteTrack("sheet-character.mouth", [{ t: 0, v: cell.name }]) as never);
+    }
+    const frame = frameToSvg(scene.build(), 1);
+    const inner = frame.slice(frame.indexOf(">") + 1, frame.lastIndexOf("</svg>"));
+    const label = `${cell.kind}: ${cell.name}`;
+    embedded.push(`<g data-sheet-cell="${xmlEscape(label)}"><svg x="${x}" y="${y}" width="${cellWidth}" height="${cellHeight}" viewBox="0 0 ${cellWidth} ${cellHeight}" overflow="hidden">${inner}</svg><text x="${x + cellWidth / 2}" y="${y + cellHeight - 7}" text-anchor="middle" font-family="sans-serif" font-size="13" fill="#111827">${xmlEscape(label)}</text></g>`);
+  });
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${embedded.join("")}</svg>`;
 }
 
 export const CharacterDNASchema = z.object({

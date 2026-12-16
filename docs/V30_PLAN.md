@@ -12,7 +12,7 @@ tests, documentation, and measured output.
 | Order | Work item | Acceptance checks | Status |
 |---|---|---|---|
 | A1 | `packages/autorig`: rig doctor, DNA format, named-layer SVG intake | Valid and invalid fixtures produce deterministic rigs and actionable issue codes; DNA schema round-trips and fingerprints stably; unsupported input is refused with a structured reason | Implemented; 4 focused tests pass; typecheck passes; full suite 177/177 passes |
-| A2 | Auto-rig segmentation and character sheets | A documented pack of SVG fixtures measures success; sheet output covers neutral, emotions, and visemes; deterministic output hashes | Planned |
+| A2 | Auto-rig segmentation and character sheets | A documented pack of SVG fixtures measures success; sheet output covers neutral, emotions, and visemes; deterministic output hashes | In progress: role-based parent inference and full built-in expression/viseme contact sheet are implemented; contour segmentation and 50-character corpus remain open |
 | B | Motion DSL v2, retrieval, optional adapter | 50 prompt compile corpus; invalid adapter results rejected by existing QA | Planned |
 | C | Face/hand v3 and acting critic | focused fixtures for eyelids, fingers/grips, silhouette distinction, emotion, and staging | Planned |
 | D | Lip-sync adapters, language packs, calibration | language corpus scorecards, onset/closure gates, pinned adapter metadata | Planned |
@@ -43,6 +43,10 @@ claim a roadmap exit criterion without running its full measurement.
 - `pnpm exec vitest run tests/autorig.test.ts`: 4 tests passed.
 - `pnpm typecheck`: passed (`tsc --noEmit`).
 - `pnpm test`: 22 files, 177 tests passed in 9.63 seconds.
-- Limitation: this is the named-layer intake foundation. It does not meet the
-  50-character auto-segmentation target or generate character sheets; those
-  remain open in A2.
+- Limitation at the A1 commit: the named-layer intake did not meet the
+  50-character auto-segmentation target or generate character sheets; the
+  sheet generator was added as A2 progress below.
+- A2 progress: `characterSheetSvg` renders all 12 built-in emotions and all
+  visemes for `vis9` or `vis15`; role-based default parent inference is
+  covered by the acceptance test. `pnpm typecheck` and `pnpm test` pass, with
+  22 files / 180 tests. No 50-character segmentation benchmark has been run.

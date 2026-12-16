@@ -3,7 +3,9 @@
 `@animatic/autorig` currently provides three deterministic building blocks:
 
 - `autoRigSvg(svg)`: converts named SVG `<g>` bone layers into a
-  `CharacterDef`. Each layer uses `id`, `data-role`, `data-parent`,
+  `CharacterDef`. Role names may come from IDs or `data-role`; standard
+  humanoid parents are inferred when `data-parent` is omitted. Each layer uses
+  `id`, `data-role`, `data-parent`,
   `data-length`, and `transform="translate(x y)"`. Translation values are
   document-space SVG pixels; generated bone offsets use Animatic's y-up
   coordinates. Each semantic role must occur once, and hierarchy references
@@ -14,14 +16,20 @@
 - Character DNA helpers: validate, stably serialize, parse, and fingerprint a
   character plus personality, voice profile, and metadata. The FNV-1a value is
   a cache fingerprint, not a cryptographic signature.
+- `characterSheetSvg(character)`: renders a deterministic contact sheet with
+  all twelve built-in expression examples and all viseme poses for the
+  character's vis9 or vis15 mouth set. Pass
+  `emotions`, `visemes`, `columns`, `cellWidth`, and `cellHeight` to customize
+  the sheet.
 
 ## Current intake boundary
 
 The importer does not yet segment arbitrary layered art, infer pivots from
-contours, create character sheets, or accept flat raster characters. It uses
-explicit role and parent metadata so the generated skeleton is explainable and
-repeatable. Those capabilities remain v3.0 A2 work. Neural segmentation is
-not required by the core and will remain an optional adapter if added.
+contours, or accept flat raster characters. It uses named groups, authored
+transforms, and conventional role-parent rules so the generated skeleton is
+explainable and repeatable. Those segmentation capabilities remain open v3.0
+A2 work. Neural segmentation is not required by the core and will remain an
+optional adapter if added.
 
 ## Example
 

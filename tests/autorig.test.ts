@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CharacterDefSchema, type CharacterDef } from "@animatic/core";
-import { autoRigSvg, characterDnaFingerprint, createCharacterDNA, doctorRig, parseCharacterDNA, serializeCharacterDNA } from "@animatic/autorig";
+import { autoRigSvg, characterDnaFingerprint, characterSheetSvg, createCharacterDNA, doctorRig, parseCharacterDNA, serializeCharacterDNA } from "@animatic/autorig";
 
 const completeSvg = `<svg xmlns="http://www.w3.org/2000/svg">
   <g id="root" data-role="root" data-length="0" transform="translate(100 200)"/>
@@ -55,7 +55,46 @@ describe("v3 auto-rig foundations", () => {
     expect(characterDnaFingerprint(dna)).toBe(characterDnaFingerprint(parseCharacterDNA(encoded)));
   });
 
+  it("infers standard humanoid parents from SVG role names", () => {
+    const inferred = autoRigSvg(`<svg>
+      <g id="root" transform="translate(50 180)"/>
+      <g id="hips" transform="translate(50 130)"/>
+      <g id="torso" transform="translate(50 90)"/>
+      <g id="head" transform="translate(50 50)"/>
+      <g id="upperArm_L" transform="translate(40 95)"/>
+      <g id="forearm_L" transform="translate(25 95)"/>
+      <g id="hand_L" transform="translate(10 95)"/>
+      <g id="upperArm_R" transform="translate(60 95)"/>
+      <g id="forearm_R" transform="translate(75 95)"/>
+      <g id="hand_R" transform="translate(90 95)"/>
+      <g id="thigh_L" transform="translate(45 135)"/>
+      <g id="shin_L" transform="translate(45 160)"/>
+      <g id="foot_L" transform="translate(45 175)"/>
+      <g id="thigh_R" transform="translate(55 135)"/>
+      <g id="shin_R" transform="translate(55 160)"/>
+      <g id="foot_R" transform="translate(55 175)"/>
+    </svg>`).character;
+    expect(inferred.roles.head).toBe("head");
+    expect(inferred.rig.bones.find((bone) => bone.name === "hand_R")?.parent).toBe("forearm_R");
+    expect(doctorRig(inferred).ok).toBe(true);
+  });
+
+  it("generates a deterministic SVG character sheet with expression and viseme cells", () => {
+    const character = autoRigSvg(completeSvg).character;
+    const a = characterSheetSvg(character);
+    const b = characterSheetSvg(character);
+    expect(a).toBe(b);
+    expect(a.match(/data-sheet-cell=/g)).toHaveLength(21);
+    expect(a).toContain("expression: happy");
+    expect(a).toContain("viseme: MBP");
+    expect(a).toContain("expression: embarrassed");
+  });
+
   it("rejects malformed SVG input with an explicit actionable error", () => {
     expect(() => autoRigSvg("<svg><rect/></svg>")).toThrow(/no bone groups/i);
+  });
+
+  it("rejects cyclic named-bone hierarchies before emitting a rig", () => {
+    expect(() => autoRigSvg(`<svg><g id="root" data-parent="head"/><g id="head" data-parent="root"/></svg>`)).toThrow(/cycles/i);
   });
 });
