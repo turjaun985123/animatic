@@ -5,6 +5,8 @@ import { createExecutor, executorFromScene } from "./tools.js";
 import { PlannerLoop, MockLLMClient, HeuristicLLMClient } from "./planner.js";
 import { summarizeRunLog, formatTraceReport } from "./trace.js";
 import { createPreviewServer } from "./serve.js";
+import { validateManifest, runPluginSandbox, packPlugin, installPluginPack, pluginScaffold } from "./pluginSdk.js";
+import { createApiServer } from "./api.js";
 import { createInterface } from "node:readline";
 import { parseScene } from "@animatic/core";
 
@@ -142,6 +144,64 @@ async function main(argv: string[]): Promise<number> {
       const executor = createExecutor(workDir);
       return await runRepl(executor);
     }
+    case "plugin": {
+      const sub = rest[0];
+      const target = rest[1] && !rest[1].startsWith("--") ? rest[1] : "";
+      if (sub === "init") {
+        if (!target) { console.error("Usage: animatic plugin init <name>"); return 2; }
+        const dir = resolve(workDir, "plugins", target);
+        const scaf = pluginScaffold(target);
+        await mkdir(dir, { recursive: true });
+        await writeFile(join(dir, "plugin.json"), JSON.stringify(scaf.manifest, null, 2) + "\n");
+        await writeFile(join(dir, "index.mjs"), scaf.indexCode);
+        await writeFile(join(dir, "README.md"), scaf.readme);
+        console.log(JSON.stringify({ ok: true, created: dir }));
+        return 0;
+      }
+      if (sub === "test") {
+        if (!target) { console.error("Usage: animatic plugin test <dir>"); return 2; }
+        const dir = resolve(target);
+        const manifest = validateManifest(JSON.parse(await readFile(join(dir, "plugin.json"), "utf8")) as unknown);
+        const code = await readFile(join(dir, "index.mjs"), "utf8");
+        const result = await runPluginSandbox(code, manifest.permissions, { ping: true });
+        console.log(JSON.stringify({ manifest: manifest.name, sandbox: result }, null, 2));
+        return result.ok ? 0 : 1;
+      }
+      if (sub === "pack") {
+        if (!target) { console.error("Usage: animatic plugin pack <dir>"); return 2; }
+        const dir = resolve(target);
+        const pack = await packPlugin(dir);
+        const out = resolve(`${dir}.animatic-plugin.json`);
+        await writeFile(out, JSON.stringify(pack, null, 2));
+        console.log(JSON.stringify({ ok: true, pack: out, name: pack.manifest.name }));
+        return 0;
+      }
+      if (sub === "install") {
+        if (!target) { console.error("Usage: animatic plugin install <pack.json>"); return 2; }
+        const pack = JSON.parse(await readFile(resolve(target), "utf8")) as Awaited<ReturnType<typeof packPlugin>>;
+        const dest = await installPluginPack(pack, join(workDir, ".animatic-plugins"));
+        console.log(JSON.stringify({ ok: true, installed: dest }));
+        return 0;
+      }
+      console.error("Usage: animatic plugin init|test|pack|install ...");
+      return 2;
+    }
+    case "api": {
+      const port = Number(arg(rest, "--port") ?? 8787);
+      const executor = createExecutor(workDir);
+      const { registerPlannerTools } = await import("./planner.js");
+      const { registerV2Tools } = await import("./toolsV2.js");
+      const { registerAudioTools } = await import("./audioTools.js");
+      registerAudioTools(registerV2Tools(registerPlannerTools(executor)));
+      const handle = await createApiServer(executor, { port });
+      console.log(`Animatic API: ${handle.url} (token ${process.env["ANIMATIC_API_TOKEN"] ? "required" : "open"})`);
+      await new Promise<void>((resolvePromise) => {
+        const stop = () => { void handle.close().then(() => resolvePromise()); };
+        process.once("SIGINT", stop);
+        process.once("SIGTERM", stop);
+      });
+      return 0;
+    }
     case "doctor": {
       const executor = createExecutor(workDir);
       const res = await executor.execute("doctor", {});
@@ -209,6 +269,8 @@ async function main(argv: string[]): Promise<number> {
         "  animatic trace report <run.jsonl>",
         "  animatic serve <scene.json> [--port N]",
         "  animatic repl",
+        "  animatic plugin init|test|pack|install ...",
+        "  animatic api [--port N]",
       ].join("\n"));
       return command === undefined ? 2 : 0;
     }

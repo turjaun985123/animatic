@@ -16,3 +16,5 @@ export * from "./roles.js";
 export * from "./toolsV2.js";
 export * from "./toolsV3.js";
 export * from "./audioTools.js";
+export * from "./api.js";
+export * from "./pluginSdk.js";
