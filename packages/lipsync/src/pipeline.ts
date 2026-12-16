@@ -40,7 +40,10 @@ export async function lipSyncFromAudio(audio: DecodedAudio, transcript: string |
   let performance: PerformanceEvent[] = [];
   if (opts.performance !== false) {
     performance = detectPerformance(audio, alignment, transcript);
-    tracks.push(...performanceTracks(charId, performance, { fps: opts.fps ?? 30, headBone: opts.headBone ?? "head" }));
+    const off = opts.speakerOffset ?? 0;
+    const shifted = performance.map((e) => ({ ...e, t: e.t + off, end: e.end !== undefined ? e.end + off : undefined }));
+    tracks.push(...performanceTracks(charId, shifted, { fps: opts.fps ?? 30, headBone: opts.headBone ?? "head" }));
+    performance = shifted;
   }
   const qa = lipSyncQA(audio, mouth.segments, { times: mouth.continuous.times, jaw: mouth.continuous.jaw }, { fps: opts.fps ?? 30 });
   void qaOpts;

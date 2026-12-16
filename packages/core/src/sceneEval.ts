@@ -31,19 +31,67 @@ export interface FrameState {
 }
 export type ChannelMap = Map<string, TrackValue>;
 export function sampleChannels(scene: SceneDocument, t: number): ChannelMap {
+  // Channel resolution across overlapping tracks (sequential actions on one channel):
+  //  1. tracks *within* their key window win (later in array wins; additive adds)
+  //  2. else the last *ended* track holds its final value
+  //  3. else the earliest *upcoming* track holds its initial value
+  // Loop/pingpong tracks stay "within" after their first key.
+  interface Cand { track: Track; value: TrackValue; phase: 0 | 1 | 2; startT: number; order: number }
+  const byTarget = new Map<string, Cand[]>();
+  const clipById = new Map(scene.clips.map((c) => [c.id, c]));
+  scene.tracks.forEach((raw, order) => {
+    const track = raw as unknown as Track;
+    if (!track.keys.length) return;
+    let lt = t;
+    if (track.clipId) {
+      const clip = clipById.get(track.clipId);
+      if (!clip) return;
+      // clip windows: keys are clip-local
+      let start = clip.start;
+      let cur = clip;
+      const seen = new Set<string>();
+      while (cur.parentId && !seen.has(cur.id)) { seen.add(cur.id); const parent = clipById.get(cur.parentId); if (!parent) break; start += parent.start; cur = parent; }
+      lt = t - start;
+    }
+    const keys = track.keys;
+    const startT = keys[0]!.t, endT = keys[keys.length - 1]!.t;
+    const value = evaluateTrack(track, lt);
+    if (value === undefined) return;
+    let phase: 0 | 1 | 2 = lt < startT ? 0 : lt > endT ? 2 : 1;
+    if (phase === 2 && (track.loop === "loop" || track.loop === "pingpong")) phase = 1;
+    const arr = byTarget.get(track.target) ?? [];
+    arr.push({ track, value, phase, startT, order });
+    byTarget.set(track.target, arr);
+  });
   const map: ChannelMap = new Map();
-  for (const { track, localT } of activeTracksAt(scene, t)) {
-    const v = evaluateTrack(track as Track, localT); if (v === undefined) continue;
-    const w = track.weight ?? 1;
-    const prev = map.get(track.target);
-    if (track.blend === "additive" && prev !== undefined) {
-      if (typeof v === "number" && typeof prev === "number") { map.set(track.target, prev + v * w); continue; }
-      if (v && prev && typeof v === "object" && typeof prev === "object" && "x" in v && "x" in prev) {
-        const a = prev as Vec2, b = v as Vec2; map.set(track.target, { x: a.x + b.x * w, y: a.y + b.y * w }); continue;
+  for (const [target, cands] of byTarget) {
+    const within = cands.filter((c) => c.phase === 1);
+    let resolved: TrackValue | undefined;
+    if (within.length) {
+      for (const c of within) {
+        const w = c.track.weight ?? 1;
+        if (c.track.blend === "additive" && resolved !== undefined) {
+          if (typeof c.value === "number" && typeof resolved === "number") { resolved = resolved + c.value * w; continue; }
+          if (c.value && resolved && typeof c.value === "object" && typeof resolved === "object" && "x" in c.value && "x" in resolved) {
+            const a = resolved as Vec2, b = c.value as Vec2; resolved = { x: a.x + b.x * w, y: a.y + b.y * w }; continue;
+          }
+          resolved = c.value; continue;
+        }
+        if (resolved !== undefined && w < 1 && typeof c.value === "number" && typeof resolved === "number") { resolved = resolved + (c.value - resolved) * w; continue; }
+        resolved = c.value;
+      }
+    } else {
+      const ended = cands.filter((c) => c.phase === 2);
+      if (ended.length) {
+        const last = ended[ended.length - 1]!;
+        resolved = last.value;
+      } else {
+        const upcoming = cands.filter((c) => c.phase === 0).sort((a, b) => a.startT - b.startT || a.order - b.order);
+        resolved = upcoming[0]?.value;
+        // additive upcoming tracks do not apply yet
       }
     }
-    if (prev !== undefined && w < 1 && typeof v === "number" && typeof prev === "number") { map.set(track.target, prev + (v - prev) * w); continue; }
-    map.set(track.target, v);
+    if (resolved !== undefined) map.set(target, resolved);
   }
   return map;
 }
@@ -151,12 +199,21 @@ function buildFrameCharacter(node: Extract<SceneNode, { type: "character" }>, ro
     flipX: !!node.flipX, root: applyMat(rootMat, { x: 0, y: 0 }),
   };
 }
+const sceneHashCache = new WeakMap<object, string>();
+function sceneHash(scene: SceneDocument): string {
+  let base = sceneHashCache.get(scene);
+  if (!base) { base = fnv(JSON.stringify(scene)); sceneHashCache.set(scene, base); }
+  // fingerprint cheap structural changes for in-place mutated scene objects
+  let totalKeys = 0;
+  for (const tr of scene.tracks) totalKeys += tr.keys.length;
+  return `${base}:${scene.tracks.length}:${totalKeys}:${scene.dialogue.length}:${scene.nodes.length}`;
+}
 function springOverrides(scene: SceneDocument, node: Extract<SceneNode, { type: "character" }>, _map: ChannelMap, t: number): Map<string, { origin: Vec2; tip: Vec2; rot: number }> {
   void _map;
   const out = new Map<string, { origin: Vec2; tip: Vec2; rot: number }>();
   const def = node.character;
   if (!def.springs || def.springs.length === 0) return out;
-  const sceneKey = fnv(JSON.stringify(scene));
+  const sceneKey = sceneHash(scene);
   def.springs.forEach((spring, si) => {
     const key = `${sceneKey}:${node.id}:${si}`;
     const boneLen = new Map(def.rig.bones.map((b) => [b.name, b.length ?? 0]));

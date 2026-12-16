@@ -32,7 +32,7 @@ function resolveAudio(scene: SceneDocument, opts: RenderVideoOptions): AudioMuxT
   if (opts.audioTracks) return opts.audioTracks;
   const out: AudioMuxTrack[] = [];
   for (const a of scene.audioTracks) out.push({ src: a.src, start: a.start });
-  for (const d of scene.dialogue) if (d.audio) out.push({ src: d.audio, start: d.start + (d.offset ?? 0) });
+  if (!out.length) for (const d of scene.dialogue) if (d.audio) out.push({ src: d.audio, start: d.start + (d.offset ?? 0) });
   return out;
 }
 function audioPath(p: string, baseDir?: string): string {
