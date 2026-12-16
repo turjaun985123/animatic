@@ -1,6 +1,6 @@
 import { clampNum, deg, wrapAngle, smoothstep, type Vec2 } from "@animatic/core";
 import { roleBone, solveTwoBoneIK, type Rig } from "@animatic/rig";
-import { bakeCharacterMotion, resolveFps, resolveIntensity, styleParams, type CharSample, type GenOptions, type MotionOutput } from "./types.js";
+import { bakeCharacterMotion, resolveFps, resolveIntensity, styleParams, personalityFx, type CharSample, type GenOptions, type MotionOutput } from "./types.js";
 
 export interface DistanceProfile { duration: number; distanceAt: (t: number) => number; speedAt: (t: number) => number }
 /** Trapezoidal speed profile (smooth accel/decel) whose integral is exactly `distance`. */
@@ -30,6 +30,8 @@ export type LocomotionKind = "walk" | "run" | "sneak" | "hop";
 export interface LocomotionOptions extends GenOptions {
   distance: number; speed?: number; strideLength?: number;
   direction?: 1 | -1; start?: Vec2; kind?: LocomotionKind;
+  /** Ground heightfield polyline [[x,y],...] in world coords (slopes/stairs). */
+  groundPolyline?: Array<[number, number]>;
 }
 interface Preset { speedF: number; strideLegF: number; bobLegF: number; leanDeg: number; armAmpDeg: number; liftLegF: number; hipFactor: number; elbowDeg: number; crouchDeg: number }
 const PRESETS: Record<LocomotionKind, Preset> = {
@@ -56,9 +58,10 @@ export function locomotion(charId: string, rig: Rig, opts: LocomotionOptions): M
   const hipHalf = (rig.def.params["hipHalf"] as number) ?? H * 0.045;
   const dir = opts.direction ?? 1;
   const start = opts.start ?? { x: 0, y: 0 };
-  const speed = (opts.speed ?? H * P.speedF) * Math.max(0.2, (opts.speed ? 1 : 1));
+  const fx = personalityFx(opts);
+  const speed = (opts.speed ?? H * P.speedF) * fx.speedMul;
   const stepLen = opts.strideLength ?? legLen * P.strideLegF;
-  const intensity = resolveIntensity(opts);
+  const intensity = resolveIntensity(opts) * fx.intensityMul;
   const sp = styleParams(opts.style);
   const profile = distanceProfile(Math.abs(opts.distance), speed);
   const duration = profile.duration / Math.max(0.2, opts.speed && opts.strideLength === undefined ? (opts.speed ? 1 : 1) : 1) * (opts.speed ? 1 : 1);
@@ -73,6 +76,19 @@ export function locomotion(charId: string, rig: Rig, opts: LocomotionOptions): M
     upR: roleBone(rig, "upperArm_R"), foR: roleBone(rig, "forearm_R"),
   };
   const rest = new Map(rig.def.rig.bones.map((b) => [b.name, b.rot ?? 0]));
+  const groundAt = (x: number): number => {
+    const line = opts.groundPolyline;
+    if (!line || !line.length) return start.y;
+    if (x <= line[0]![0]) return line[0]![1];
+    for (let i = 1; i < line.length; i++) {
+      if (x <= line[i]![0]) {
+        const [x0, y0] = line[i - 1]!, [x1, y1] = line[i]!;
+        const u = x1 > x0 ? (x - x0) / (x1 - x0) : 0;
+        return y0 + (y1 - y0) * u;
+      }
+    }
+    return line[line.length - 1]![1];
+  };
   const sample = (t: number): CharSample => {
     const dist = profile.distanceAt(t);
     const phaseSteps = stepLen > 0 ? dist / stepLen : 0;
@@ -85,7 +101,7 @@ export function locomotion(charId: string, rig: Rig, opts: LocomotionOptions): M
       hopY = -legLen * 0.32 * Math.sin(Math.PI * clampNum(u, 0, 1));
       hopSquash = u > 0.85 ? 0.12 * Math.sin((u - 0.85) / 0.15 * Math.PI * 0.5) : 0;
     }
-    const hipsOff = dir * deg(P.leanDeg) * intensity;
+    const hipsOff = dir * deg(P.leanDeg + fx.leanDeg) * intensity;
     const torsoOff = dir * deg(P.crouchDeg) * intensity;
     const fcL0 = footCycle(phaseSteps, 0, stepLen, legLen * P.liftLegF, synced);
     const fcR0 = footCycle(phaseSteps, 0.5, stepLen, legLen * P.liftLegF, synced);
@@ -107,7 +123,7 @@ export function locomotion(charId: string, rig: Rig, opts: LocomotionOptions): M
       let adj = 0;
       for (const fc of [fcL0, fcR0]) {
         if (fc.lift > 0) continue;
-        const d = Math.hypot(dir * fc.along, start.y - hipY);
+        const d = Math.hypot(dir * fc.along, groundAt(rootX + dir * fc.along) - hipY);
         adj = Math.max(adj, d - legLen * 0.999);
       }
       if (adj > 0) { hipY += adj; rootBaseY += adj; }
@@ -122,7 +138,8 @@ export function locomotion(charId: string, rig: Rig, opts: LocomotionOptions): M
     const leg = (side: 0 | 1, thigh: string, shin: string, foot: string, sideSign: number) => {
       const fc = side === 0 ? fcL0 : fcR0;
       const hipJoint: Vec2 = { x: rootX + sideSign * hipHalf, y: hipY };
-      let ankle: Vec2 = { x: hipJoint.x + dir * fc.along, y: start.y - fc.lift + (kind === "hop" ? hopY : 0) };
+      let ankle: Vec2 = { x: hipJoint.x + dir * fc.along, y: 0, };
+      ankle.y = groundAt(ankle.x) - fc.lift + (kind === "hop" ? hopY : 0);
       if (blendB < 1) {
         const endStandX = (dist < totalDist / 2 ? start.x : start.x + dir * totalDist) + sideSign * hipHalf;
         const liftBump = Math.sin(Math.PI * clampNum(blendB, 0, 1)) * Math.min(20, Math.abs(ankle.x - endStandX) * 0.45);
@@ -133,7 +150,17 @@ export function locomotion(charId: string, rig: Rig, opts: LocomotionOptions): M
       pose[thigh] = { rot: wrapAngle(thighLocal - (rest.get(thigh) ?? 0)) };
       const shinLocal = wrapAngle(ik.bAngle - ik.aAngle);
       pose[shin] = { rot: wrapAngle(shinLocal - (rest.get(shin) ?? 0)) };
-      const footWorld = dir > 0 ? 0 : Math.PI;
+      // Foot roll: heel-strike (toe up) -> flat -> toe-off (toe down) in stance; toe-down in swing.
+      const baseFootAngle = dir > 0 ? 0 : Math.PI;
+      let roll = 0;
+      if (fc.lift <= 0 && stepLen > 0) {
+        const stanceU = clampNum(0.5 - fc.along / stepLen, 0, 1);
+        roll = -dir * deg(24) * (1 - smoothstep(0, 0.25, stanceU)) + dir * deg(32) * smoothstep(0.72, 1, stanceU);
+      } else if (stepLen > 0) {
+        const swingU = clampNum(0.5 + fc.along / stepLen, 0, 1);
+        roll = dir * deg(18) * Math.sin(Math.PI * swingU);
+      }
+      const footWorld = baseFootAngle + roll;
       pose[foot] = { rot: wrapAngle(wrapAngle(footWorld - ik.bAngle) - (rest.get(foot) ?? 0)) };
       return ik;
     };

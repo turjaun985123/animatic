@@ -11,8 +11,11 @@ export function drawMouth(ctx: SkiaCtx, fc: FrameCharacter, hasJawTrack: boolean
   const round = hasJawTrack ? fc.mouth.lipRound : geo.round;
   const teeth = Math.max(hasJawTrack ? fc.mouth.teeth : 0, geo.teeth);
   const R = head.radius;
+  const auM = fc.au ?? {};
+  const jawEff = jaw * (1 - (auM["lipPress"] ?? 0) * 0.65);
   const w = R * (0.30 + lipW * 0.5) * (1 - round * 0.5);
-  const c = head.mouthCenter;
+  const cBase = head.mouthCenter;
+  const c = { x: cBase.x + head.right.x * (auM["jawSide"] ?? 0) * R * 0.08, y: cBase.y + head.right.y * (auM["jawSide"] ?? 0) * R * 0.08 };
   ctx.lineCap = "round";
   if (geo.closed && jaw < 0.08) {
     // closed lips: gentle line
@@ -21,7 +24,7 @@ export function drawMouth(ctx: SkiaCtx, fc: FrameCharacter, hasJawTrack: boolean
     limb(ctx, a, b, Math.max(1.5, R * 0.06), fc.colors["line"] ?? "#20242c");
     return;
   }
-  const hgt = R * (0.06 + jaw * 0.34 + round * 0.10);
+  const hgt = R * (0.06 + jawEff * 0.34 + round * 0.10);
   const rot = Math.atan2(head.dir.y, head.dir.x) + Math.PI / 2;
   // mouth interior
   ellipseAt(ctx, c, w, hgt, rot, "#6d213c");
@@ -36,6 +39,17 @@ export function drawMouth(ctx: SkiaCtx, fc: FrameCharacter, hasJawTrack: boolean
   }
   // lip outline
   ellipseAt(ctx, c, w, hgt, rot, undefined, fc.colors["line"] ?? "#20242c", Math.max(1.5, R * 0.05));
+  // mouth-corner action units: small ticks angled up (smile) or down (frown)
+  const cornerUp = auM["mouthCornerUp"] ?? 0;
+  const cornerDown = auM["mouthCornerDown"] ?? 0;
+  if (cornerUp > 0.05 || cornerDown > 0.05) {
+    for (const side of [-1, 1]) {
+      const edge = { x: c.x + head.right.x * side * w, y: c.y + head.right.y * side * w };
+      const lift = (cornerUp - cornerDown) * R * 0.16;
+      const tip = { x: edge.x + head.right.x * side * R * 0.1 + head.dir.x * lift, y: edge.y + head.right.y * side * R * 0.1 + head.dir.y * lift };
+      limb(ctx, edge, tip, Math.max(1.2, R * 0.045), fc.colors["line"] ?? "#20242c");
+    }
+  }
 }
 export function drawFace(ctx: SkiaCtx, fc: FrameCharacter, hasJawTrack: boolean): void {
   const head = fc.head;
@@ -43,13 +57,16 @@ export function drawFace(ctx: SkiaCtx, fc: FrameCharacter, hasJawTrack: boolean)
   const line = fc.colors["line"] ?? "#20242c";
   const blink = Math.min(1, Math.max(0, fc.blink));
   const eyeR = R * 0.09;
+  const au = fc.au ?? {};
+  const openF = Math.max(0, Math.min(1.15, (1 - blink) + (au["lidOpen"] ?? 0) * 0.5 - (au["squint"] ?? 0) * 0.65 + (au["eyeWide"] ?? 0) * 0.45));
+  const pupilMul = 1 + (au["pupil"] ?? 0) * 0.7;
   if (fc.kind !== "stickman") {
     // soft cheek shading (lower-right) + subtle blush, under the features
     const shadeC = { x: head.center.x + head.right.x * R * 0.34 - head.dir.x * R * 0.3, y: head.center.y + head.right.y * R * 0.34 - head.dir.y * R * 0.3 };
     ellipseAt(ctx, shadeC, R * 0.52, R * 0.66, Math.atan2(head.right.y, head.right.x), "rgba(0,0,0,0.10)");
     for (const side of [-1, 1]) {
       const bc2 = { x: head.center.x + head.right.x * side * R * 0.5 - head.dir.x * R * 0.22, y: head.center.y + head.right.y * side * R * 0.5 - head.dir.y * R * 0.22 };
-      ellipseAt(ctx, bc2, R * 0.17, R * 0.11, Math.atan2(head.right.y, head.right.x), "rgba(244,114,182,0.13)");
+      ellipseAt(ctx, bc2, R * 0.17, R * 0.11, Math.atan2(head.right.y, head.right.x), `rgba(244,114,182,${(0.13 + (au["cheekRaise"] ?? 0) * 0.22).toFixed(3)})`);
     }
   }
   // beard: soft mass on lower face behind the mouth (yamdoot / yamraj)
@@ -69,25 +86,40 @@ export function drawFace(ctx: SkiaCtx, fc: FrameCharacter, hasJawTrack: boolean)
   const gazeOffY = { x: head.dir.x * fc.gaze.y * R * 0.10, y: head.dir.y * fc.gaze.y * R * 0.10 };
   for (const [eye, side] of [[head.eyeL, -1], [head.eyeR, 1]] as const) {
     const c = { x: eye.x + gazeOff.x + gazeOffY.x, y: eye.y + gazeOff.y + gazeOffY.y };
-    if (blink > 0.55 || fc.eyeStyle === "closed") {
+    if (openF < 0.25 || fc.eyeStyle === "closed") {
       const a = { x: c.x - head.right.x * eyeR * 1.4, y: c.y - head.right.y * eyeR * 1.4 };
       const b = { x: c.x + head.right.x * eyeR * 1.4, y: c.y + head.right.y * eyeR * 1.4 };
       limb(ctx, a, b, Math.max(1.5, R * 0.05), line);
     } else if (fc.eyeStyle === "oval") {
-      ellipseAt(ctx, eye, R * 0.15, R * 0.19 * (1 - blink * 0.7), Math.atan2(head.right.y, head.right.x), "#ffffff", line, Math.max(1, R * 0.04));
-      circle(ctx, c, eyeR * 0.9 * (1 - blink * 0.5), line);
+      ellipseAt(ctx, eye, R * 0.15, R * 0.19 * (0.3 + 0.7 * openF), Math.atan2(head.right.y, head.right.x), "#ffffff", line, Math.max(1, R * 0.04));
+      circle(ctx, c, eyeR * 0.9 * pupilMul * (0.3 + 0.7 * openF), line);
     } else {
-      circle(ctx, c, eyeR * (1 - blink * 0.75), line);
+      circle(ctx, c, eyeR * pupilMul * (0.25 + 0.75 * openF), line);
     }
     void side;
   }
-  // brows
+  // brows (AU: inner/outer raise, lower)
   const browLen = R * 0.17;
-  for (const browC of [head.browL, head.browR]) {
-    const tilt = (fc.brow - 0.3) * 0.35;
+  const browSides: Array<{ c: { x: number; y: number }; side: number }> = [{ c: head.browL, side: -1 }, { c: head.browR, side: 1 }];
+  for (const { c: browC, side } of browSides) {
+    const tilt = (fc.brow - 0.3) * 0.35 + (au["browInner"] ?? 0) * side * -0.4 + (au["browLower"] ?? 0) * side * 0.3;
     const dx = head.right.x * Math.cos(tilt) - head.dir.x * Math.sin(tilt);
     const dy = head.right.y * Math.cos(tilt) - head.dir.y * Math.sin(tilt);
-    limb(ctx, { x: browC.x - dx * browLen, y: browC.y - dy * browLen }, { x: browC.x + dx * browLen, y: browC.y + dy * browLen }, Math.max(1.5, R * 0.055), fc.colors["hair"] ?? line);
+    const innerUp = ((au["browInner"] ?? 0) * 0.16 - (au["browLower"] ?? 0) * 0.12) * R;
+    const outerUp = ((au["browOuter"] ?? 0) * 0.16 - (au["browLower"] ?? 0) * 0.12) * R;
+    // inner end is toward the nose: for the left brow (side -1) inner is +right end
+    const innerPt = { x: browC.x + dx * browLen * (side < 0 ? 1 : -1) + head.dir.x * innerUp, y: browC.y + dy * browLen * (side < 0 ? 1 : -1) + head.dir.y * innerUp };
+    const outerPt = { x: browC.x - dx * browLen * (side < 0 ? 1 : -1) + head.dir.x * outerUp, y: browC.y - dy * browLen * (side < 0 ? 1 : -1) + head.dir.y * outerUp };
+    limb(ctx, outerPt, innerPt, Math.max(1.5, R * 0.055), fc.colors["hair"] ?? line);
+  }
+  // nose wrinkle: two short diagonal creases between the eyes
+  if ((au["noseWrinkle"] ?? 0) > 0.08) {
+    const wAmt = au["noseWrinkle"]!;
+    for (const side of [-1, 1]) {
+      const base = { x: head.center.x + head.right.x * side * R * 0.09 + head.dir.x * R * 0.02, y: head.center.y + head.right.y * side * R * 0.09 + head.dir.y * R * 0.02 };
+      const tip = { x: base.x + head.right.x * side * R * 0.1 * wAmt - head.dir.x * R * 0.12 * wAmt, y: base.y + head.right.y * side * R * 0.1 * wAmt - head.dir.y * R * 0.12 * wAmt };
+      limb(ctx, base, tip, Math.max(1, R * 0.035), line);
+    }
   }
   drawMouth(ctx, fc, hasJawTrack);
 }
@@ -130,6 +162,12 @@ export function drawCharacter(ctx: SkiaCtx, node: FrameNode, hasJawTrack: boolea
     if (up && fo) limb(ctx, up.origin, fo.origin, width, upperColor, shade);
     if (fo && ha) limb(ctx, fo.origin, ha.origin, width * 0.9, foreColor, shade);
     if (ha) circle(ctx, ha.tip, width * 0.75, fc.kind === "stickman" ? line : skin);
+    // fingers (v2 hand rig): every bone whose name contains "_finger" or "_thumb"
+    for (const [bname, fb] of Object.entries(bones)) {
+      if (!bname.includes("_finger") && !bname.includes("_thumb")) continue;
+      if (!fb.parent?.startsWith((fc.roles[`hand_${side}`] ?? `hand_${side}`))) continue;
+      limb(ctx, fb.origin, fb.tip, Math.max(1.5, width * 0.34), fc.kind === "stickman" ? line : skin);
+    }
   };
   const legChain = (side: string, thighColor: string, shinColor: string, width: number) => {
     const th = role(`thigh_${side}`), sh = role(`shin_${side}`), ft = role(`foot_${side}`);
@@ -199,6 +237,11 @@ export function drawCharacter(ctx: SkiaCtx, node: FrameNode, hasJawTrack: boolea
         limb(ctx, mid, ha.origin, limbW * 0.75, skin);
       }
       if (ha) circle(ctx, ha.tip, limbW * 0.55, skin);
+      for (const [bname, fb] of Object.entries(bones)) {
+        if (!bname.includes("_finger") && !bname.includes("_thumb")) continue;
+        if (!fb.parent?.startsWith((fc.roles[`hand_${side}`] ?? `hand_${side}`))) continue;
+        limb(ctx, fb.origin, fb.tip, Math.max(1.5, limbW * 0.34), skin, true);
+      }
     }
     const R = fc.head.radius;
     const headC = fc.head.center;

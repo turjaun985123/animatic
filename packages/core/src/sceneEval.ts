@@ -14,6 +14,7 @@ export interface FrameCharacter {
   head: { center: Vec2; dir: Vec2; right: Vec2; radius: number; mouthCenter: Vec2; eyeL: Vec2; eyeR: Vec2; browL: Vec2; browR: Vec2 };
   mouth: { viseme: string; jaw: number; lipWidth: number; lipRound: number; teeth: number };
   blink: number; gaze: Vec2; brow: number; flipX: boolean;
+  au: Record<string, number>;
   root: Vec2;
 }
 export interface FrameNode {
@@ -30,6 +31,9 @@ export interface FrameState {
   channels: Record<string, TrackValue>;
 }
 export type ChannelMap = Map<string, TrackValue>;
+/** Action-unit-lite facial channels (v2): `<char>.<au>` scalar tracks. */
+export const AU_CHANNELS = ["browInner", "browOuter", "browLower", "lidOpen", "squint", "eyeWide", "cheekRaise", "noseWrinkle", "mouthCornerUp", "mouthCornerDown", "lipPress", "jawSide", "pupil"] as const;
+export type AuChannel = (typeof AU_CHANNELS)[number];
 export function sampleChannels(scene: SceneDocument, t: number, onlyNodeIds?: Set<string>): ChannelMap {
   // Channel resolution across overlapping tracks (sequential actions on one channel):
   //  1. tracks *within* their key window win (later in array wins; additive adds)
@@ -202,6 +206,7 @@ function buildFrameCharacter(node: Extract<SceneNode, { type: "character" }>, ro
     },
     blink: numChan(map, node.id, "blink") ?? 0, gaze, brow: numChan(map, node.id, "brow") ?? 0.3,
     flipX: !!node.flipX, root: applyMat(rootMat, { x: 0, y: 0 }),
+    au: Object.fromEntries(AU_CHANNELS.map((name) => [name, numChan(map, node.id, name) ?? 0])),
   };
 }
 const sceneHashCache = new WeakMap<object, string>();

@@ -1,16 +1,16 @@
 import { Mulberry32, SimplexNoise, deg, clampNum, type Vec2 } from "@animatic/core";
 import { roleBone, type Rig } from "@animatic/rig";
-import { bakeCharacterMotion, resolveIntensity, type GenOptions, type MotionOutput } from "./types.js";
+import { bakeCharacterMotion, resolveIntensity, personalityFx, type GenOptions, type MotionOutput } from "./types.js";
 
 export interface IdleOptions extends GenOptions { duration?: number; start?: Vec2; gazeTarget?: Vec2 }
 /** Seeded natural blink times: intervals ~ truncated exponential, mean ~2.8s. */
-export function blinkTimes(duration: number, seed: number | string = 1): number[] {
+export function blinkTimes(duration: number, seed: number | string = 1, rateMul = 1): number[] {
   const rand = new Mulberry32(seed);
   const times: number[] = [];
-  let t = 0.4 + rand.next() * 1.2;
+  let t = (0.4 + rand.next() * 1.2) / rateMul;
   while (t < duration) {
     times.push(t);
-    const interval = clampNum(0.8 + (-Math.log(1 - rand.next() * 0.999)) * 1.6, 0.9, 6.5);
+    const interval = clampNum(0.8 + (-Math.log(1 - rand.next() * 0.999)) * 1.6, 0.9, 6.5) / rateMul;
     t += interval;
   }
   return times;
@@ -30,7 +30,7 @@ export function idleLife(charId: string, rig: Rig, opts: IdleOptions = {}): Moti
   const start = opts.start ?? { x: 0, y: 0 };
   const noise = new SimplexNoise(opts.seed ?? 7);
   const rand = new Mulberry32((opts.seed ?? 7) + ":gaze");
-  const blinks = blinkTimes(duration, opts.seed ?? 7);
+  const blinks = blinkTimes(duration, opts.seed ?? 7, personalityFx(opts).blinkMul);
   const gazeKeys: Array<{ t: number; x: number; y: number }> = [{ t: 0, x: 0, y: 0 }];
   let gt = 0.6;
   while (gt < duration) { gazeKeys.push({ t: gt, x: rand.range(-0.8, 0.8), y: rand.range(-0.35, 0.35) }); gt += rand.range(0.7, 2.2); }
@@ -42,7 +42,7 @@ export function idleLife(charId: string, rig: Rig, opts: IdleOptions = {}): Moti
     return { x: a.x + (b.x - a.x) * s, y: a.y + (b.y - a.y) * s };
   };
   const head = roleBone(rig, "head"), torso = roleBone(rig, "torso"), hips = roleBone(rig, "hips");
-  const intensity = resolveIntensity(opts);
+  const intensity = resolveIntensity(opts) * personalityFx(opts).intensityMul;
   const breathRate = 0.22; // Hz
   const thighL = roleBone(rig, "thigh_L"), thighR = roleBone(rig, "thigh_R");
   return bakeCharacterMotion(charId, rig, duration, (t) => {

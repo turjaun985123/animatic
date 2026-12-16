@@ -1,6 +1,6 @@
 import { deg, clampNum, SimplexNoise, smoothstep, wrapAngle, type Vec2 } from "@animatic/core";
 import { roleBone, solveTwoBoneIK, type Rig, type Pose } from "@animatic/rig";
-import { bakeCharacterMotion, samplePoseKeys, styleParams, resolveIntensity, type CharSample, type GenOptions, type MotionOutput, type PoseKeyFrame } from "./types.js";
+import { bakeCharacterMotion, samplePoseKeys, styleParams, resolveIntensity, personalityFx, type CharSample, type GenOptions, type MotionOutput, type PoseKeyFrame } from "./types.js";
 import { turnInPlace } from "./locomotion.js";
 
 export interface ActionOptions extends GenOptions { start?: Vec2; duration?: number; height?: number; seatHeight?: number; writing?: boolean }
@@ -17,11 +17,11 @@ function armOffsets(rig: Rig, side: "L" | "R", spec: ArmSpec, torsoWorldDeg = -9
 function mergePose(...ps: Pose[]): Pose { const out: Pose = {}; for (const p of ps) Object.assign(out, p); return out; }
 function timed(charId: string, rig: Rig, keys: PoseKeyFrame[], duration: number, opts: ActionOptions, sampleFn?: (t: number, base: CharSample) => CharSample): MotionOutput {
   const sp = styleParams(opts.style);
-  const dur = duration * sp.durationScale / Math.max(0.2, opts.speed ?? 1);
+  const dur = duration * sp.durationScale * personalityFx(opts).durationMul / Math.max(0.2, opts.speed ?? 1);
   const scaled = keys.map((k) => ({ ...k, t: k.t * (dur / duration) }));
   const start = opts.start ?? { x: 0, y: 0 };
   return bakeCharacterMotion(charId, rig, dur, (t) => {
-    let s = samplePoseKeys(scaled, t, sp.ease, resolveIntensity(opts));
+    let s = samplePoseKeys(scaled, t, sp.ease, resolveIntensity(opts) * personalityFx(opts).gestureMul);
     if (!s.root?.x && !s.root?.y) s = { ...s, root: { x: start.x, y: start.y, ...(s.root ?? {}) } };
     else s = { ...s, root: { x: s.root.x ?? start.x, y: s.root.y ?? start.y, ...s.root } };
     if (sampleFn) s = sampleFn(t, s);

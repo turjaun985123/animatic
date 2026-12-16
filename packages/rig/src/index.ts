@@ -4,3 +4,4 @@ export * from "./spring.js";
 export * from "./pose.js";
 export * from "./parts.js";
 export * from "./characters.js";
+export * from "./hands.js";

@@ -1,5 +1,5 @@
 import { clampNum, len, sub, norm, perp, angleOf, wrapAngle, type Vec2 } from "@animatic/core";
-import { aimAngle, clampAngleLimits } from "./rig.js";
+import { aimAngle, clampAngleLimits, solveFK, type Pose, type Rig } from "./rig.js";
 
 export interface TwoBoneResult { elbow: Vec2; end: Vec2; aAngle: number; bAngle: number; reachable: boolean; dist: number }
 export const FULL_REACH_EPS = 1e-6;
@@ -72,3 +72,64 @@ export function solveLookAt(from: Vec2, target: Vec2, parentWorldAngle = 0): num
   return wrapAngle(aimAngle(from, target) - parentWorldAngle);
 }
 export { perp };
+
+export interface IkTarget { bone: string; point: "tip" | "origin"; pos: Vec2 }
+/** Bone chain from root (exclusive) to the named bone (inclusive). */
+export function boneChain(rig: Rig, boneName: string): string[] {
+  const chain: string[] = [];
+  let cur: string | undefined = boneName;
+  const seen = new Set<string>();
+  while (cur && !seen.has(cur)) {
+    seen.add(cur);
+    chain.unshift(cur);
+    cur = rig.bones.get(cur)?.parent ?? undefined;
+  }
+  return chain;
+}
+/**
+ * CCD IK: iteratively rotate each bone in the chain (tip→root) toward the
+ * target point, respecting per-bone angle limits from rig params.
+ */
+export function solveCCD(rig: Rig, pose: Pose, targets: IkTarget[], opts: { iterations?: number } = {}): Pose {
+  const work: Pose = JSON.parse(JSON.stringify(pose)) as Pose;
+  const limits = rig.def.params["limits"] as Record<string, [number, number]> | undefined;
+  const iterations = opts.iterations ?? 10;
+  for (let iter = 0; iter < iterations; iter++) {
+    for (const target of targets) {
+      const chain = boneChain(rig, target.bone);
+      for (let ci = chain.length - 1; ci >= 0; ci--) {
+        const boneName = chain[ci]!;
+        if (boneName === rig.rootName) continue;
+        const fk = solveFK(rig, work);
+        const bone = fk[boneName];
+        const effBone = fk[target.bone];
+        if (!bone || !effBone) continue;
+        const effPos = target.point === "tip" ? effBone.tip : effBone.origin;
+        const aEff = Math.atan2(effPos.y - bone.origin.y, effPos.x - bone.origin.x);
+        const aTgt = Math.atan2(target.pos.y - bone.origin.y, target.pos.x - bone.origin.x);
+        let delta = aTgt - aEff;
+        while (delta > Math.PI) delta -= 2 * Math.PI;
+        while (delta < -Math.PI) delta += 2 * Math.PI;
+        const cur = work[boneName] ?? {};
+        let nextRot = (cur.rot ?? 0) + delta;
+        const lim = limits?.[boneName];
+        if (lim) nextRot = clampAngleLimits(nextRot, lim);
+        work[boneName] = { ...cur, rot: nextRot };
+      }
+    }
+  }
+  return work;
+}
+/**
+ * Priority full-body IK: targets are listed highest-priority first
+ * (feet > hands > head). Lower-priority targets solve first; the final
+ * pass re-solves in priority order so high-priority points (planted feet)
+ * win any conflict with reaching hands/head.
+ */
+export function solvePriorityIK(rig: Rig, pose: Pose, targets: IkTarget[], opts: { iterations?: number } = {}): Pose {
+  let work = pose;
+  const perTarget = Math.max(2, Math.round((opts.iterations ?? 10) / 2));
+  for (const target of [...targets].reverse()) work = solveCCD(rig, work, [target], { iterations: perTarget });
+  for (const target of targets) work = solveCCD(rig, work, [target], { iterations: perTarget });
+  return work;
+}

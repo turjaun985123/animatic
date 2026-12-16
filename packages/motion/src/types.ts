@@ -4,11 +4,32 @@ import {
 } from "@animatic/core";
 import { blendPoses, type Pose, type Rig } from "@animatic/rig";
 export type { Pose };
-export type MotionStyle = "snappy" | "floaty" | "heavy" | "bouncy";
+export type MotionStyle = "snappy" | "floaty" | "heavy" | "bouncy" | "noir" | "anime" | "rubberhose" | "paper" | "claymation" | "handheld";
 export interface GenOptions {
   intensity?: number; speed?: number; style?: MotionStyle;
   seed?: number | string; fps?: number;
+  /** Personality profile name (confident/nervous/lazy/energetic/elderly/child). */
+  personality?: string;
+  /** Animating on twos (2) or threes (3): quantize pose sampling. */
+  stepped?: number;
 }
+export interface PersonalityProfile { speedMul: number; intensityMul: number; leanDeg: number; blinkMul: number; durationMul: number; gestureMul: number }
+export const PERSONALITIES: Record<string, PersonalityProfile> = {
+  confident: { speedMul: 1.1, intensityMul: 1.15, leanDeg: 4, blinkMul: 1.0, durationMul: 0.95, gestureMul: 1.2 },
+  nervous: { speedMul: 1.15, intensityMul: 0.85, leanDeg: -2, blinkMul: 1.9, durationMul: 0.9, gestureMul: 0.7 },
+  lazy: { speedMul: 0.75, intensityMul: 0.7, leanDeg: 6, blinkMul: 0.8, durationMul: 1.3, gestureMul: 0.6 },
+  energetic: { speedMul: 1.25, intensityMul: 1.3, leanDeg: 5, blinkMul: 1.25, durationMul: 0.85, gestureMul: 1.35 },
+  elderly: { speedMul: 0.7, intensityMul: 0.65, leanDeg: 3, blinkMul: 0.95, durationMul: 1.35, gestureMul: 0.55 },
+  child: { speedMul: 1.2, intensityMul: 1.25, leanDeg: -2, blinkMul: 1.4, durationMul: 0.92, gestureMul: 1.45 },
+};
+export const DEFAULT_PERSONALITY: PersonalityProfile = { speedMul: 1, intensityMul: 1, leanDeg: 0, blinkMul: 1, durationMul: 1, gestureMul: 1 };
+export function personalityFx(opts: GenOptions): PersonalityProfile {
+  if (!opts.personality) return DEFAULT_PERSONALITY;
+  const hit = PERSONALITIES[opts.personality.toLowerCase()];
+  if (!hit) throw new Error(`Unknown personality "${opts.personality}". Available: ${Object.keys(PERSONALITIES).join(", ")}`);
+  return hit;
+}
+export const PERSONALITY_NAMES = Object.keys(PERSONALITIES);
 export interface CharSample {
   root?: { x?: number; y?: number; rot?: number; scaleX?: number; scaleY?: number };
   bones?: Pose;
@@ -25,6 +46,12 @@ export function styleParams(style: MotionStyle | undefined): StyleParams {
     case "floaty": return { durationScale: 1.25, ease: "sineInOut", overshoot: 0.95 };
     case "heavy": return { durationScale: 1.3, ease: "cubicInOut", overshoot: 0.9 };
     case "bouncy": return { durationScale: 1.0, ease: "bounceOut", overshoot: 1.3 };
+    case "noir": return { durationScale: 1.15, ease: "cubicInOut", overshoot: 0.85 };
+    case "anime": return { durationScale: 0.8, ease: "backOut", overshoot: 1.45 };
+    case "rubberhose": return { durationScale: 0.95, ease: "elasticOut", overshoot: 1.5 };
+    case "paper": return { durationScale: 1.05, ease: "cubicOut", overshoot: 1.05 };
+    case "claymation": return { durationScale: 1.1, ease: "linear", overshoot: 1.1 };
+    case "handheld": return { durationScale: 1.0, ease: "sineInOut", overshoot: 1.0 };
     default: return { durationScale: 1, ease: "cubicInOut", overshoot: 1 };
   }
 }
@@ -41,7 +68,11 @@ export function bakeCharacterMotion(charId: string, rig: Rig, duration: number, 
   const wholeFrames = Math.floor(duration * fps);
   for (let i = 0; i <= wholeFrames; i++) frameTimes.push(i / fps);
   if (frameTimes[frameTimes.length - 1]! < duration) frameTimes.push(duration);
-  const samples = frameTimes.map((t) => sample(t));
+  const stepped = opts.stepped && opts.stepped > 1 ? Math.round(opts.stepped) : 1;
+  const samples = frameTimes.map((t) => {
+    const st = stepped > 1 ? Math.floor(t * fps / stepped) * stepped / fps : t;
+    return sample(Math.min(st, duration));
+  });
   const scalarSeries = new Map<string, Array<{ t: number; v: number }>>();
   const discreteSeries = new Map<string, Array<{ t: number; v: string | boolean }>>();
   const pushS = (key: string, t: number, v: number) => { const a = scalarSeries.get(key) ?? []; a.push({ t, v }); scalarSeries.set(key, a); };
