@@ -23,6 +23,9 @@ export interface ProjectState {
   redoStack: SceneDocument[];
   actionsMeta: ActionMeta[];
   workDir: string;
+  checkpoints?: Map<string, SceneDocument>;
+  branches?: Map<string, SceneDocument>;
+  servers?: Array<{ close: () => Promise<void> }>;
 }
 export function cloneScene(scene: SceneDocument): SceneDocument { return JSON.parse(JSON.stringify(scene)) as SceneDocument; }
 export function snapshot(project: ProjectState): void {

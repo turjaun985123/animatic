@@ -3,6 +3,9 @@ import { readFile, mkdir, writeFile } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import { createExecutor, executorFromScene } from "./tools.js";
 import { PlannerLoop, MockLLMClient, HeuristicLLMClient } from "./planner.js";
+import { summarizeRunLog, formatTraceReport } from "./trace.js";
+import { createPreviewServer } from "./serve.js";
+import { createInterface } from "node:readline";
 import { parseScene } from "@animatic/core";
 
 function arg(args: string[], name: string): string | undefined {
@@ -10,6 +13,52 @@ function arg(args: string[], name: string): string | undefined {
   return i >= 0 ? args[i + 1] : undefined;
 }
 function hasFlag(args: string[], name: string): boolean { return args.includes(name); }
+
+export function replCompleter(line: string, toolNames: string[]): [string[], string] {
+  const commands = ["help", "quit", "doctor", ...toolNames];
+  const matches = commands.filter((c) => c.startsWith(line.trim()));
+  return [matches.length ? matches : commands, line];
+}
+async function runRepl(executor: ReturnType<typeof createExecutor>): Promise<number> {
+  const toolNames = [...executor.tools.keys()];
+  const rl = createInterface({
+    input: process.stdin,
+    output: process.stdout,
+    prompt: "animatic> ",
+    completer: (line: string) => replCompleter(line, toolNames),
+  });
+  rl.prompt();
+  for await (const line of rl) {
+    const trimmed = line.trim();
+    if (!trimmed) { rl.prompt(); continue; }
+    if (trimmed === "quit" || trimmed === "exit") break;
+    if (trimmed === "help") {
+      console.log("Commands: <tool> {json} | {\"tool\":\"...\",\"input\":{...}} | doctor | help | quit");
+      console.log("Tools:", toolNames.join(", "));
+      rl.prompt();
+      continue;
+    }
+    try {
+      let tool = "";
+      let input: unknown = {};
+      if (trimmed.startsWith("{")) {
+        const parsed = JSON.parse(trimmed) as { tool?: string; input?: unknown };
+        tool = parsed.tool ?? "";
+        input = parsed.input ?? {};
+      } else {
+        const sp = trimmed.indexOf(" ");
+        tool = sp >= 0 ? trimmed.slice(0, sp) : trimmed;
+        input = sp >= 0 ? JSON.parse(trimmed.slice(sp + 1)) : {};
+      }
+      const result = await executor.execute(tool, input);
+      console.log(JSON.stringify(result).slice(0, 4000));
+    } catch (e) {
+      console.log(JSON.stringify({ ok: false, error: { code: "REPL", message: e instanceof Error ? e.message : String(e), hint: "Type: toolName {json} or {\"tool\":\"name\",\"input\":{...}}" } }));
+    }
+    rl.prompt();
+  }
+  return 0;
+}
 async function main(argv: string[]): Promise<number> {
   const [command, ...rest] = argv;
   const workDir = resolve(arg(rest, "--workdir") ?? process.cwd());
@@ -69,6 +118,29 @@ async function main(argv: string[]): Promise<number> {
       const res = await executor.execute("list_capabilities", {});
       console.log(JSON.stringify(res, null, 2));
       return 0;
+    }
+    case "trace": {
+      const logPath = rest[0] && !rest[0].startsWith("--") ? rest[0] : join2(workDir, "run.jsonl");
+      const summary = await summarizeRunLog(resolve(logPath));
+      console.log(formatTraceReport(summary));
+      return 0;
+    }
+    case "serve": {
+      const scenePath = rest.find((a) => !a.startsWith("--") && a !== arg(rest, "--port"));
+      if (!scenePath) { console.error("Usage: animatic serve <scene.json> [--port N]"); return 2; }
+      const port = Number(arg(rest, "--port") ?? 8765);
+      const handle = await createPreviewServer({ scenePath: resolve(scenePath), workDir, port });
+      console.log(`Animatic preview: ${handle.url} (Ctrl+C to stop)`);
+      await new Promise<void>((resolvePromise) => {
+        const stop = () => { void handle.close().then(() => resolvePromise()); };
+        process.once("SIGINT", stop);
+        process.once("SIGTERM", stop);
+      });
+      return 0;
+    }
+    case "repl": {
+      const executor = createExecutor(workDir);
+      return await runRepl(executor);
     }
     case "doctor": {
       const executor = createExecutor(workDir);
@@ -134,6 +206,9 @@ async function main(argv: string[]): Promise<number> {
         "  animatic mcp [--workdir DIR]",
         "  animatic doctor",
         "  animatic init <project-name>",
+        "  animatic trace report <run.jsonl>",
+        "  animatic serve <scene.json> [--port N]",
+        "  animatic repl",
       ].join("\n"));
       return command === undefined ? 2 : 0;
     }

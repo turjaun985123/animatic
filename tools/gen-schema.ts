@@ -11,7 +11,7 @@ import {
   SceneSchema, TrackSchema, CharacterDefSchema, TransformSchema, EasingSpecSchema,
   MarkerSchema, ClipSchema, DialogueSchema, AudioTrackSchema, CURRENT_SCENE_VERSION,
 } from "@animatic/core";
-import { createExecutor, registerPlannerTools } from "@animatic/agent";
+import { createExecutor, registerPlannerTools, registerV2Tools, registerAudioTools } from "@animatic/agent";
 
 type AnySchema = { _def: { typeName: string; [k: string]: unknown }; description?: string };
 function jsonSchema(schema: unknown, depth = 0): Record<string, unknown> {
@@ -96,7 +96,7 @@ async function main(): Promise<void> {
     "## Agent tools (MCP stdio server exposes the same schemas)",
     "",
   ];
-  const exec = registerPlannerTools(createExecutor(process.cwd()));
+  const exec = registerAudioTools(registerV2Tools(registerPlannerTools(createExecutor(process.cwd()))));
   for (const def of exec.tools.values()) {
     parts.push(mdTable(def.name, def.inputSchema as z.ZodTypeAny));
   }

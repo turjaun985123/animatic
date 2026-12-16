@@ -144,31 +144,55 @@ export interface PlannerRunOptions {
   width?: number; height?: number; fps?: number; aspect?: string;
   workDir?: string; maxIterations?: number; renderFinal?: boolean; outputPath?: string;
   logPath?: string;
+  budgets?: { maxToolCalls?: number; maxWallMs?: number; maxRenderSec?: number };
+}
+export class BudgetExceededError extends Error {
+  constructor(message: string) { super(message); this.name = "BudgetExceededError"; }
 }
 export interface PlannerRunResult {
   scene: SceneDocument; storyboard: Storyboard; log: Array<Record<string, unknown>>;
   lint: { issues: unknown[]; summary: ReturnType<typeof summarizeIssues> };
   iterations: number; outputPath?: string; contactSheetPath?: string;
+  budgetExceeded?: string; toolCalls?: number;
 }
 export class PlannerLoop {
+  private toolCallCount = 0;
+  private startedAt = 0;
+  private budgets: PlannerRunOptions["budgets"];
   constructor(private readonly llm: LLMClient, private readonly executor: ToolExecutor) {}
+  private async callTool(name: string, input: unknown): Promise<Awaited<ReturnType<ToolExecutor["execute"]>>> {
+    this.toolCallCount++;
+    if (this.budgets?.maxToolCalls !== undefined && this.toolCallCount > this.budgets.maxToolCalls) {
+      throw new BudgetExceededError(`Tool-call budget exceeded (${this.budgets.maxToolCalls}) at tool "${name}"`);
+    }
+    if (this.budgets?.maxWallMs !== undefined && this.startedAt > 0 && Date.now() - this.startedAt > this.budgets.maxWallMs) {
+      throw new BudgetExceededError(`Wall-time budget exceeded (${this.budgets.maxWallMs}ms) at tool "${name}"`);
+    }
+    return this.executor.execute(name, input);
+  }
   static withHeuristic(workDir?: string): PlannerLoop { return new PlannerLoop(new HeuristicLLMClient(), createExecutor(workDir)); }
   async run(brief: string, opts: PlannerRunOptions = {}): Promise<PlannerRunResult> {
     const exec = this.executor;
+    this.budgets = opts.budgets;
+    this.toolCallCount = 0;
+    this.startedAt = Date.now();
     const log: Array<Record<string, unknown>> = [];
     const logPath = opts.logPath ? resolve(opts.logPath) : opts.workDir ? join(resolve(opts.workDir), "run.jsonl") : undefined;
     const record = async (entry: Record<string, unknown>) => {
-      log.push(entry);
-      if (logPath) { await mkdir(dirname(logPath), { recursive: true }); await appendFile(logPath, JSON.stringify(entry) + "\n"); }
+      const stamped = { at: Date.now(), ...entry };
+      log.push(stamped);
+      if (logPath) { await mkdir(dirname(logPath), { recursive: true }); await appendFile(logPath, JSON.stringify(stamped) + "\n"); }
     };
     await record({ step: "brief", brief });
-    const capsRes = await exec.execute("list_capabilities", {});
+    const capsRes = await this.callTool("list_capabilities", {});
     const capabilities = capsRes.ok ? capsRes.result : {};
     await record({ step: "capabilities", result: capsRes.ok ? { tools: (capabilities as { tools?: unknown[] }).tools?.length } : capsRes });
     const maxIter = Math.max(1, opts.maxIterations ?? 3);
     let storyboard: Storyboard | null = null;
     let lintIssues: unknown[] = [];
     let contactSheetPath: string | undefined;
+    let budgetExceeded: string | undefined;
+    try {
     for (let iter = 0; iter < maxIter; iter++) {
       const prompt = buildPlannerPrompt(brief, capabilities, iter, lintIssues);
       const response = await this.llm.complete(prompt, { brief, capabilities, iteration: iter, previousIssues: lintIssues });
@@ -184,20 +208,20 @@ export class PlannerLoop {
       storyboard = parsed;
       await record({ step: "storyboard", iteration: iter, storyboard: parsed });
       await this.buildFromStoryboard(parsed, opts, record);
-      const lintRes = await exec.execute("lint_scene", {});
+      const lintRes = await this.callTool("lint_scene", {});
       lintIssues = lintRes.ok ? (lintRes.result as { issues: unknown[] }).issues : [];
       await record({ step: "lint", iteration: iter, issues: lintIssues });
       // self-critique via text perception
       const sceneNow = exec.project.scene;
       const dur = Math.max(0.1, sceneNow.duration);
       const sheetTimes = [0, dur * 0.33, dur * 0.66, Math.max(0, dur - 0.1)];
-      const sheetRes = await exec.execute("contact_sheet", { times: sheetTimes, path: join("preview", "contact-sheet.png"), cellWidth: 320 });
+      const sheetRes = await this.callTool("contact_sheet", { times: sheetTimes, path: join("preview", "contact-sheet.png"), cellWidth: 320 });
       if (sheetRes.ok) {
         contactSheetPath = (sheetRes.result as { path: string }).path;
         await record({ step: "contact-sheet", iteration: iter, path: contactSheetPath });
       }
       for (const t of sheetTimes.slice(0, 2)) {
-        const desc = await exec.execute("describe_frame", { t });
+        const desc = await this.callTool("describe_frame", { t });
         if (desc.ok) await record({ step: "describe-frame", iteration: iter, t, text: (desc.result as { text?: string }).text });
       }
       const errors = (lintIssues as Array<{ severity: string; suggestedPatch?: unknown[]; code: string }>).filter((i) => i.severity === "error");
@@ -207,37 +231,43 @@ export class PlannerLoop {
       for (const issue of errors) {
         const patch = issue.suggestedPatch as Array<Record<string, unknown>> | undefined;
         if (patch?.length) {
-          const applied = await exec.execute("apply_patch", { ops: patch });
+          const applied = await this.callTool("apply_patch", { ops: patch });
           await record({ step: "patch", iteration: iter, code: issue.code, ok: applied.ok });
           appliedAny = applied.ok || appliedAny;
         }
       }
       if (!appliedAny) break;
     }
-    const finalLint = await exec.execute("lint_scene", {});
+    } catch (e) {
+      if (e instanceof BudgetExceededError) {
+        budgetExceeded = e.message;
+        await record({ step: "budget-exceeded", message: e.message });
+      } else throw e;
+    }
+    const finalLint = await this.callTool("lint_scene", {});
     const finalIssues = finalLint.ok ? (finalLint.result as { issues: unknown[]; summary: ReturnType<typeof summarizeIssues> }) : { issues: [], summary: summarizeIssues([]) };
     let outputPath: string | undefined;
-    if (opts.renderFinal) {
+    if (opts.renderFinal && !budgetExceeded && !(opts.budgets?.maxRenderSec !== undefined && Date.now() - this.startedAt > opts.budgets.maxRenderSec * 1000)) {
       const out = opts.outputPath ? resolve(opts.outputPath) : join(exec.project.workDir, "out.mp4");
-      const ff = await exec.execute("render_final", { output: out });
+      const ff = await this.callTool("render_final", { output: out });
       await record({ step: "render-final", ok: ff.ok, output: out });
       if (ff.ok) outputPath = out;
       else throw new Error(`Planner final render failed: ${JSON.stringify(ff)}`);
     }
-    return { scene: exec.project.scene, storyboard: storyboard!, log, lint: { issues: finalIssues.issues, summary: finalIssues.summary }, iterations: maxIter, outputPath, contactSheetPath };
+    return { scene: exec.project.scene, storyboard: storyboard!, log, lint: { issues: finalIssues.issues, summary: finalIssues.summary }, iterations: maxIter, outputPath, contactSheetPath, budgetExceeded, toolCalls: this.toolCallCount };
   }
   private async buildFromStoryboard(storyboard: Storyboard, opts: PlannerRunOptions, record: (e: Record<string, unknown>) => Promise<void>): Promise<void> {
     const exec = this.executor;
     const width = opts.width ?? storyboard.width ?? (storyboard.aspect === "9:16" ? 1080 : 1280);
     const height = opts.height ?? storyboard.height ?? (storyboard.aspect === "9:16" ? 1920 : 720);
     const fps = opts.fps ?? storyboard.fps ?? 30;
-    await exec.execute("create_project", { name: storyboard.title, width, height, fps, aspect: storyboard.aspect, background: storyboard.background, workDir: opts.workDir ?? exec.project.workDir });
+    await this.callTool("create_project", { name: storyboard.title, width, height, fps, aspect: storyboard.aspect, background: storyboard.background, workDir: opts.workDir ?? exec.project.workDir });
     const groundY = storyboard.aspect === "9:16" ? height * 0.78 : height * 0.82;
-    if (storyboard.backgroundKind) await exec.execute("set_background", { kind: storyboard.backgroundKind as never });
+    if (storyboard.backgroundKind) await this.callTool("set_background", { kind: storyboard.backgroundKind as never });
     for (const c of storyboard.characters) {
-      await exec.execute("add_character", { id: c.id, kind: c.kind ?? "stickman", x: c.x ?? 240, y: c.y ? c.y : groundY, height: c.height, colors: c.colors });
+      await this.callTool("add_character", { id: c.id, kind: c.kind ?? "stickman", x: c.x ?? 240, y: c.y ? c.y : groundY, height: c.height, colors: c.colors });
     }
-    if (!storyboard.characters.length) await exec.execute("add_character", { id: "hero", kind: "stickman", x: 240, y: groundY });
+    if (!storyboard.characters.length) await this.callTool("add_character", { id: "hero", kind: "stickman", x: 240, y: groundY });
     await record({ step: "build-characters", characters: storyboard.characters.map((c) => c.id) });
     let cursor = 0;
     for (const beat of storyboard.beats) {
@@ -245,21 +275,21 @@ export class PlannerLoop {
         const begins = cursor;
         const beforeChars = exec.project.scene.tracks.length;
         void beforeChars;
-        const res = (await exec.execute("add_dialogue", { character: beat.character, text: beat.text, emotion: beat.emotion })) as { ok: boolean; result?: { start: number; end: number } };
+        const res = (await this.callTool("add_dialogue", { character: beat.character, text: beat.text, emotion: beat.emotion })) as { ok: boolean; result?: { start: number; end: number } };
         await record({ step: "tool", tool: "add_dialogue", ok: res.ok, input: { character: beat.character, text: beat.text } });
         if (res.ok && res.result) { cursor = Math.max(cursor, res.result.end); }
         void begins;
       } else if (beat.type === "action" && beat.character && beat.action) {
-        const res = await exec.execute("add_action", { character: beat.character, action: beat.action, at: cursor, params: (beat.params ?? {}) as never });
+        const res = await this.callTool("add_action", { character: beat.character, action: beat.action, at: cursor, params: (beat.params ?? {}) as never });
         await record({ step: "tool", tool: "add_action", ok: res.ok, input: { character: beat.character, action: beat.action, at: cursor } });
         if (res.ok) cursor += ((res.result as { duration: number }).duration);
       } else if (beat.type === "camera" && beat.camera) {
-        await exec.execute("set_camera", { ...beat.camera, at: cursor, duration: beat.duration ?? 1 });
+        await this.callTool("set_camera", { ...beat.camera, at: cursor, duration: beat.duration ?? 1 });
         cursor += beat.duration ?? 1;
       } else if (beat.type === "transition" && beat.transition) {
-        await exec.execute("add_transition", { transition: beat.transition, at: cursor, duration: beat.duration });
+        await this.callTool("add_transition", { transition: beat.transition, at: cursor, duration: beat.duration });
       } else if (beat.type === "narration" && beat.text) {
-        const res = (await exec.execute("add_dialogue", { character: storyboard.characters[0]?.id ?? "hero", text: beat.text })) as { ok: boolean; result?: { end: number } };
+        const res = (await this.callTool("add_dialogue", { character: storyboard.characters[0]?.id ?? "hero", text: beat.text })) as { ok: boolean; result?: { end: number } };
         if (res.ok && res.result) cursor = res.result.end;
       }
       if (beat.duration && beat.type !== "action" && beat.type !== "dialogue") cursor += 0;

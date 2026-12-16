@@ -25,7 +25,8 @@
       "@animatic/assets": ["packages/assets/src/index.ts"],
       "@animatic/bench": ["packages/bench/src/index.ts"],
       "@animatic/audio": ["packages/audio/src/index.ts"],
-      "@animatic/physics": ["packages/physics/src/index.ts"]
+      "@animatic/physics": ["packages/physics/src/index.ts"],
+      "@animatic/eval": ["packages/eval/src/index.ts"]
     }
   },
   "include": ["packages/**/src/**/*.ts", "tests/**/*.ts", "tools/**/*.ts", "examples/**/*.ts", "vitest.config.ts"],

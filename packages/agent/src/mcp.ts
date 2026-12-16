@@ -3,6 +3,8 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod";
 import { createExecutor, type ToolExecutor } from "./tools.js";
 import { registerPlannerTools } from "./planner.js";
+import { registerV2Tools } from "./toolsV2.js";
+import { registerAudioTools } from "./audioTools.js";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -15,6 +17,8 @@ const EMBEDDED_GUIDE = [
 ].join("\n");
 export function buildMcpServer(executor: ToolExecutor): McpServer {
   registerPlannerTools(executor);
+  registerV2Tools(executor);
+  registerAudioTools(executor);
   const server = new McpServer({ name: "animatic", version: "1.0.0" });
   server.resource("agent-guide", "animatic://guide", async (uri) => {
     let text = EMBEDDED_GUIDE;
