@@ -92,9 +92,12 @@ function evalBones(def: CharacterDef, rootMat: Mat3, map: ChannelMap, nodeId: st
       bones[bone.name] = { name: bone.name, origin: ov.origin, tip: ov.tip, rotWorld: ov.rot, length: bone.length, parent: bone.parent };
       continue;
     }
-    const rotOff = numChan(map, nodeId, `${bone.name}.rot`) ?? 0;
-    const xOff = numChan(map, nodeId, `${bone.name}.x`) ?? 0;
-    const yOff = numChan(map, nodeId, `${bone.name}.y`) ?? 0;
+    // The rest/root bone's channels ("<id>.root.x" etc.) are the character root
+    // transform, applied to the node matrix — never a bone-local offset.
+    const isRootBone = bone.name === "root";
+    const rotOff = isRootBone ? 0 : (numChan(map, nodeId, `${bone.name}.rot`) ?? 0);
+    const xOff = isRootBone ? 0 : (numChan(map, nodeId, `${bone.name}.x`) ?? 0);
+    const yOff = isRootBone ? 0 : (numChan(map, nodeId, `${bone.name}.y`) ?? 0);
     const tr = normalizeTransform({ x: (bone.x ?? 0) + xOff, y: (bone.y ?? 0) + yOff, rot: (bone.rot ?? 0) + rotOff });
     const world = multiply(parentMat, transformToMat(tr));
     worldByName.set(bone.name, world);
