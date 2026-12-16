@@ -1,0 +1,7 @@
+node_modules/
+dist/
+*.log
+examples/out/*.mp4
+!examples/out/.gitkeep
+run.jsonl
+.DS_Store

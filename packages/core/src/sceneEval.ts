@@ -1,0 +1,300 @@
+import type { SceneDocument, SceneNode, CharacterDef, ShapeDef } from "./schemas.js";
+import { evaluateTrack, type Track, type TrackValue } from "./tracks.js";
+import { activeTracksAt } from "./timeline.js";
+import { normalizeTransform, transformToMat, multiply, invert, decompose, applyMat, type Mat3, type Transform, type Rect, rectFromPoints } from "./mat.js";
+import type { Vec2 } from "./vec.js";
+import { parseColor, type Color } from "./color.js";
+import { SPRING_SUBSTEP, stepSpringChain, initSpringChain, cloneChain, type SpringChainState } from "./springSim.js";
+
+export interface FrameBone { name: string; origin: Vec2; tip: Vec2; rotWorld: number; length: number; parent: string | null }
+export interface FrameCharacter {
+  kind: string; height: number; lineWeight: number; colors: Record<string, string>;
+  params: Record<string, unknown>; mouthSet: string; eyeStyle: string;
+  bones: Record<string, FrameBone>; roles: Record<string, string>;
+  head: { center: Vec2; dir: Vec2; right: Vec2; radius: number; mouthCenter: Vec2; eyeL: Vec2; eyeR: Vec2; browL: Vec2; browR: Vec2 };
+  mouth: { viseme: string; jaw: number; lipWidth: number; lipRound: number; teeth: number };
+  blink: number; gaze: Vec2; brow: number; flipX: boolean;
+  root: Vec2;
+}
+export interface FrameNode {
+  id: string; name: string; type: string; z: number; visible: boolean; opacity: number;
+  matrix: Mat3; decomposed: { x: number; y: number; rot: number; scaleX: number; scaleY: number };
+  bbox: Rect; shape?: ShapeDef & { pointsWorld: Vec2[] }; text?: string; fontSize?: number; fill?: Color;
+  align?: string; src?: string; character?: FrameCharacter; zoom?: number;
+}
+export interface FrameState {
+  t: number; width: number; height: number; fps: number;
+  background: { color: Color; gradientTo?: Color; angle: number };
+  view: Mat3; camera: { x: number; y: number; rot: number; zoom: number };
+  nodes: FrameNode[]; overlay: { opacity: number; wipe: number; iris: number; slideX: number; slideY: number; color: Color };
+  channels: Record<string, TrackValue>;
+}
+export type ChannelMap = Map<string, TrackValue>;
+export function sampleChannels(scene: SceneDocument, t: number): ChannelMap {
+  const map: ChannelMap = new Map();
+  for (const { track, localT } of activeTracksAt(scene, t)) {
+    const v = evaluateTrack(track as Track, localT); if (v === undefined) continue;
+    const w = track.weight ?? 1;
+    const prev = map.get(track.target);
+    if (track.blend === "additive" && prev !== undefined) {
+      if (typeof v === "number" && typeof prev === "number") { map.set(track.target, prev + v * w); continue; }
+      if (v && prev && typeof v === "object" && typeof prev === "object" && "x" in v && "x" in prev) {
+        const a = prev as Vec2, b = v as Vec2; map.set(track.target, { x: a.x + b.x * w, y: a.y + b.y * w }); continue;
+      }
+    }
+    if (prev !== undefined && w < 1 && typeof v === "number" && typeof prev === "number") { map.set(track.target, prev + (v - prev) * w); continue; }
+    map.set(track.target, v);
+  }
+  return map;
+}
+function chan(map: ChannelMap, nodeId: string, suffix: string): TrackValue | undefined { return map.get(`${nodeId}.${suffix}`); }
+function numChan(map: ChannelMap, nodeId: string, suffix: string): number | undefined { const v = chan(map, nodeId, suffix); return typeof v === "number" ? v : undefined; }
+function applyTransformChannels(base: Transform, map: ChannelMap, nodeId: string, prefix = ""): Transform {
+  const out = { ...base };
+  const keys: Array<keyof Transform> = ["x", "y", "rot", "scaleX", "scaleY", "skewX", "skewY", "pivotX", "pivotY"];
+  for (const k of keys) { const v = numChan(map, nodeId, prefix + k); if (v !== undefined) out[k] = v; }
+  return out;
+}
+function findPath(nodes: SceneNode[], id: string, trail: SceneNode[] = []): SceneNode[] | null {
+  for (const n of nodes) {
+    if (n.id === id) return [...trail, n];
+    if (n.type === "group") { const f = findPath(n.children, id, [...trail, n]); if (f) return f; }
+  }
+  return null;
+}
+function fnv(s: string): string { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); }
+
+interface SpringCacheEntry { main: SpringChainState; checkpoints: Array<{ t: number; state: SpringChainState }>; lengths: number[] }
+const springCache = new Map<string, SpringCacheEntry>();
+export function clearEvalCaches(): void { springCache.clear(); }
+
+function evalBones(def: CharacterDef, rootMat: Mat3, map: ChannelMap, nodeId: string, overrides?: Map<string, { origin: Vec2; tip: Vec2; rot: number }>): Record<string, FrameBone> {
+  const flip = { x: 1, y: 1 };
+  void flip;
+  const bones: Record<string, FrameBone> = {};
+  const worldByName = new Map<string, Mat3>();
+  const sorted = [...def.rig.bones];
+  // parents first (stable topological passes)
+  const done = new Set<string>();
+  const order: typeof sorted = [];
+  let progress = true;
+  while (order.length < sorted.length && progress) {
+    progress = false;
+    for (const b of sorted) if (!done.has(b.name) && (!b.parent || done.has(b.parent))) { done.add(b.name); order.push(b); progress = true; }
+  }
+  for (const b of sorted) if (!done.has(b.name)) order.push(b);
+  for (const bone of order) {
+    const parentMat = bone.parent ? (worldByName.get(bone.parent) ?? rootMat) : rootMat;
+    const ov = overrides?.get(bone.name);
+    if (ov) {
+      const m: Mat3 = [Math.cos(ov.rot), Math.sin(ov.rot), -Math.sin(ov.rot), Math.cos(ov.rot), ov.origin.x, ov.origin.y];
+      worldByName.set(bone.name, m);
+      bones[bone.name] = { name: bone.name, origin: ov.origin, tip: ov.tip, rotWorld: ov.rot, length: bone.length, parent: bone.parent };
+      continue;
+    }
+    const rotOff = numChan(map, nodeId, `${bone.name}.rot`) ?? 0;
+    const xOff = numChan(map, nodeId, `${bone.name}.x`) ?? 0;
+    const yOff = numChan(map, nodeId, `${bone.name}.y`) ?? 0;
+    const tr = normalizeTransform({ x: (bone.x ?? 0) + xOff, y: (bone.y ?? 0) + yOff, rot: (bone.rot ?? 0) + rotOff });
+    const world = multiply(parentMat, transformToMat(tr));
+    worldByName.set(bone.name, world);
+    const origin = applyMat(world, { x: 0, y: 0 });
+    const tip = applyMat(world, { x: bone.length ?? 0, y: 0 });
+    const rotWorld = Math.atan2(world[1], world[0]);
+    bones[bone.name] = { name: bone.name, origin, tip, rotWorld, length: bone.length ?? 0, parent: bone.parent ?? null };
+  }
+  return bones;
+}
+function characterBonesAt(scene: SceneDocument, nodeId: string, t: number, withSprings: boolean): FrameCharacter | null {
+  const path = findPath(scene.nodes, nodeId); if (!path) return null;
+  const node = path[path.length - 1]!;
+  if (node.type !== "character") return null;
+  const map = sampleChannels(scene, t);
+  let world: Mat3 = [1, 0, 0, 1, 0, 0];
+  for (const n of path.slice(0, -1)) world = multiply(world, transformToMat(applyTransformChannels(normalizeTransform(n.transform), map, n.id)));
+  let local = normalizeTransform(node.transform);
+  local = applyTransformChannels(local, map, nodeId);
+  local = applyTransformChannels(local, map, nodeId, "root.");
+  const rootMat = multiply(world, transformToMat(local));
+  const overrides = withSprings ? springOverrides(scene, node as Extract<SceneNode, { type: "character" }>, map, t) : undefined;
+  return buildFrameCharacter(node as Extract<SceneNode, { type: "character" }>, rootMat, map, overrides);
+}
+function buildFrameCharacter(node: Extract<SceneNode, { type: "character" }>, rootMat: Mat3, map: ChannelMap, overrides?: Map<string, { origin: Vec2; tip: Vec2; rot: number }>): FrameCharacter {
+  const def = node.character;
+  const bones = evalBones(def, rootMat, map, node.id, overrides);
+  const headName = def.roles["head"] ?? "head";
+  const headBone = bones[headName] ?? Object.values(bones)[0]!;
+  const params = def.params as Record<string, number>;
+  const headR = params["headR"] ?? Math.max(8, def.height * 0.085);
+  const dir = { x: Math.cos(headBone.rotWorld), y: Math.sin(headBone.rotWorld) };
+  const right = { x: -dir.y, y: dir.x };
+  const center: Vec2 = { x: headBone.origin.x + dir.x * (headBone.length * 0.45 + headR * 0.25), y: headBone.origin.y + dir.y * (headBone.length * 0.45 + headR * 0.25) };
+  const gaze: Vec2 = { x: numChan(map, node.id, "gazeX") ?? 0, y: numChan(map, node.id, "gazeY") ?? 0 };
+  const eyeDx = headR * 0.38, eyeUp = headR * 0.18;
+  const eyeOff = (side: number): Vec2 => ({ x: center.x + right.x * side * eyeDx + dir.x * eyeUp + right.x * gaze.x * headR * 0.18 + dir.x * gaze.y * headR * 0.14, y: center.y + right.y * side * eyeDx + dir.y * eyeUp + right.y * gaze.x * headR * 0.18 + dir.y * gaze.y * headR * 0.14 });
+  const mouthCenter: Vec2 = { x: center.x - dir.x * headR * 0.42, y: center.y - dir.y * headR * 0.42 };
+  const browOff = (side: number): Vec2 => { const b = (numChan(map, node.id, "brow") ?? 0.3); return { x: center.x + right.x * side * eyeDx + dir.x * (eyeUp + headR * (0.22 + b * 0.12)), y: center.y + right.y * side * eyeDx + dir.y * (eyeUp + headR * (0.22 + b * 0.12)) }; };
+  const mouthV = chan(map, node.id, "mouth");
+  return {
+    kind: def.kind, height: def.height, lineWeight: def.lineWeight, colors: def.colors, params: def.params,
+    mouthSet: def.mouthSet, eyeStyle: def.eyeStyle, bones, roles: def.roles,
+    head: { center, dir, right, radius: headR, mouthCenter, eyeL: eyeOff(-1), eyeR: eyeOff(1), browL: browOff(-1), browR: browOff(1) },
+    mouth: {
+      viseme: typeof mouthV === "string" ? mouthV : "rest",
+      jaw: numChan(map, node.id, "jaw") ?? 0, lipWidth: numChan(map, node.id, "lipWidth") ?? 0.5,
+      lipRound: numChan(map, node.id, "lipRound") ?? 0, teeth: numChan(map, node.id, "teeth") ?? 0,
+    },
+    blink: numChan(map, node.id, "blink") ?? 0, gaze, brow: numChan(map, node.id, "brow") ?? 0.3,
+    flipX: !!node.flipX, root: applyMat(rootMat, { x: 0, y: 0 }),
+  };
+}
+function springOverrides(scene: SceneDocument, node: Extract<SceneNode, { type: "character" }>, _map: ChannelMap, t: number): Map<string, { origin: Vec2; tip: Vec2; rot: number }> {
+  void _map;
+  const out = new Map<string, { origin: Vec2; tip: Vec2; rot: number }>();
+  const def = node.character;
+  if (!def.springs || def.springs.length === 0) return out;
+  const sceneKey = fnv(JSON.stringify(scene));
+  def.springs.forEach((spring, si) => {
+    const key = `${sceneKey}:${node.id}:${si}`;
+    const boneLen = new Map(def.rig.bones.map((b) => [b.name, b.length ?? 0]));
+    const lengths = spring.bones.map((b) => boneLen.get(b) ?? 10);
+    const targetsAt = (tau: number): Vec2[] => {
+      const fc = characterBonesAt(scene, node.id, tau, false);
+      if (!fc) return lengths.map(() => ({ x: 0, y: 0 }));
+      const anchor = fc.bones[spring.anchor]?.tip ?? { x: 0, y: 0 };
+      return [anchor, ...spring.bones.map((b) => fc.bones[b]?.tip ?? anchor)];
+    };
+    let entry = springCache.get(key);
+    if (!entry) {
+      const tg0 = targetsAt(0);
+      entry = { main: initSpringChain(tg0[0]!, tg0.slice(1)), checkpoints: [], lengths };
+      springCache.set(key, entry);
+      if (springCache.size > 8) { const first = springCache.keys().next().value; if (first && first !== key) springCache.delete(first); }
+    }
+    const h = SPRING_SUBSTEP;
+    const opts = { stiffness: spring.stiffness ?? 0.3, damping: spring.damping ?? 0.9, gravity: spring.gravity ?? 900, iterations: spring.iterations ?? 3 };
+    // choose start state: nearest checkpoint <= t not ahead of main beyond t
+    let state: SpringChainState;
+    if (t >= entry.main.t) {
+      state = entry.main;
+      while (state.t < t - 1e-12) {
+        const tau = state.t + h;
+        state = stepSpringChain(state, targetsAt(tau), entry.lengths, opts, h);
+        if (Math.abs(state.t * 240 - Math.round(state.t * 240)) < 1e-6 && Math.round(state.t) === state.t) entry.checkpoints.push({ t: state.t, state: cloneChain(state) });
+      }
+      entry.main = state;
+    } else {
+      let best = entry.checkpoints[0];
+      for (const c of entry.checkpoints) if (c.t <= t && (!best || c.t > best.t)) best = c;
+      state = best ? cloneChain(best.state) : initSpringChain(targetsAt(0)[0]!, targetsAt(0).slice(1));
+      while (state.t < t - 1e-12) state = stepSpringChain(state, targetsAt(state.t + h), entry.lengths, opts, h);
+    }
+    const pts = state.points;
+    spring.bones.forEach((boneName, i) => {
+      const o = pts[i]!, tip = pts[i + 1] ?? o;
+      out.set(boneName, { origin: o, tip, rot: Math.atan2(tip.y - o.y, tip.x - o.x) });
+    });
+  });
+  return out;
+}
+function shapePointsWorld(shape: ShapeDef, matrix: Mat3): Vec2[] {
+  if (shape.kind === "ellipse") {
+    const rx = shape.rx ?? 10, ry = shape.ry ?? 10; const pts: Vec2[] = [];
+    for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2; pts.push(applyMat(matrix, { x: Math.cos(a) * rx, y: Math.sin(a) * ry })); }
+    return pts;
+  }
+  return shape.points.map(([x, y]) => applyMat(matrix, { x, y }));
+}
+export function renderFrame(scene: SceneDocument, t: number): FrameState {
+  const map = sampleChannels(scene, t);
+  const width = scene.settings.width, height = scene.settings.height;
+  const nodes: FrameNode[] = [];
+  let cameraNode: Extract<SceneNode, { type: "camera" }> | null = null;
+  let cameraWorld: Mat3 = [1, 0, 0, 1, width / 2, height / 2];
+  let cameraZoom = 1;
+  let overlay = { opacity: 0, wipe: 0, iris: 0, slideX: 0, slideY: 0, color: parseColor("#000000") };
+  const walk = (list: SceneNode[], parentMat: Mat3, parentOpacity: number, parentVisible: boolean) => {
+    const sorted = list.map((n, i) => ({ n, i })).sort((a, b) => ((a.n.z ?? 0) - (b.n.z ?? 0)) || (a.i - b.i));
+    for (const { n } of sorted) {
+      const localBase = normalizeTransform(n.transform);
+      let local = applyTransformChannels(localBase, map, n.id);
+      const matrix = multiply(parentMat, transformToMat(local));
+      const visChan = chan(map, n.id, "visible");
+      const visible = parentVisible && n.visible !== false && visChan !== false && visChan !== "false" && visChan !== 0;
+      const opacity = parentOpacity * (numChan(map, n.id, "opacity") ?? n.opacity ?? 1);
+      if (n.type === "camera") {
+        cameraNode = n; cameraWorld = matrix;
+        cameraZoom = numChan(map, n.id, "zoom") ?? n.zoom ?? 1;
+        continue;
+      }
+      if (n.type === "overlay") {
+        overlay = {
+          opacity: numChan(map, n.id, "opacity") ?? n.opacity ?? 0,
+          wipe: numChan(map, n.id, "wipe") ?? 0,
+          iris: numChan(map, n.id, "iris") ?? 0,
+          slideX: numChan(map, n.id, "slideX") ?? 0, slideY: numChan(map, n.id, "slideY") ?? 0,
+          color: parseColor((chan(map, n.id, "color") as string) ?? "#000000"),
+        };
+        continue;
+      }
+      if (n.type === "group") { walk(n.children, matrix, opacity, visible); continue; }
+      const dec = decompose(matrix);
+      const fn: FrameNode = {
+        id: n.id, name: n.name ?? n.id, type: n.type, z: n.z ?? 0, visible, opacity, matrix, decomposed: dec,
+        bbox: rectFromPoints([applyMat(matrix, { x: 0, y: 0 })]),
+      };
+      if (n.type === "shape" || n.type === "sprite") {
+        const shape = (n as Extract<SceneNode, { type: "shape" }>).shape ?? (n as Extract<SceneNode, { type: "sprite" }>).shape;
+        if (shape) { const pts = shapePointsWorld(shape, matrix); fn.shape = { ...shape, pointsWorld: pts }; fn.bbox = rectFromPoints(pts); }
+        if (n.type === "sprite") { fn.src = n.src; if (n.tint) fn.fill = parseColor(n.tint); }
+      }
+      if (n.type === "text") {
+        fn.text = (chan(map, n.id, "text") as string) ?? n.text;
+        fn.fontSize = n.fontSize; fn.align = n.align;
+        fn.fill = parseColor((chan(map, n.id, "fill") as string) ?? n.fill ?? "#000000");
+        const wEst = fn.text.length * (n.fontSize * 0.6) * Math.abs(dec.scaleX || 1);
+        fn.bbox = { x: dec.x, y: dec.y - n.fontSize, w: wEst, h: n.fontSize * 1.4 };
+      }
+      if (n.type === "character") {
+        let charLocal = local;
+        charLocal = applyTransformChannels(charLocal, map, n.id, "root.");
+        const rootMat = multiply(parentMat, transformToMat(charLocal));
+        const overrides = (n.character.springs?.length ?? 0) > 0 ? springOverrides(scene, n, map, t) : undefined;
+        const fc = buildFrameCharacter(n, rootMat, map, overrides);
+        fn.character = fc;
+        fn.matrix = rootMat; fn.decomposed = decompose(rootMat);
+        const pts = Object.values(fc.bones).flatMap((b) => [b.origin, b.tip]);
+        pts.push(fc.head.center);
+        const bb = rectFromPoints(pts);
+        const pad = fc.head.radius;
+        fn.bbox = { x: bb.x - pad, y: bb.y - pad, w: bb.w + pad * 2, h: bb.h + pad * 2 };
+        void local;
+      }
+      nodes.push(fn);
+    }
+  };
+  walk(scene.nodes, [1, 0, 0, 1, 0, 0], 1, true);
+  void cameraNode;
+  const camDec = decompose(cameraWorld);
+  const view: Mat3 = multiply(multiply(multiply([1, 0, 0, 1, width / 2, height / 2], [cameraZoom, 0, 0, cameraZoom, 0, 0]), [Math.cos(camDec.rot), -Math.sin(camDec.rot), Math.sin(camDec.rot), Math.cos(camDec.rot), 0, 0]), [1, 0, 0, 1, -camDec.x, -camDec.y]);
+  // rotation matrix convention above intentionally uses transpose-free direct build; recompute cleanly:
+  const cr = Math.cos(-camDec.rot), sr = Math.sin(-camDec.rot);
+  const rotM: Mat3 = [cr, sr, -sr, cr, 0, 0];
+  const view2: Mat3 = multiply(multiply(multiply([1, 0, 0, 1, width / 2, height / 2], [cameraZoom, 0, 0, cameraZoom, 0, 0]), rotM), [1, 0, 0, 1, -camDec.x, -camDec.y]);
+  void view;
+  return {
+    t, width, height, fps: scene.settings.fps, view: view2,
+    camera: { x: camDec.x, y: camDec.y, rot: camDec.rot, zoom: cameraZoom },
+    background: {
+      color: parseColor(scene.settings.background.color),
+      ...(scene.settings.background.gradientTo ? { gradientTo: parseColor(scene.settings.background.gradientTo) } : {}),
+      angle: scene.settings.background.gradientAngle ?? 90,
+    },
+    nodes, overlay, channels: Object.fromEntries(map),
+  };
+}
+export function screenPoint(fs: FrameState, p: Vec2): Vec2 { return applyMat(fs.view, p); }
+export function worldToScreenRect(fs: FrameState, r: Rect): Rect {
+  const corners = [applyMat(fs.view, { x: r.x, y: r.y }), applyMat(fs.view, { x: r.x + r.w, y: r.y }), applyMat(fs.view, { x: r.x, y: r.y + r.h }), applyMat(fs.view, { x: r.x + r.w, y: r.y + r.h })];
+  return rectFromPoints(corners);
+}

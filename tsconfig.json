@@ -1,0 +1,30 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2022"],
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": false,
+    "forceConsistentCasingInFileNames": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "outDir": "dist",
+    "declaration": true,
+    "sourceMap": true,
+    "types": ["node", "vitest/globals"],
+    "baseUrl": ".",
+    "paths": {
+      "@animatic/core": ["packages/core/src/index.ts"],
+      "@animatic/rig": ["packages/rig/src/index.ts"],
+      "@animatic/motion": ["packages/motion/src/index.ts"],
+      "@animatic/lipsync": ["packages/lipsync/src/index.ts"],
+      "@animatic/render": ["packages/render/src/index.ts"],
+      "@animatic/agent": ["packages/agent/src/index.ts"],
+      "@animatic/assets": ["packages/assets/src/index.ts"]
+    }
+  },
+  "include": ["packages/**/src/**/*.ts", "tests/**/*.ts", "tools/**/*.ts", "examples/**/*.ts", "vitest.config.ts"],
+  "exclude": ["node_modules", "dist"]
+}

@@ -1,0 +1,28 @@
+{
+  "name": "animatic",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Animatic — agentic 2D animation engine where everything is code",
+  "packageManager": "pnpm@12.29.0",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit",
+    "gen:schema": "tsx tools/gen-schema.ts",
+    "examples": "tsx examples/run-e2e.ts",
+    "cli": "tsx packages/agent/src/cli.ts"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.0",
+    "vitest": "^3.2.0",
+    "tsx": "^4.19.0",
+    "@types/node": "^22.0.0"
+  },
+  "dependencies": {
+    "zod": "^3.25.0",
+    "skia-canvas": "^4.0.2",
+    "@modelcontextprotocol/sdk": "^1.17.0"
+  }
+}

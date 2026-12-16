@@ -1,0 +1,11 @@
+import { defineConfig } from "vitest/config";
+import path from "node:path";
+const p = (n: string) => path.resolve(__dirname, `packages/${n}/src/index.ts`);
+export default defineConfig({
+  resolve: { alias: {
+    "@animatic/core": p("core"), "@animatic/rig": p("rig"), "@animatic/motion": p("motion"),
+    "@animatic/lipsync": p("lipsync"), "@animatic/render": p("render"),
+    "@animatic/agent": p("agent"), "@animatic/assets": p("assets"),
+  }},
+  test: { include: ["tests/**/*.test.ts"], testTimeout: 180000, hookTimeout: 60000 },
+});
