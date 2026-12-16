@@ -1,0 +1,129 @@
+import { colorToCss, type FrameState, type FrameNode } from "@animatic/core";
+import { mouthGeometry } from "@animatic/assets";
+
+function esc(s: string): string { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+function ptsAttr(pts: Array<{ x: number; y: number }>): string { return pts.map((p) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(" "); }
+function line(x1: number, y1: number, x2: number, y2: number, color: string, w: number, opacity: number): string {
+  return `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${esc(color)}" stroke-width="${w.toFixed(1)}" stroke-linecap="round" opacity="${opacity}"/>`;
+}
+function characterSvg(node: FrameNode, fs: FrameState): string {
+  const fc = node.character!;
+  const bones = fc.bones;
+  const role = (r: string) => bones[fc.roles[r] ?? r] ?? bones[r];
+  const lineC = fc.colors["line"] ?? "#20242c";
+  const skin = fc.colors["skin"] ?? lineC;
+  const shirt = fc.colors["shirt"] ?? lineC;
+  const pants = fc.colors["pants"] ?? lineC;
+  const limbW = (fc.params["limbWidth"] as number) ?? fc.lineWeight;
+  const op = node.opacity;
+  const parts: string[] = [];
+  const segLines = (a?: { x: number; y: number }, b?: { x: number; y: number }, w = limbW, color = lineC) => { if (a && b) parts.push(line(a.x, a.y, b.x, b.y, color, w, op)); };
+  for (const side of ["L", "R"] as const) {
+    const th = role(`thigh_${side}`), sh = role(`shin_${side}`), ft = role(`foot_${side}`);
+    const legC = fc.kind === "stickman" ? lineC : pants;
+    segLines(th?.origin, sh?.origin, limbW, legC);
+    segLines(sh?.origin, ft?.origin, limbW * 0.85, legC);
+    segLines(ft?.origin, ft?.tip, limbW * 0.7, fc.kind === "stickman" ? lineC : (fc.colors["shoe"] ?? lineC));
+  }
+  const hips = role("hips"), torsoB = role("torso");
+  if (fc.kind === "humanoid" && hips && torsoB) {
+    const dirv = { x: Math.cos(torsoB.rotWorld), y: Math.sin(torsoB.rotWorld) };
+    const perpV = { x: -dirv.y, y: dirv.x };
+    const hw = ((fc.params["torsoWidth"] as number) ?? 36) / 2;
+    const p = (base: { x: number; y: number }, o: number) => ({ x: base.x + perpV.x * o, y: base.y + perpV.y * o });
+    const poly = [p(hips.origin, -hw), p(hips.origin, hw), p(torsoB.tip, hw * 1.1), p(torsoB.tip, -hw * 1.1)];
+    parts.push(`<polygon points="${ptsAttr(poly)}" fill="${esc(shirt)}" stroke="${esc(lineC)}" stroke-width="2" opacity="${op}"/>`);
+  } else if (fc.kind === "blob" && hips) {
+    const headB = role("head");
+    const center = { x: (hips.origin.x + (headB?.tip.x ?? fc.head.center.x)) / 2, y: (hips.origin.y + (headB?.tip.y ?? fc.head.center.y)) / 2 };
+    const rx = ((fc.params["torsoWidth"] as number) ?? 54) * 0.72;
+    const ry = Math.abs((headB?.tip.y ?? fc.head.center.y) - hips.origin.y) * 0.58 + fc.head.radius * 0.55;
+    parts.push(`<ellipse cx="${center.x.toFixed(1)}" cy="${center.y.toFixed(1)}" rx="${rx.toFixed(1)}" ry="${ry.toFixed(1)}" fill="${esc(fc.colors["body"] ?? shirt)}" stroke="${esc(lineC)}" stroke-width="2" opacity="${op}"/>`);
+  } else {
+    segLines(hips?.origin, torsoB?.tip, limbW, lineC);
+  }
+  for (const side of ["L", "R"] as const) {
+    const up = role(`upperArm_${side}`), fo = role(`forearm_${side}`), ha = role(`hand_${side}`);
+    const upC = fc.kind === "humanoid" ? shirt : fc.kind === "blob" ? (fc.colors["body"] ?? shirt) : lineC;
+    const foC = fc.kind === "stickman" ? lineC : skin;
+    segLines(up?.origin, fo?.origin, limbW * 0.9, upC);
+    segLines(fo?.origin, ha?.origin, limbW * 0.8, foC);
+    if (ha) parts.push(`<circle cx="${ha.tip.x.toFixed(1)}" cy="${ha.tip.y.toFixed(1)}" r="${(limbW * 0.7).toFixed(1)}" fill="${esc(fc.kind === "stickman" ? lineC : skin)}" opacity="${op}"/>`);
+  }
+  if (fc.kind !== "blob") {
+    const headFill = fc.kind === "humanoid" ? skin : "#ffffff";
+    parts.push(`<circle cx="${fc.head.center.x.toFixed(1)}" cy="${fc.head.center.y.toFixed(1)}" r="${fc.head.radius.toFixed(1)}" fill="${headFill}" stroke="${esc(lineC)}" stroke-width="${Math.max(2, limbW * 0.4).toFixed(1)}" opacity="${op}"/>`);
+    if (fc.kind === "humanoid") {
+      const hc = { x: fc.head.center.x - fc.head.dir.x * fc.head.radius * 0.3, y: fc.head.center.y - fc.head.dir.y * fc.head.radius * 0.3 };
+      parts.push(`<ellipse cx="${hc.x.toFixed(1)}" cy="${hc.y.toFixed(1)}" rx="${(fc.head.radius * 1.02).toFixed(1)}" ry="${(fc.head.radius * 0.72).toFixed(1)}" fill="${esc(fc.colors["hair"] ?? lineC)}" opacity="${op}"/>`);
+      parts.push(`<circle cx="${fc.head.center.x.toFixed(1)}" cy="${fc.head.center.y.toFixed(1)}" r="${fc.head.radius.toFixed(1)}" fill="${esc(skin)}" opacity="${op}"/>`);
+    }
+  }
+  // face
+  void fs;
+  const blink = Math.min(1, Math.max(0, fc.blink));
+  for (const eye of [fc.head.eyeL, fc.head.eyeR]) {
+    const c = { x: eye.x + fc.head.right.x * fc.gaze.x * fc.head.radius * 0.16, y: eye.y + fc.head.right.y * fc.gaze.x * fc.head.radius * 0.16 };
+    if (blink > 0.55) parts.push(line(c.x - fc.head.radius * 0.1, c.y, c.x + fc.head.radius * 0.1, c.y, lineC, 2.5, op));
+    else parts.push(`<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="${(fc.head.radius * 0.075 * (1 - blink * 0.7)).toFixed(1)}" fill="${esc(lineC)}" opacity="${op}"/>`);
+  }
+  for (const browC of [fc.head.browL, fc.head.browR]) {
+    const bl = fc.head.radius * 0.17;
+    parts.push(line(browC.x - fc.head.right.x * bl, browC.y - fc.head.right.y * bl, browC.x + fc.head.right.x * bl, browC.y + fc.head.right.y * bl, fc.colors["hair"] ?? lineC, Math.max(1.5, fc.head.radius * 0.055), op));
+  }
+  const geo = mouthGeometry(fc.mouth.viseme, fc.mouthSet);
+  const hasJaw = `${node.id}.jaw` in fs.channels;
+  const jaw = hasJaw ? Math.max(geo.openH * 0.75, fc.mouth.jaw) : geo.openH;
+  const lipW = hasJaw ? fc.mouth.lipWidth : 0.5;
+  const mw = fc.head.radius * (0.30 + lipW * 0.5);
+  const mh = fc.head.radius * (0.06 + jaw * 0.34);
+  const rotDeg = (Math.atan2(fc.head.dir.y, fc.head.dir.x) + Math.PI / 2) * 180 / Math.PI;
+  if (geo.closed && jaw < 0.08) {
+    parts.push(line(fc.head.mouthCenter.x - fc.head.right.x * mw, fc.head.mouthCenter.y - fc.head.right.y * mw, fc.head.mouthCenter.x + fc.head.right.x * mw, fc.head.mouthCenter.y + fc.head.right.y * mw, lineC, 2.5, op));
+  } else {
+    parts.push(`<ellipse cx="${fc.head.mouthCenter.x.toFixed(1)}" cy="${fc.head.mouthCenter.y.toFixed(1)}" rx="${mw.toFixed(1)}" ry="${mh.toFixed(1)}" transform="rotate(${rotDeg.toFixed(1)} ${fc.head.mouthCenter.x.toFixed(1)} ${fc.head.mouthCenter.y.toFixed(1)})" fill="#6d213c" stroke="${esc(lineC)}" stroke-width="1.5" opacity="${op}"/>`);
+  }
+  // hair spring bones
+  let prev = bones["hair1"]?.origin;
+  for (const hn of ["hair1", "hair2", "hair3"]) { const hb = bones[hn]; if (hb && prev) parts.push(line(prev.x, prev.y, hb.tip.x, hb.tip.y, fc.colors["hair"] ?? lineC, limbW * 0.6, op)); if (hb) prev = hb.tip; }
+  return parts.join("\n");
+}
+export function renderFrameToSvg(fs: FrameState): string {
+  const v = fs.view;
+  const viewTransform = `matrix(${v[0].toFixed(6)} ${v[1].toFixed(6)} ${v[2].toFixed(6)} ${v[3].toFixed(6)} ${v[4].toFixed(2)} ${v[5].toFixed(2)})`;
+  const parts: string[] = [];
+  parts.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${fs.width}" height="${fs.height}" viewBox="0 0 ${fs.width} ${fs.height}">`);
+  if (fs.background.gradientTo) {
+    parts.push(`<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${esc(colorToCss(fs.background.color))}"/><stop offset="1" stop-color="${esc(colorToCss(fs.background.gradientTo))}"/></linearGradient></defs>`);
+    parts.push(`<rect x="0" y="0" width="${fs.width}" height="${fs.height}" fill="url(#bg)"/>`);
+  } else {
+    parts.push(`<rect x="0" y="0" width="${fs.width}" height="${fs.height}" fill="${esc(colorToCss(fs.background.color))}"/>`);
+  }
+  parts.push(`<g transform="${viewTransform}">`);
+  for (const node of fs.nodes) {
+    if (!node.visible) continue;
+    if (node.type === "shape" || node.type === "sprite") {
+      const shape = node.shape;
+      if (shape?.pointsWorld.length) {
+        const pts = ptsAttr(shape.pointsWorld);
+        const fill = shape.fill ? colorToCss(shape.fill, node.opacity) : "none";
+        const stroke = shape.stroke ? colorToCss(shape.stroke, node.opacity) : (shape.fill && (shape.kind === "polyline" || shape.kind === "line") ? colorToCss(shape.fill, node.opacity) : "none");
+        const tag = shape.kind === "polyline" ? "polyline" : shape.kind === "line" ? "polyline" : "polygon";
+        parts.push(`<${tag} points="${pts}" fill="${esc(fill)}" stroke="${esc(stroke)}" stroke-width="${shape.strokeWidth ?? 3}" stroke-linejoin="round" stroke-linecap="round" opacity="${node.opacity}"/>`);
+      } else if (node.type === "sprite") {
+        parts.push(`<rect x="${node.bbox.x}" y="${node.bbox.y}" width="${node.bbox.w}" height="${node.bbox.h}" fill="${esc(colorToCss(node.fill ?? "#888888"))}" opacity="${node.opacity}"/>`);
+      }
+    } else if (node.type === "text" && node.text !== undefined) {
+      const d = node.decomposed;
+      const rotDeg = (d.rot * 180) / Math.PI;
+      parts.push(`<text x="${d.x.toFixed(1)}" y="${d.y.toFixed(1)}" transform="rotate(${rotDeg.toFixed(1)} ${d.x.toFixed(1)} ${d.y.toFixed(1)})" font-size="${node.fontSize ?? 24}" font-family="sans-serif" fill="${esc(colorToCss(node.fill ?? "#000000"))}" text-anchor="${node.align === "center" ? "middle" : node.align === "right" ? "end" : "start"}" opacity="${node.opacity}">${esc(node.text)}</text>`);
+    } else if (node.type === "character" && node.character) {
+      parts.push(characterSvg(node, fs));
+    }
+  }
+  parts.push(`</g>`);
+  if (fs.overlay.opacity > 0.001) parts.push(`<rect x="0" y="0" width="${fs.width}" height="${fs.height}" fill="${esc(colorToCss(fs.overlay.color))}" opacity="${fs.overlay.opacity.toFixed(3)}"/>`);
+  parts.push(`</svg>`);
+  return parts.join("\n");
+}
+export function renderSvgSequence(svgFrames: string[]): string { return svgFrames.join("\n<!-- frame -->\n"); }
