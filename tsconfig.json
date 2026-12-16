@@ -22,7 +22,10 @@
       "@animatic/lipsync": ["packages/lipsync/src/index.ts"],
       "@animatic/render": ["packages/render/src/index.ts"],
       "@animatic/agent": ["packages/agent/src/index.ts"],
-      "@animatic/assets": ["packages/assets/src/index.ts"]
+      "@animatic/assets": ["packages/assets/src/index.ts"],
+      "@animatic/bench": ["packages/bench/src/index.ts"],
+      "@animatic/audio": ["packages/audio/src/index.ts"],
+      "@animatic/physics": ["packages/physics/src/index.ts"]
     }
   },
   "include": ["packages/**/src/**/*.ts", "tests/**/*.ts", "tools/**/*.ts", "examples/**/*.ts", "vitest.config.ts"],

@@ -1,4 +1,5 @@
 import { renderFrame, worldToScreenRect, sceneEnd, type SceneDocument, type PatchOp } from "@animatic/core";
+import { renderFrameToCanvas, canvasToRaw } from "@animatic/render";
 import { findNodePath } from "./perceive.js";
 import type { LipSyncQAReport } from "@animatic/lipsync";
 
@@ -246,3 +247,83 @@ export function summarizeIssues(issues: QAIssue[]): { errors: number; warnings: 
   return { errors, warnings: issues.filter((i) => i.severity === "warning").length, infos: issues.filter((i) => i.severity === "info").length, passed: errors === 0 };
 }
 export type { PatchOp };
+
+export interface FlashSample { t: number; lum: number; red: number }
+/**
+ * Photosensitivity lint (WCAG 2.3.1 / Harding-style thresholds, documented):
+ * - a "flash" is a luminance swing >= 0.25 (of 0..1) that reverses within 0.5s
+ * - ERROR if > 3 flashes occur in any 1-second window
+ * - ERROR if > 2 saturated-red flashes (red-ratio swing >= 0.30 with
+ *   luminance swing >= 0.15) occur in any 1-second window
+ */
+export function flashLintFromSamples(samples: FlashSample[]): QAIssue[] {
+  const issues: QAIssue[] = [];
+  if (samples.length < 3) return issues;
+  const findFlashes = (series: number[], threshold: number, lumThreshold: number): number[] => {
+    const times: number[] = [];
+    for (let i = 1; i < samples.length; i++) {
+      const d = series[i]! - series[i - 1]!;
+      if (Math.abs(d) < threshold) continue;
+      if (Math.abs(samples[i]!.lum - samples[i - 1]!.lum) < lumThreshold) continue;
+      const from = series[i - 1]!;
+      // reversal: series returns near `from` within 0.5s
+      for (let j = i + 1; j < samples.length && samples[j]!.t - samples[i]!.t <= 0.5; j++) {
+        if (Math.abs(series[j]! - from) <= threshold * 0.4) { times.push(samples[i]!.t); break; }
+      }
+    }
+    return times;
+  };
+  const maxInWindow = (times: number[], windowSec: number): { count: number; start: number } => {
+    let best = { count: 0, start: 0 };
+    for (let i = 0; i < times.length; i++) {
+      let c = 0;
+      for (let j = i; j < times.length && times[j]! - times[i]! <= windowSec; j++) c++;
+      if (c > best.count) best = { count: c, start: times[i]! };
+    }
+    return best;
+  };
+  const lumFlashes = findFlashes(samples.map((x) => x.lum), 0.25, 0.25);
+  const lumWindow = maxInWindow(lumFlashes, 1.0);
+  if (lumWindow.count > 3) {
+    issues.push({
+      code: "photosensitive-flash", severity: "error",
+      message: `${lumWindow.count} luminance flashes in 1s starting at ${lumWindow.start.toFixed(1)}s (limit: >3/s)`,
+      timeRange: { start: lumWindow.start, end: lumWindow.start + 1 },
+      hint: "Reduce strobing: limit full-screen luminance swings to <=3 per second, soften overlay flashes (opacity <0.5), or slow the pulse rate.",
+    });
+  }
+  const redFlashes = findFlashes(samples.map((x) => x.red), 0.3, 0.15);
+  const redWindow = maxInWindow(redFlashes, 1.0);
+  if (redWindow.count > 2) {
+    issues.push({
+      code: "photosensitive-red-flash", severity: "error",
+      message: `${redWindow.count} saturated-red flashes in 1s starting at ${redWindow.start.toFixed(1)}s (limit: >2/s)`,
+      timeRange: { start: redWindow.start, end: redWindow.start + 1 },
+      hint: "Avoid saturated red full-screen flashing; desaturate or slow the effect to <=2 flashes per second.",
+    });
+  }
+  return issues;
+}
+export function flashLintScene(scene: SceneDocument, opts: { fps?: number; width?: number; height?: number; maxSamples?: number } = {}): QAIssue[] {
+  const fps = opts.fps ?? scene.settings.fps;
+  const width = opts.width ?? Math.min(320, scene.settings.width);
+  const height = opts.height ?? Math.min(320, scene.settings.height);
+  const duration = Math.max(0.1, sceneEnd(scene));
+  const totalFrames = Math.max(1, Math.round(duration * fps));
+  const step = Math.max(1, Math.ceil(totalFrames / (opts.maxSamples ?? 600)));
+  const samples: FlashSample[] = [];
+  for (let f = 0; f <= totalFrames; f += step) {
+    const t = f / fps;
+    const fs = renderFrame(scene, t);
+    const raw = canvasToRaw(renderFrameToCanvas(fs, { width, height }));
+    let lumSum = 0, redSum = 0, n = 0;
+    for (let i = 0; i < raw.length; i += 4 * 16) {
+      const r = raw[i]! / 255, g = raw[i + 1]! / 255, b = raw[i + 2]! / 255;
+      lumSum += 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      redSum += r;
+      n++;
+    }
+    samples.push({ t, lum: n ? lumSum / n : 0, red: n ? redSum / n : 0 });
+  }
+  return flashLintFromSamples(samples);
+}

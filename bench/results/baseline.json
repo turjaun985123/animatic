@@ -1,0 +1,63 @@
+{
+  "machine": {
+    "platform": "linux",
+    "arch": "x64",
+    "node": "v24.22.0",
+    "cores": 12
+  },
+  "results": [
+    {
+      "name": "fft1024",
+      "kind": "micro",
+      "opsPerSec": 38167.4669366684,
+      "msPerOp": 0.026200324000000007,
+      "detail": "sink=40524.67"
+    },
+    {
+      "name": "easingEval",
+      "kind": "micro",
+      "opsPerSec": 32740490.360872243,
+      "msPerOp": 0.00003054321999999999,
+      "detail": "sink=383381.51"
+    },
+    {
+      "name": "ikTwoBone",
+      "kind": "micro",
+      "opsPerSec": 888071.4684394939,
+      "msPerOp": 0.0011260355000000004,
+      "detail": "sink=454670.02"
+    },
+    {
+      "name": "springStep",
+      "kind": "micro",
+      "opsPerSec": 1769582.0176490964,
+      "msPerOp": 0.0005651052000000021,
+      "detail": "sink=1073964.28"
+    },
+    {
+      "name": "renderFrameEval",
+      "kind": "micro",
+      "opsPerSec": 39173.44040740344,
+      "msPerOp": 0.02552750000000022,
+      "detail": "nodes=240"
+    },
+    {
+      "name": "skiaDraw640",
+      "kind": "micro",
+      "opsPerSec": 294.56684416871946,
+      "msPerOp": 3.394815199999999,
+      "detail": "30 frames"
+    },
+    {
+      "name": "macroRender640",
+      "kind": "macro",
+      "frames": 60,
+      "width": 640,
+      "height": 360,
+      "opsPerSec": 907.7774651324942,
+      "msPerOp": 1.1015915666666671,
+      "detail": "60 frames @640x360 (raster only, no encode)"
+    }
+  ],
+  "rssMB": 231
+}

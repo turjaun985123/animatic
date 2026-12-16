@@ -1,0 +1,118 @@
+import { cpus, platform, arch } from "node:os";
+import { cubicBezier, EASINGS, type SceneDocument } from "@animatic/core";
+import { fft as coreFft } from "@animatic/lipsync";
+import { solveTwoBoneIK } from "@animatic/rig";
+import { stepSpringChain, initSpringChain } from "@animatic/core";
+import { renderFrame, SceneBuilder } from "@animatic/core";
+import { renderFrameToCanvas, canvasToRaw } from "@animatic/render";
+
+export interface BenchResult { name: string; kind: "micro" | "macro"; opsPerSec: number; msPerOp: number; detail?: string }
+export interface BenchReport { machine: { platform: string; arch: string; node: string; cores: number }; results: BenchResult[]; rssMB: number }
+function timeIt(fn: () => void, iterations: number): { opsPerSec: number; msPerOp: number } {
+  const t0 = performance.now();
+  for (let i = 0; i < iterations; i++) fn();
+  const ms = Math.max(0.001, performance.now() - t0);
+  return { opsPerSec: (iterations / ms) * 1000, msPerOp: ms / iterations };
+}
+export function microBenchmarks(scale = 1): BenchResult[] {
+  const out: BenchResult[] = [];
+  const s = Math.max(0.01, scale);
+  // FFT 1024
+  {
+    const input = new Float32Array(1024);
+    for (let i = 0; i < 1024; i++) input[i] = Math.sin(i * 0.1);
+    const iters = Math.max(10, Math.round(2000 * s));
+    let sink = 0;
+    const r = timeIt(() => { const f = coreFft(input); sink += f.re[10]!; }, iters);
+    out.push({ name: "fft1024", kind: "micro", ...r, detail: `sink=${sink.toFixed(2)}` });
+  }
+  // Easing evaluation (cubic-bezier + named easings)
+  {
+    const bez = cubicBezier(0.42, 0, 0.58, 1);
+    const iters = Math.max(1000, Math.round(200000 * s));
+    let sink = 0;
+    const r = timeIt(() => { sink += bez(0.37) + EASINGS.cubicInOut(0.61) + EASINGS.bounceOut(0.42); }, iters);
+    out.push({ name: "easingEval", kind: "micro", ...r, detail: `sink=${sink.toFixed(2)}` });
+  }
+  // IK solve
+  {
+    const iters = Math.max(100, Math.round(20000 * s));
+    let sink = 0;
+    const r = timeIt(() => { const ik = solveTwoBoneIK({ x: 0, y: 0 }, 50, 40, { x: 60, y: 30 }, Math.PI / 2); sink += ik.elbow.x; }, iters);
+    out.push({ name: "ikTwoBone", kind: "micro", ...r, detail: `sink=${sink.toFixed(2)}` });
+  }
+  // Spring-bone step (3-bone chain, 3 iterations)
+  {
+    const chain = initSpringChain({ x: 0, y: 0 }, [{ x: 20, y: 2 }, { x: 38, y: 4 }, { x: 54, y: 6 }]);
+    const targets = [{ x: 0, y: 0 }, { x: 20, y: 2 }, { x: 38, y: 4 }, { x: 54, y: 6 }];
+    const lengths = [20, 18, 16];
+    const opts = { stiffness: 0.3, damping: 0.9, gravity: 900, iterations: 3 };
+    const iters = Math.max(100, Math.round(20000 * s));
+    let sink = 0;
+    const r = timeIt(() => { const st = stepSpringChain(chain, targets, lengths, opts, 1 / 240); sink += st.points[3]!.x; chain.points = st.points; chain.prev = st.prev; }, iters);
+    out.push({ name: "springStep", kind: "micro", ...r, detail: `sink=${sink.toFixed(2)}` });
+  }
+  // Scene evaluation (renderFrame on a small synthetic scene)
+  {
+    const scene = demoBenchScene();
+    const iters = Math.max(5, Math.round(120 * s));
+    let sink = 0;
+    const r = timeIt(() => { const fs = renderFrame(scene, 0.5); sink += fs.nodes.length; }, iters);
+    out.push({ name: "renderFrameEval", kind: "micro", ...r, detail: `nodes=${sink}` });
+  }
+  // Skia draw (full canvas raster of the demo scene)
+  {
+    const scene = demoBenchScene();
+    const fs = renderFrame(scene, 0.5);
+    const iters = Math.max(3, Math.round(30 * s));
+    const r = timeIt(() => { canvasToRaw(renderFrameToCanvas(fs, { width: 640, height: 360 })); }, iters);
+    out.push({ name: "skiaDraw640", kind: "micro", ...r, detail: `${iters} frames` });
+  }
+  return out;
+}
+export function demoBenchScene(): SceneDocument {
+  return SceneBuilder.create({ width: 640, height: 360, fps: 30, background: "#223", duration: 2 })
+    .shape("ground", { kind: "rect", points: [[0, 300], [640, 300], [640, 360], [0, 360]], fill: "#445" })
+    .text("title", "BENCH", { x: 20, y: 40 }, { fontSize: 32, fill: "#ffffff" })
+    .build();
+}
+export interface MacroResult extends BenchResult { frames: number; width: number; height: number }
+export function macroBenchmarks(scale = 1): MacroResult[] {
+  const scene = demoBenchScene();
+  const width = 640, height = 360;
+  const frames = Math.max(10, Math.round(60 * scale));
+  const t0 = performance.now();
+  for (let f = 0; f < frames; f++) {
+    const fs = renderFrame(scene, f / 30);
+    canvasToRaw(renderFrameToCanvas(fs, { width, height })); // force rasterization
+  }
+  const ms = Math.max(1, performance.now() - t0);
+  return [{
+    name: "macroRender640", kind: "macro", frames, width, height,
+    opsPerSec: (frames / ms) * 1000, msPerOp: ms / frames,
+    detail: `${frames} frames @${width}x${height} (raster only, no encode)`,
+  }];
+}
+export interface Regression { name: string; baselineOps: number; currentOps: number; dropPct: number }
+export function compareBaseline(current: BenchResult[], baseline: BenchResult[], tolerance = 0.25): Regression[] {
+  const regressions: Regression[] = [];
+  const baseByName = new Map(baseline.map((b) => [b.name, b]));
+  for (const cur of current) {
+    const base = baseByName.get(cur.name);
+    if (!base || base.opsPerSec <= 0) continue;
+    const drop = 1 - cur.opsPerSec / base.opsPerSec;
+    if (drop > tolerance) regressions.push({ name: cur.name, baselineOps: base.opsPerSec, currentOps: cur.opsPerSec, dropPct: drop * 100 });
+  }
+  return regressions;
+}
+export function runBench(opts: { scale?: number; macro?: boolean } = {}): BenchReport {
+  const scale = opts.scale ?? 1;
+  const results: BenchResult[] = [...microBenchmarks(scale)];
+  if (opts.macro !== false) results.push(...macroBenchmarks(scale));
+  return {
+    machine: { platform: platform(), arch: arch(), node: process.version, cores: cpus().length },
+    results,
+    rssMB: Math.round(process.memoryUsage().rss / 1048576),
+  };
+}
+export { cpus };

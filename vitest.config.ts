@@ -5,7 +5,7 @@ export default defineConfig({
   resolve: { alias: {
     "@animatic/core": p("core"), "@animatic/rig": p("rig"), "@animatic/motion": p("motion"),
     "@animatic/lipsync": p("lipsync"), "@animatic/render": p("render"),
-    "@animatic/agent": p("agent"), "@animatic/assets": p("assets"),
+    "@animatic/agent": p("agent"), "@animatic/assets": p("assets"), "@animatic/bench": p("bench"), "@animatic/audio": p("audio"), "@animatic/physics": p("physics"),
   }},
   test: { include: ["tests/**/*.test.ts"], testTimeout: 180000, hookTimeout: 60000 },
 });
