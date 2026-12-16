@@ -35,40 +35,50 @@ export function resolveFps(o: GenOptions, fallback = 30): number { return o.fps 
  * sample(t).root = absolute local x/y + absolute rot/scale.
  * sample(t).bones = rotation/position offsets from rest pose (by bone name).
  */
-export function bakeCharacterMotion(charId: string, _rig: Rig, duration: number, sample: (t: number) => CharSample, opts: GenOptions = {}): MotionOutput {
-  void _rig;
+export function bakeCharacterMotion(charId: string, rig: Rig, duration: number, sample: (t: number) => CharSample, opts: GenOptions = {}): MotionOutput {
   const fps = resolveFps(opts);
   const frameTimes: number[] = [];
   const wholeFrames = Math.floor(duration * fps);
   for (let i = 0; i <= wholeFrames; i++) frameTimes.push(i / fps);
   if (frameTimes[frameTimes.length - 1]! < duration) frameTimes.push(duration);
-  const n = frameTimes.length - 1;
+  const samples = frameTimes.map((t) => sample(t));
   const scalarSeries = new Map<string, Array<{ t: number; v: number }>>();
   const discreteSeries = new Map<string, Array<{ t: number; v: string | boolean }>>();
   const pushS = (key: string, t: number, v: number) => { const a = scalarSeries.get(key) ?? []; a.push({ t, v }); scalarSeries.set(key, a); };
   const pushD = (key: string, t: number, v: string | boolean) => { const a = discreteSeries.get(key) ?? []; if (a.length === 0 || a[a.length - 1]!.v !== v) a.push({ t, v }); discreteSeries.set(key, a); };
-  for (let i = 0; i <= n; i++) {
-    const t = frameTimes[i]!;
-    const s = sample(t);
-    if (s.root) {
-      if (s.root.x !== undefined) pushS(`${charId}.root.x`, t, s.root.x);
-      if (s.root.y !== undefined) pushS(`${charId}.root.y`, t, s.root.y);
-      if (s.root.rot !== undefined) pushS(`${charId}.root.rot`, t, s.root.rot);
-      if (s.root.scaleX !== undefined) pushS(`${charId}.root.scaleX`, t, s.root.scaleX);
-      if (s.root.scaleY !== undefined) pushS(`${charId}.root.scaleY`, t, s.root.scaleY);
-    }
-    if (s.bones) for (const [name, off] of Object.entries(s.bones)) {
-      if (off.rot !== undefined) pushS(`${charId}.${name}.rot`, t, off.rot);
-      if (off.x !== undefined) pushS(`${charId}.${name}.x`, t, off.x);
-      if (off.y !== undefined) pushS(`${charId}.${name}.y`, t, off.y);
-      if (off.scaleX !== undefined) pushS(`${charId}.${name}.scaleX`, t, off.scaleX);
-      if (off.scaleY !== undefined) pushS(`${charId}.${name}.scaleY`, t, off.scaleY);
+  // Full-body bake: every bone + root channel is specified at every sample
+  // (defaults: bone rot 0 = rest, root from first defined sample), so a baked
+  // action fully owns its window and never inherits a predecessor's held pose.
+  const firstRootX = samples.find((s) => s.root?.x !== undefined)?.root?.x ?? 0;
+  const firstRootY = samples.find((s) => s.root?.y !== undefined)?.root?.y ?? 0;
+  const boneNames = rig.def.rig.bones.map((b) => b.name).filter((n) => n !== "root");
+  const sparseBoneChannels = new Set<string>();
+  for (const s of samples) if (s.bones) for (const [name, off] of Object.entries(s.bones)) {
+    if (off.x !== undefined) sparseBoneChannels.add(`${name}.x`);
+    if (off.y !== undefined) sparseBoneChannels.add(`${name}.y`);
+    if (off.scaleX !== undefined) sparseBoneChannels.add(`${name}.scaleX`);
+    if (off.scaleY !== undefined) sparseBoneChannels.add(`${name}.scaleY`);
+  }
+  frameTimes.forEach((t, idx) => {
+    const s = samples[idx]!;
+    pushS(`${charId}.root.x`, t, s.root?.x ?? firstRootX);
+    pushS(`${charId}.root.y`, t, s.root?.y ?? firstRootY);
+    pushS(`${charId}.root.rot`, t, s.root?.rot ?? 0);
+    pushS(`${charId}.root.scaleX`, t, s.root?.scaleX ?? 1);
+    pushS(`${charId}.root.scaleY`, t, s.root?.scaleY ?? 1);
+    for (const name of boneNames) {
+      const off = s.bones?.[name];
+      pushS(`${charId}.${name}.rot`, t, off?.rot ?? 0);
+      if (sparseBoneChannels.has(`${name}.x`)) pushS(`${charId}.${name}.x`, t, off?.x ?? 0);
+      if (sparseBoneChannels.has(`${name}.y`)) pushS(`${charId}.${name}.y`, t, off?.y ?? 0);
+      if (sparseBoneChannels.has(`${name}.scaleX`)) pushS(`${charId}.${name}.scaleX`, t, off?.scaleX ?? 1);
+      if (sparseBoneChannels.has(`${name}.scaleY`)) pushS(`${charId}.${name}.scaleY`, t, off?.scaleY ?? 1);
     }
     if (s.channels) for (const [name, v] of Object.entries(s.channels)) {
       if (typeof v === "number") pushS(`${charId}.${name}`, t, v);
       else pushD(`${charId}.${name}`, t, v);
     }
-  }
+  });
   const tracks: Track[] = [];
   for (const [target, keys] of scalarSeries) tracks.push(scalarTrack(target, keys) as unknown as Track);
   for (const [target, keys] of discreteSeries) tracks.push(discreteTrack(target, keys) as unknown as Track);

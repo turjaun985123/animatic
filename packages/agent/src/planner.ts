@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile, appendFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { z } from "zod";
 import type { SceneDocument } from "@animatic/core";
-import { ToolExecutor, createExecutor, type ToolResult } from "./tools.js";
+import { ToolExecutor, createExecutor, type ToolResult, type ToolDef } from "./tools.js";
 import { summarizeIssues } from "./qa.js";
 
 export interface PlannerContext { brief: string; capabilities: unknown; iteration: number; previousIssues?: unknown }
@@ -299,3 +299,42 @@ export async function replayRunLog(logPath: string, executor: ToolExecutor): Pro
   return out;
 }
 export type { ToolResult };
+
+/** Register the one-call brief->scene tool on an executor (used by MCP server). */
+export function registerPlannerTools(executor: ToolExecutor): ToolExecutor {
+  const def: ToolDef<{ brief: string; output?: string; render?: boolean; aspect?: string; mockLog?: string }, unknown> = {
+    name: "build_from_brief",
+    description: "One-call: text brief -> storyboard -> scene built via tools -> lint/patch loop -> optional final render. Uses the heuristic planner locally, or replays a recorded run.jsonl when mockLog is given.",
+    inputSchema: z.object({
+      brief: z.string().min(1),
+      output: z.string().optional(),
+      render: z.boolean().optional(),
+      aspect: z.string().optional(),
+      mockLog: z.string().optional(),
+    }),
+    execute: async (_project, input) => {
+      const llm = input.mockLog ? await MockLLMClient.fromRunLogFile(resolve(input.mockLog)) : new HeuristicLLMClient();
+      const loop = new PlannerLoop(llm, executor);
+      const result = await loop.run(input.brief, {
+        workDir: executor.project.workDir,
+        aspect: input.aspect,
+        renderFinal: !!input.render,
+        outputPath: input.output ? resolve(input.output) : undefined,
+        logPath: join(executor.project.workDir, "run.jsonl"),
+        maxIterations: 3,
+      });
+      return {
+        title: result.storyboard.title,
+        duration: result.scene.duration,
+        dialogue: result.scene.dialogue.length,
+        characters: result.storyboard.characters.map((c) => c.id),
+        lint: result.lint.summary,
+        output: result.outputPath,
+        contactSheet: result.contactSheetPath,
+        log: join(executor.project.workDir, "run.jsonl"),
+      };
+    },
+  };
+  executor.tools.set(def.name, def as ToolDef);
+  return executor;
+}

@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { spawn } from "node:child_process";
 import { createExecutor } from "@animatic/agent";
 import { PlannerLoop, HeuristicLLMClient, MockLLMClient, storyboardFromBrief, type Storyboard } from "@animatic/agent";
-import { registerSkill, clearSkills, listSkills } from "@animatic/agent";
+import { registerSkill, clearSkills, listSkills, registerPlannerTools } from "@animatic/agent";
 import { scalarTrack } from "@animatic/core";
 import { buildCharacter } from "@animatic/rig";
 
@@ -162,6 +162,49 @@ describe("planner", () => {
     expect(result2.scene.dialogue.length).toBe(result.scene.dialogue.length);
     expect(result2.scene.tracks.length).toBe(result.scene.tracks.length);
   }, 180000);
+});
+
+describe("doctor + build_from_brief + init", () => {
+  it("doctor tool reports ffmpeg/gpu/skia checks", async () => {
+    const exec = createExecutor(await tmpWork());
+    const r = await exec.execute("doctor", {});
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      const res = r.result as { ok: boolean; checks: Record<string, unknown> };
+      expect(res.ok).toBe(true);
+      expect(res.checks["ffmpeg"]).toBeTruthy();
+      expect(res.checks["gpu"]).toBeTruthy();
+    }
+  });
+  it("build_from_brief tool goes brief -> lint-clean scene in one call", async () => {
+    const work = await tmpWork();
+    const exec = registerPlannerTools(createExecutor(work));
+    const caps = await exec.execute("list_capabilities", {});
+    expect(caps.ok).toBe(true);
+    const r = await exec.execute("build_from_brief", { brief: "Mia walks in.\nMia says: \"Hello from one tool call!\"" });
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      const res = r.result as { duration: number; dialogue: number; lint: { errors: number } };
+      expect(res.dialogue).toBeGreaterThanOrEqual(1);
+      expect(res.lint.errors).toBe(0);
+      expect(res.duration).toBeGreaterThan(1);
+    }
+  }, 180000);
+  it("CLI init scaffolds a project folder", async () => {
+    const work = await tmpWork();
+    const runCli = (args: string[]) => new Promise<{ code: number; out: string }>((res) => {
+      const p = spawn(process.execPath, ["--import", "tsx", "packages/agent/src/cli.ts", ...args], { cwd: process.cwd(), stdio: ["pipe", "pipe", "pipe"] });
+      let out = "";
+      p.stdout.on("data", (d: Buffer) => { out += d.toString(); });
+      p.stderr.on("data", (d: Buffer) => { out += d.toString(); });
+      p.on("close", (code) => res({ code: code ?? -1, out }));
+    });
+    const r = await runCli(["init", "myshort", "--workdir", work]);
+    expect(r.code).toBe(0);
+    expect((await stat(join(work, "myshort", "brief.md"))).size).toBeGreaterThan(50);
+    expect((await stat(join(work, "myshort", "voices.json"))).size).toBeGreaterThan(50);
+    expect((await stat(join(work, "myshort", "src", "build.ts"))).size).toBeGreaterThan(50);
+  }, 120000);
 });
 
 describe("MCP + CLI", () => {

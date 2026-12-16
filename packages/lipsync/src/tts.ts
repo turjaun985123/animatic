@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { decodeWav, type DecodedAudio } from "./wav.js";
+import { decodeWav, decodeAudioBuffer, type DecodedAudio } from "./wav.js";
 import type { AlignedWord } from "./aligners.js";
 import type { TtsVisemeEvent } from "./aligners.js";
 
@@ -71,3 +71,69 @@ export class HttpTTSAdapter implements TTSAdapter {
   }
 }
 export function createLocalTTS(command: string): LocalCommandTTSAdapter { return new LocalCommandTTSAdapter(command); }
+
+export interface ElevenLabsOptions {
+  voiceId: string;
+  apiKey?: string;
+  modelId?: string;
+  stability?: number;
+  similarityBoost?: number;
+  style?: number;
+  outputFormat?: string;
+  fetchFn?: typeof fetch;
+  languageCode?: string;
+}
+/**
+ * ElevenLabs TTS adapter (multilingual v2 by default — supports Bengali).
+ * API key comes from options or ELEVENLABS_API_KEY env (never hardcode keys).
+ * Returns decoded mono audio ready for the lip-sync pipeline; word/viseme
+ * events are not provided by ElevenLabs, so alignment uses the transcript.
+ */
+export class ElevenLabsTTSAdapter implements TTSAdapter {
+  name = "elevenlabs";
+  constructor(private readonly opts: ElevenLabsOptions) {
+    if (!opts.voiceId) throw new Error("ElevenLabsTTSAdapter requires a voiceId (see voices.json / ELEVENLABS_VOICE_* env)");
+  }
+  apiKey(): string {
+    const key = this.opts.apiKey ?? process.env["ELEVENLABS_API_KEY"];
+    if (!key) throw new Error("ElevenLabs API key missing: set ELEVENLABS_API_KEY env (or pass apiKey). The engine falls back to local formant synth when no key is configured.");
+    return key;
+  }
+  async synthesize(text: string, voice?: string): Promise<TTSResult> {
+    const voiceId = voice ?? this.opts.voiceId;
+    const fetchFn = this.opts.fetchFn ?? fetch;
+    const format = this.opts.outputFormat ?? "mp3_44100_128";
+    const res = await fetchFn(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=${encodeURIComponent(format)}`, {
+      method: "POST",
+      headers: { "xi-api-key": this.apiKey(), "Content-Type": "application/json", Accept: "audio/mpeg" },
+      body: JSON.stringify({
+        text,
+        model_id: this.opts.modelId ?? "eleven_multilingual_v2",
+        ...(this.opts.languageCode ? { language_code: this.opts.languageCode } : {}),
+        voice_settings: {
+          stability: this.opts.stability ?? 0.55,
+          similarity_boost: this.opts.similarityBoost ?? 0.75,
+          style: this.opts.style ?? 0.0,
+          use_speaker_boost: true,
+        },
+      }),
+    });
+    if (!res.ok) {
+      const detail = await res.text().catch(() => "");
+      throw new Error(`ElevenLabs TTS failed (${res.status} ${res.statusText}): ${detail.slice(0, 300)}. Check ELEVENLABS_API_KEY and voiceId "${voiceId}".`);
+    }
+    const bytes = Buffer.from(await res.arrayBuffer());
+    const ext = format.startsWith("mp3") ? "mp3" : format.startsWith("pcm") ? "pcm" : "bin";
+    const audio = ext === "pcm" ? await decodePcm16(bytes, 44100) : await decodeAudioBuffer(bytes, ext);
+    return { audio };
+  }
+}
+async function decodePcm16(bytes: Buffer, sampleRate: number): Promise<DecodedAudio> {
+  const frames = Math.floor(bytes.length / 2);
+  const samples = new Float32Array(frames);
+  for (let i = 0; i < frames; i++) samples[i] = bytes.readInt16LE(i * 2) / 32768;
+  return { samples, sampleRate, channelCount: 1, duration: frames / sampleRate };
+}
+export function elevenLabsVoiceId(envName: string, fallback = ""): string {
+  return process.env[envName] ?? fallback;
+}

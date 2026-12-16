@@ -1,9 +1,9 @@
-import { deg, clampNum, SimplexNoise, type Vec2 } from "@animatic/core";
-import { roleBone, type Rig, type Pose } from "@animatic/rig";
+import { deg, clampNum, SimplexNoise, smoothstep, wrapAngle, type Vec2 } from "@animatic/core";
+import { roleBone, solveTwoBoneIK, type Rig, type Pose } from "@animatic/rig";
 import { bakeCharacterMotion, samplePoseKeys, styleParams, resolveIntensity, type CharSample, type GenOptions, type MotionOutput, type PoseKeyFrame } from "./types.js";
 import { turnInPlace } from "./locomotion.js";
 
-export interface ActionOptions extends GenOptions { start?: Vec2; duration?: number; height?: number; seatHeight?: number }
+export interface ActionOptions extends GenOptions { start?: Vec2; duration?: number; height?: number; seatHeight?: number; writing?: boolean }
 interface ArmSpec { upperWorldDeg: number; foreWorldDeg: number }
 /** Convert desired world arm angles (deg, screen: 0=right,90=down,-90=up) to bone rot offsets for a side. */
 function armOffsets(rig: Rig, side: "L" | "R", spec: ArmSpec, torsoWorldDeg = -90): Pose {
@@ -160,38 +160,69 @@ export function fall(charId: string, rig: Rig, opts: ActionOptions & { dropHeigh
     };
   }, opts);
 }
+function sitStandSample(rig: Rig, start: Vec2, seatHeight: number, downU: number, writing: boolean): CharSample {
+  const legLen = (rig.def.params["legLen"] as number) ?? rig.def.height * 0.46;
+  const thighL = (rig.def.params["thigh"] as number) ?? legLen * 0.52;
+  const shinL = (rig.def.params["shin"] as number) ?? legLen * 0.48;
+  const hipHalf = (rig.def.params["hipHalf"] as number) ?? rig.def.height * 0.045;
+  const rest = new Map(rig.def.rig.bones.map((b) => [b.name, b.rot ?? 0]));
+  // Feet stay planted at their standing spots; hips descend to seat height and
+  // knees bend via IK (no foot slide during sit-down / stand-up).
+  const hipHeight = Math.max(legLen * 0.16, legLen - seatHeight * downU - (legLen - legLen) * 0);
+  const hipH = downU <= 0 ? legLen : Math.max(legLen * 0.16, legLen - seatHeight * downU);
+  void hipHeight;
+  const rootY = start.y + (legLen - hipH);
+  const hipsOff = deg(7) * downU;
+  const torsoOff = deg(11) * downU;
+  const hipsW = -Math.PI / 2 + hipsOff;
+  const pose: Pose = {};
+  pose[roleBone(rig, "hips")] = { rot: hipsOff };
+  pose[roleBone(rig, "torso")] = { rot: torsoOff };
+  pose[roleBone(rig, "head")] = { rot: deg(14) * downU };
+  const pole = Math.atan2(-0.25, 1);
+  for (const [side, sideSign] of [["L", -1], ["R", 1]] as const) {
+    const hipJoint: Vec2 = { x: start.x + sideSign * hipHalf, y: start.y - hipH };
+    const ankle: Vec2 = { x: start.x + sideSign * hipHalf, y: start.y };
+    const ik = solveTwoBoneIK(hipJoint, thighL, shinL, ankle, pole);
+    const thighName = roleBone(rig, `thigh_${side}`), shinName = roleBone(rig, `shin_${side}`), footName = roleBone(rig, `foot_${side}`);
+    pose[thighName] = { rot: wrapAngle(wrapAngle(ik.aAngle - hipsW) - (rest.get(thighName) ?? 0)) };
+    pose[shinName] = { rot: wrapAngle(wrapAngle(ik.bAngle - ik.aAngle) - (rest.get(shinName) ?? 0)) };
+    pose[footName] = { rot: wrapAngle(wrapAngle(0 - ik.bAngle) - (rest.get(footName) ?? 0)) };
+  }
+  if (writing && downU > 0) {
+    const armPose = mergePose(
+      armOffsets(rig, "R", { upperWorldDeg: 58, foreWorldDeg: 22 }, -90 + declamp(toDeg(hipsW + torsoOff))),
+      armOffsets(rig, "L", { upperWorldDeg: 70, foreWorldDeg: 45 }, -90 + declamp(toDeg(hipsW + torsoOff))),
+    );
+    for (const [k, v] of Object.entries(armPose)) pose[k] = { rot: (v.rot ?? 0) * downU };
+  }
+  return {
+    root: { x: start.x, y: rootY, rot: 0, scaleX: 1, scaleY: 1 },
+    bones: pose,
+    channels: { gazeY: 0.45 * downU },
+  };
+}
+function toDeg(r: number): number { return (r * 180) / Math.PI; }
+function declamp(degVal: number): number { return Math.max(-40, Math.min(40, degVal + 90)); }
 export function sit(charId: string, rig: Rig, opts: ActionOptions = {}): MotionOutput {
   const start = opts.start ?? { x: 0, y: 0 };
   const seat = opts.seatHeight ?? (rig.def.params["thigh"] as number) ?? rig.def.height * 0.24;
-  const s = rig.def.height / 180;
-  const pose: Pose = {
-    [roleBone(rig, "thigh_L")]: { rot: deg(-90 + 90) - Math.PI }, [roleBone(rig, "thigh_R")]: { rot: 0 },
-    [roleBone(rig, "shin_L")]: { rot: deg(90) }, [roleBone(rig, "shin_R")]: { rot: deg(90) },
-  };
-  // thigh rest rot is PI (pointing down from hips). Desired world horizontal (0deg): hips world -90 => local 90 => offset = 90-180=-90deg.
-  pose[roleBone(rig, "thigh_L")] = { rot: deg(-90) }; pose[roleBone(rig, "thigh_R")] = { rot: deg(-90) };
-  const keys: PoseKeyFrame[] = [
-    { t: 0, pose: {}, ...rootAt(start) },
-    { t: 0.25, pose: { [roleBone(rig, "torso")]: { rot: deg(6) } }, ...rootAt(start, seat * 0.4 * s) },
-    { t: 0.55, pose, root: { x: start.x, y: start.y + seat }, channels: { gazeY: 0.3 } },
-    { t: 1, pose, root: { x: start.x, y: start.y + seat } },
-  ];
-  return timed(charId, rig, keys, opts.duration ?? 1.0, opts);
+  const sp = styleParams(opts.style);
+  const dur = (opts.duration ?? 1.0) * sp.durationScale / Math.max(0.2, opts.speed ?? 1);
+  return bakeCharacterMotion(charId, rig, dur, (t) => {
+    const downU = smoothstep(0, dur * 0.55, t);
+    return sitStandSample(rig, start, seat, downU, !!opts.writing);
+  }, opts);
 }
 export function stand(charId: string, rig: Rig, opts: ActionOptions = {}): MotionOutput {
   const start = opts.start ?? { x: 0, y: 0 };
   const seat = opts.seatHeight ?? (rig.def.params["thigh"] as number) ?? rig.def.height * 0.24;
-  const pose: Pose = {
-    [roleBone(rig, "thigh_L")]: { rot: deg(-90) }, [roleBone(rig, "thigh_R")]: { rot: deg(-90) },
-    [roleBone(rig, "shin_L")]: { rot: deg(90) }, [roleBone(rig, "shin_R")]: { rot: deg(90) },
-  };
-  const keys: PoseKeyFrame[] = [
-    { t: 0, pose, root: { x: start.x, y: start.y + seat } },
-    { t: 0.4, pose: { [roleBone(rig, "torso")]: { rot: deg(18) } }, root: { x: start.x, y: start.y + seat * 0.7 } },
-    { t: 0.75, pose: {}, root: { x: start.x, y: start.y + seat * 0.15, scaleY: 1.05, scaleX: 0.96 } },
-    { t: 1, pose: {}, ...rootAt(start) },
-  ];
-  return timed(charId, rig, keys, opts.duration ?? 0.9, opts);
+  const sp = styleParams(opts.style);
+  const dur = (opts.duration ?? 0.9) * sp.durationScale / Math.max(0.2, opts.speed ?? 1);
+  return bakeCharacterMotion(charId, rig, dur, (t) => {
+    const downU = 1 - smoothstep(0, dur * 0.6, t);
+    return sitStandSample(rig, start, seat, downU, false);
+  }, opts);
 }
 export function pickUp(charId: string, rig: Rig, opts: ActionOptions = {}): MotionOutput {
   const start = opts.start ?? { x: 0, y: 0 };

@@ -53,9 +53,11 @@ describe("locomotion", () => {
         const fs = renderFrame(scene, t);
         const ch = fs.nodes.find((n) => n.id === "hero")!.character!;
         const dist = ch.root.x - 120;
+        // skip first/last 1.2 steps: feet intentionally shuffle from/to standing there
+        const inSteadyGait = dist > stepLen * 1.2 && dist < 360 - stepLen * 1.2;
         const cycle = (dist / stepLen) * 0.5 + sideOffset;
         const u = cycle - Math.floor(cycle);
-        const stance = u < 0.5;
+        const stance = u < 0.5 && inSteadyGait;
         const b = ch.bones[foot]!;
         if (stance && prev && Math.abs(t - prev.t) < 0.04) {
           const v = Math.abs(b.origin.x - prev.x) / (t - prev.t);

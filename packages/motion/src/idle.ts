@@ -44,18 +44,20 @@ export function idleLife(charId: string, rig: Rig, opts: IdleOptions = {}): Moti
   const head = roleBone(rig, "head"), torso = roleBone(rig, "torso"), hips = roleBone(rig, "hips");
   const intensity = resolveIntensity(opts);
   const breathRate = 0.22; // Hz
+  const thighL = roleBone(rig, "thigh_L"), thighR = roleBone(rig, "thigh_R");
   return bakeCharacterMotion(charId, rig, duration, (t) => {
     const breath = Math.sin(2 * Math.PI * breathRate * t);
     const gaze = gazeAt(t);
+    // Feet stay planted: root does not translate, and thighs counter-rotate the
+    // hips sway so ankle world positions remain fixed while the upper body drifts.
+    const hipsRot = noise.noise1D(t * 0.09, 41) * deg(1.6) * intensity;
     return {
-      root: {
-        x: start.x + noise.noise1D(t * 0.13, 21) * 2.2 * (rig.def.height / 180),
-        y: start.y + breath * 1.4 * (rig.def.height / 180),
-        scaleY: 1 + breath * 0.008,
-      },
+      root: { x: start.x, y: start.y },
       bones: {
         [torso]: { rot: breath * deg(1.1) * intensity + noise.noise1D(t * 0.4, 31) * deg(0.8) },
-        [hips]: { rot: noise.noise1D(t * 0.09, 41) * deg(1.6) * intensity },
+        [hips]: { rot: hipsRot },
+        [thighL]: { rot: -hipsRot },
+        [thighR]: { rot: -hipsRot },
         [head]: { rot: noise.noise1D(t * 0.35, 51) * deg(2.2) * intensity + breath * deg(0.7) },
       },
       channels: {

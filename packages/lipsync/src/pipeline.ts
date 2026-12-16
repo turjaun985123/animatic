@@ -45,7 +45,11 @@ export async function lipSyncFromAudio(audio: DecodedAudio, transcript: string |
     tracks.push(...performanceTracks(charId, shifted, { fps: opts.fps ?? 30, headBone: opts.headBone ?? "head" }));
     performance = shifted;
   }
-  const qa = lipSyncQA(audio, mouth.segments, { times: mouth.continuous.times, jaw: mouth.continuous.jaw }, { fps: opts.fps ?? 30 });
+  // QA is measured against the line-local audio: unshift segments/times by speakerOffset.
+  const qaOff = opts.speakerOffset ?? 0;
+  const qaSegments = qaOff ? mouth.segments.map((s) => ({ ...s, start: Math.max(0, s.start - qaOff), end: Math.max(0, s.end - qaOff) })) : mouth.segments;
+  const qaJawTimes = qaOff ? mouth.continuous.times.map((t) => Math.max(0, t - qaOff)) : mouth.continuous.times;
+  const qa = lipSyncQA(audio, qaSegments, { times: qaJawTimes, jaw: mouth.continuous.jaw }, { fps: opts.fps ?? 30 });
   void qaOpts;
   return { tracks, alignment, mouth, performance, qa, set };
 }

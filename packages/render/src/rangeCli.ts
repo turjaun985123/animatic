@@ -2,13 +2,15 @@ import { spawn } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { parseScene, renderFrame } from "@animatic/core";
 import { renderFrameToCanvas, canvasToRaw } from "./canvas.js";
+import { encoderArgsFor } from "./ffmpeg.js";
 
-interface RangeArgs { scenePath: string; outputPath: string; startFrame: number; frameCount: number; width: number; height: number; fps: number; crf: number; encoderPreset: string }
+interface RangeArgs { scenePath: string; outputPath: string; startFrame: number; frameCount: number; width: number; height: number; fps: number; crf: number; encoderPreset: string; encoder?: string }
 async function main(): Promise<void> {
   const args = JSON.parse(process.argv[2] ?? "{}") as RangeArgs;
   const scene = parseScene(JSON.parse(await readFile(args.scenePath, "utf8")) as unknown);
-  const proc = spawn("ffmpeg", ["-y", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", `${args.width}x${args.height}`, "-r", String(args.fps), "-i", "pipe:0",
-    "-c:v", "libx264", "-pix_fmt", "yuv420p", "-preset", args.encoderPreset, "-crf", String(args.crf), "-r", String(args.fps), args.outputPath], { stdio: ["pipe", "pipe", "pipe"] });
+  const enc = encoderArgsFor(args.encoder ?? "libx264", args.crf, args.encoderPreset, args.fps);
+  const proc = spawn("ffmpeg", ["-y", ...enc.pre, "-f", "rawvideo", "-pix_fmt", "rgba", "-s", `${args.width}x${args.height}`, "-r", String(args.fps), "-i", "pipe:0",
+    ...enc.post, "-r", String(args.fps), args.outputPath], { stdio: ["pipe", "pipe", "pipe"] });
   let err = "";
   proc.stderr?.on("data", (d: Buffer) => { err += d.toString(); });
   const stdin = proc.stdin!;

@@ -85,16 +85,25 @@ export function locomotion(charId: string, rig: Rig, opts: LocomotionOptions): M
       hopY = -legLen * 0.32 * Math.sin(Math.PI * clampNum(u, 0, 1));
       hopSquash = u > 0.85 ? 0.12 * Math.sin((u - 0.85) / 0.15 * Math.PI * 0.5) : 0;
     }
+    const hipsOff = dir * deg(P.leanDeg) * intensity;
+    const torsoOff = dir * deg(P.crouchDeg) * intensity;
     const fcL0 = footCycle(phaseSteps, 0, stepLen, legLen * P.liftLegF, synced);
     const fcR0 = footCycle(phaseSteps, 0.5, stepLen, legLen * P.liftLegF, synced);
+    // Blend in/out over the first/last step in WORLD space: a planted foot stays
+    // world-fixed at the standing spot until it lifts, travels through the air,
+    // and lands on its cycle position — no seam pop or slide when chained.
+    const totalDist = Math.abs(opts.distance);
+    const blendSpan = Math.max(1, stepLen * 1.2);
+    const blendB = smoothstep(0, blendSpan, dist) * (1 - smoothstep(Math.max(0, totalDist - blendSpan), totalDist, dist));
     const stanceAlong = Math.max(fcL0.lift <= 0 ? Math.abs(fcL0.along) : 0, fcR0.lift <= 0 ? Math.abs(fcR0.along) : 0);
     let hipH = Math.sqrt(Math.max(legLen * legLen * 0.3, legLen * legLen - stanceAlong * stanceAlong)) * 0.985 * P.hipFactor;
     if (kind === "hop") hipH = legLen * 0.9 * P.hipFactor;
     let hipY = start.y - hipH + bob + hopY;
     let rootBaseY = start.y + (legLen - hipH) + bob + hopY;
     if (kind !== "hop") {
-      // Guarantee planted targets reachable (no IK-clamp wobble = no foot slide):
-      // lower the hip just enough that hip->planted-ankle <= leg length.
+      // Guarantee planted targets reachable from the IK's assumed hip point
+      // (no IK-clamp wobble = no foot slide): lower the hip just enough that
+      // assumed-hip -> planted-ankle <= leg length.
       let adj = 0;
       for (const fc of [fcL0, fcR0]) {
         if (fc.lift > 0) continue;
@@ -103,8 +112,6 @@ export function locomotion(charId: string, rig: Rig, opts: LocomotionOptions): M
       }
       if (adj > 0) { hipY += adj; rootBaseY += adj; }
     }
-    const hipsOff = dir * deg(P.leanDeg) * intensity;
-    const torsoOff = dir * deg(P.crouchDeg) * intensity;
     const hipsW = -Math.PI / 2 + hipsOff;
     const torsoW = hipsW + torsoOff;
     const pose: CharSample["bones"] = {};
@@ -115,7 +122,12 @@ export function locomotion(charId: string, rig: Rig, opts: LocomotionOptions): M
     const leg = (side: 0 | 1, thigh: string, shin: string, foot: string, sideSign: number) => {
       const fc = side === 0 ? fcL0 : fcR0;
       const hipJoint: Vec2 = { x: rootX + sideSign * hipHalf, y: hipY };
-      const ankle: Vec2 = { x: hipJoint.x + dir * fc.along, y: start.y - fc.lift + (kind === "hop" ? hopY : 0) };
+      let ankle: Vec2 = { x: hipJoint.x + dir * fc.along, y: start.y - fc.lift + (kind === "hop" ? hopY : 0) };
+      if (blendB < 1) {
+        const endStandX = (dist < totalDist / 2 ? start.x : start.x + dir * totalDist) + sideSign * hipHalf;
+        const liftBump = Math.sin(Math.PI * clampNum(blendB, 0, 1)) * Math.min(20, Math.abs(ankle.x - endStandX) * 0.45);
+        ankle = { x: endStandX + (ankle.x - endStandX) * blendB, y: ankle.y - liftBump };
+      }
       const ik = solveTwoBoneIK(hipJoint, thighL, shinL, ankle, pole);
       const thighLocal = wrapAngle(ik.aAngle - hipsW);
       pose[thigh] = { rot: wrapAngle(thighLocal - (rest.get(thigh) ?? 0)) };

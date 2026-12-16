@@ -26,13 +26,27 @@ function characterSvg(node: FrameNode, fs: FrameState): string {
     segLines(ft?.origin, ft?.tip, limbW * 0.7, fc.kind === "stickman" ? lineC : (fc.colors["shoe"] ?? lineC));
   }
   const hips = role("hips"), torsoB = role("torso");
+  if (fc.kind === "humanoid" && hips && torsoB && (fc.params["outfit"] === "robe" || fc.params["outfit"] === "kurta")) {
+    const outfit = fc.params["outfit"] as string;
+    const outfitColor = fc.colors[outfit] ?? shirt;
+    const legLen = (fc.params["legLen"] as number) ?? fc.height * 0.46;
+    const robeLen = legLen * (outfit === "robe" ? 0.92 : 0.52);
+    const tdir = { x: Math.cos(torsoB.rotWorld), y: Math.sin(torsoB.rotWorld) };
+    const perpV = { x: -tdir.y, y: tdir.x };
+    const hemC = { x: hips.origin.x - tdir.x * robeLen, y: hips.origin.y - tdir.y * robeLen };
+    const tw = (fc.params["torsoWidth"] as number) ?? 36;
+    const pp = (base: { x: number; y: number }, o: number) => ({ x: base.x + perpV.x * o, y: base.y + perpV.y * o });
+    const skir = [pp(hips.origin, -tw * 0.56), pp(hips.origin, tw * 0.56), pp(hemC, tw * (outfit === "robe" ? 0.92 : 0.72)), pp(hemC, -tw * (outfit === "robe" ? 0.92 : 0.72))];
+    parts.push(`<polygon points="${ptsAttr(skir)}" fill="${esc(outfitColor)}" stroke="${esc(lineC)}" stroke-width="2" opacity="${op}"/>`);
+  }
   if (fc.kind === "humanoid" && hips && torsoB) {
     const dirv = { x: Math.cos(torsoB.rotWorld), y: Math.sin(torsoB.rotWorld) };
     const perpV = { x: -dirv.y, y: dirv.x };
     const hw = ((fc.params["torsoWidth"] as number) ?? 36) / 2;
     const p = (base: { x: number; y: number }, o: number) => ({ x: base.x + perpV.x * o, y: base.y + perpV.y * o });
     const poly = [p(hips.origin, -hw), p(hips.origin, hw), p(torsoB.tip, hw * 1.1), p(torsoB.tip, -hw * 1.1)];
-    parts.push(`<polygon points="${ptsAttr(poly)}" fill="${esc(shirt)}" stroke="${esc(lineC)}" stroke-width="2" opacity="${op}"/>`);
+    const outfitColor2 = fc.colors[(fc.params["outfit"] as string) ?? "shirt"] ?? shirt;
+    parts.push(`<polygon points="${ptsAttr(poly)}" fill="${esc(outfitColor2)}" stroke="${esc(lineC)}" stroke-width="2" opacity="${op}"/>`);
   } else if (fc.kind === "blob" && hips) {
     const headB = role("head");
     const center = { x: (hips.origin.x + (headB?.tip.x ?? fc.head.center.x)) / 2, y: (hips.origin.y + (headB?.tip.y ?? fc.head.center.y)) / 2 };
@@ -57,6 +71,28 @@ function characterSvg(node: FrameNode, fs: FrameState): string {
       const hc = { x: fc.head.center.x - fc.head.dir.x * fc.head.radius * 0.3, y: fc.head.center.y - fc.head.dir.y * fc.head.radius * 0.3 };
       parts.push(`<ellipse cx="${hc.x.toFixed(1)}" cy="${hc.y.toFixed(1)}" rx="${(fc.head.radius * 1.02).toFixed(1)}" ry="${(fc.head.radius * 0.72).toFixed(1)}" fill="${esc(fc.colors["hair"] ?? lineC)}" opacity="${op}"/>`);
       parts.push(`<circle cx="${fc.head.center.x.toFixed(1)}" cy="${fc.head.center.y.toFixed(1)}" r="${fc.head.radius.toFixed(1)}" fill="${esc(skin)}" opacity="${op}"/>`);
+    }
+  }
+  // beard + mustache + horns (svg parity, simplified)
+  if (fc.kind === "humanoid") {
+    const R2 = fc.head.radius;
+    if (fc.params["beard"]) {
+      const bc = { x: fc.head.mouthCenter.x - fc.head.dir.x * R2 * 0.12, y: fc.head.mouthCenter.y - fc.head.dir.y * R2 * 0.12 };
+      parts.push(`<ellipse cx="${bc.x.toFixed(1)}" cy="${bc.y.toFixed(1)}" rx="${(R2 * 0.6).toFixed(1)}" ry="${(R2 * 0.52).toFixed(1)}" fill="${esc(fc.colors["hair"] ?? lineC)}" opacity="${op}"/>`);
+    }
+    if (fc.params["mustache"]) {
+      const mc = fc.colors["mustache"] ?? fc.colors["hair"] ?? "#6b7280";
+      for (const side of [-1, 1]) {
+        const c = { x: fc.head.mouthCenter.x + fc.head.dir.x * R2 * 0.2 + fc.head.right.x * side * R2 * 0.17, y: fc.head.mouthCenter.y + fc.head.dir.y * R2 * 0.2 + fc.head.right.y * side * R2 * 0.17 };
+        parts.push(`<ellipse cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" rx="${(R2 * 0.21).toFixed(1)}" ry="${(R2 * 0.085).toFixed(1)}" fill="${esc(mc)}" opacity="${op}"/>`);
+      }
+    }
+    if (fc.params["horns"]) {
+      for (const side of [-1, 1]) {
+        const base = { x: fc.head.center.x + fc.head.dir.x * R2 * 0.72 + fc.head.right.x * side * R2 * 0.52, y: fc.head.center.y + fc.head.dir.y * R2 * 0.72 + fc.head.right.y * side * R2 * 0.52 };
+        const tip = { x: base.x + fc.head.dir.x * R2 * 0.6 + fc.head.right.x * side * R2 * 0.28, y: base.y + fc.head.dir.y * R2 * 0.6 + fc.head.right.y * side * R2 * 0.28 };
+        parts.push(`<polygon points="${ptsAttr([base, tip, { x: base.x + fc.head.right.x * side * R2 * 0.3, y: base.y + fc.head.right.y * side * R2 * 0.3 }])}" fill="#e7e5e4" stroke="${esc(lineC)}" stroke-width="1.5" opacity="${op}"/>`);
+      }
     }
   }
   // face
@@ -113,7 +149,7 @@ export function renderFrameToSvg(fs: FrameState): string {
       } else if (node.type === "sprite") {
         parts.push(`<rect x="${node.bbox.x}" y="${node.bbox.y}" width="${node.bbox.w}" height="${node.bbox.h}" fill="${esc(colorToCss(node.fill ?? "#888888"))}" opacity="${node.opacity}"/>`);
       }
-    } else if (node.type === "text" && node.text !== undefined) {
+    } else if (node.type === "text" && node.text !== undefined && !node.screenSpace) {
       const d = node.decomposed;
       const rotDeg = (d.rot * 180) / Math.PI;
       parts.push(`<text x="${d.x.toFixed(1)}" y="${d.y.toFixed(1)}" transform="rotate(${rotDeg.toFixed(1)} ${d.x.toFixed(1)} ${d.y.toFixed(1)})" font-size="${node.fontSize ?? 24}" font-family="sans-serif" fill="${esc(colorToCss(node.fill ?? "#000000"))}" text-anchor="${node.align === "center" ? "middle" : node.align === "right" ? "end" : "start"}" opacity="${node.opacity}">${esc(node.text)}</text>`);
@@ -122,6 +158,11 @@ export function renderFrameToSvg(fs: FrameState): string {
     }
   }
   parts.push(`</g>`);
+  for (const node of fs.nodes) {
+    if (node.type !== "text" || !node.screenSpace || !node.visible || !node.text) continue;
+    const d = node.decomposed;
+    parts.push(`<text x="${d.x.toFixed(1)}" y="${d.y.toFixed(1)}" font-size="${node.fontSize ?? 24}" font-family="${esc(node.fontFamily ?? "sans-serif")}" fill="${esc(colorToCss(node.fill ?? "#ffffff"))}" text-anchor="${node.align === "center" ? "middle" : node.align === "right" ? "end" : "start"}" opacity="${node.opacity}">${esc(node.text)}</text>`);
+  }
   if (fs.overlay.opacity > 0.001) parts.push(`<rect x="0" y="0" width="${fs.width}" height="${fs.height}" fill="${esc(colorToCss(fs.overlay.color))}" opacity="${fs.overlay.opacity.toFixed(3)}"/>`);
   parts.push(`</svg>`);
   return parts.join("\n");

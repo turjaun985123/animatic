@@ -3,5 +3,10 @@ dist/
 *.log
 examples/out/*.mp4
 !examples/out/.gitkeep
+projects/yamdoot-vs-kerani/out/
 run.jsonl
 .DS_Store
+examples/out/work/
+examples/out/*.log
+examples/out/*.jsonl
+examples/out/*.json

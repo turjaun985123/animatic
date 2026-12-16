@@ -26,6 +26,19 @@ export function lipSyncQA(audioInput: DecodedAudio, segments: VisemeSegment[], j
   const nFrames = Math.max(1, Math.round(duration * fps));
   let speechFrames = 0, closedOnSpeech = 0, silenceFrames = 0, openOnSilence = 0;
   let changes = 0; let prevVis = "";
+  // True-silence intervals: gaps >=150ms between VAD segments (plus head/tail).
+  // Micro-gaps inside phrases are excluded — anticipation legitimately opens
+  // the mouth there, so counting them would penalize correct coarticulation.
+  const silenceIntervals: Array<{ start: number; end: number }> = [];
+  if (vad.segments.length) {
+    if (vad.segments[0]!.start >= 0.15) silenceIntervals.push({ start: 0, end: vad.segments[0]!.start });
+    for (let i = 0; i + 1 < vad.segments.length; i++) {
+      const gap = { start: vad.segments[i]!.end, end: vad.segments[i + 1]!.start };
+      if (gap.end - gap.start >= 0.15) silenceIntervals.push(gap);
+    }
+    const lastEnd = vad.segments[vad.segments.length - 1]!.end;
+    if (duration - lastEnd >= 0.15) silenceIntervals.push({ start: lastEnd, end: duration });
+  }
   const jawAt = (t: number): number => {
     if (!jawSignal || !jawSignal.times.length) return 0;
     let best = 0, bd = Infinity;
@@ -41,7 +54,7 @@ export function lipSyncQA(audioInput: DecodedAudio, segments: VisemeSegment[], j
     prevVis = vis;
     const open = !CLOSED.has(vis) || (interpJaw ? interpJaw(t) > 0.18 : false);
     if (speech) { speechFrames++; if (!open) closedOnSpeech++; }
-    else { silenceFrames++; if (open) openOnSilence++; }
+    else if (silenceIntervals.some((s) => t >= s.start && t < s.end)) { silenceFrames++; if (open) openOnSilence++; }
   }
   // offset via cross-correlation of RMS envelope vs jaw (or mouth openness)
   const rmsVals = features.map((f) => f.rms);

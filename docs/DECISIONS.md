@@ -41,3 +41,36 @@ Ambiguities resolved in the simplest extensible way (per mission instructions).
 10. **Text rendering.** skia-canvas uses its bundled font stack; the engine
     never assumes a display font server. Subtitle/caption nodes are plain
     text nodes positioned by the planner/agent.
+11. **Track channel resolution (sequential actions).** When several tracks
+    target one channel, resolution is: within-window (later track wins,
+    additive adds) → last ended track holds its final value → earliest
+    upcoming track holds its initial value. This lets baked actions chain
+    (walk → wave → walk) without hold-before-start overrides popping the
+    character to a future position. Motion generators bake *full-body*
+    tracks (every bone + root channel at every sample) so an action fully
+    owns its window and never inherits a predecessor's held pose.
+12. **GPU rendering is the default.** `renderVideo` probes hardware encoders
+    (VAAPI → NVENC → VideoToolbox) with an actual 1-frame test encode and
+    uses the first that works; software libx264 is the explicit fallback
+    (`gpu:false` / `ANIMATIC_GPU=0`). Honest scope: the GPU accelerates the
+    H.264 encode; frame rasterization remains skia-canvas (CPU). Pixels are
+    identical either way (frame-hash determinism).
+13. **Screen-space captions.** Text nodes with `screenSpace:true` are drawn
+    in output-pixel space after the camera transform (with a dark bar behind
+    measured text), so burned-in subtitles stay readable during camera
+    closeups. Projects also emit an SRT sidecar muxed as a soft `mov_text`
+    track (`subtitleTrack` render option).
+14. **Locomotion seams.** Walk/run cycles blend into/out of standing in
+    *world* space over the first/last step: a planted foot stays world-fixed
+    until it lifts, travels through the air, and lands on its cycle position.
+    Steady-state stance slide is 0px/s by construction (phase from distance). QA
+    measures slide only during vertically-still planted intervals.
+15. **Realism post-fx is opt-in per scene/render, deterministic by frame.**
+    `scene.style.grade` (cinema/noir/vivid/soft), `grain` (seeded tile drawn
+    with per-frame offset), and render options `motionBlur` (3-tap shutter
+    blend) and `loudnorm` (default on, −14 LUFS) layer over the exact same
+    raster; frame hashes remain reproducible for a given (scene, t, fx) tuple.
+16. **Multi-track dialogue mixes down to one AAC stream** in the render
+    pipeline (adelay + amix + loudnorm + limiter). Mapping each line to its
+    own MP4 audio track (the naive mux) breaks playback in players that only
+    honor the first track — verified by ffprobe stream counts in tests.

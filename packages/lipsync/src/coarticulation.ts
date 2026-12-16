@@ -28,7 +28,7 @@ export function coarticulate(alignment: Alignment, opts: CoarticulationOptions =
   const set = resolveSet(opts);
   const fps = opts.fps ?? 30;
   const offset = opts.speakerOffset ?? 0;
-  const anticipation = Math.min(0.08, Math.max(0.04, (opts.anticipationMs ?? 60) / 1000));
+  const anticipation = Math.min(0.08, Math.max(0.04, (opts.anticipationMs ?? 72) / 1000));
   const minHold = Math.max(1, opts.minHoldFrames ?? 2) / fps;
   const strength = opts.articulationStrength ?? 1;
   let segs = alignmentToVisemes(alignment, set).map((s) => ({ ...s, start: s.start + offset, end: s.end + offset }));
@@ -42,7 +42,10 @@ export function coarticulate(alignment: Alignment, opts: CoarticulationOptions =
   // 2) anticipation: shift starts earlier, resolving overlaps against previous segment preference
   for (let i = 1; i < segs.length; i++) {
     const s = segs[i]!, prev = segs[i - 1]!;
-    const desired = Math.max(prev.start + 0.02, s.start - anticipation);
+    // Don't eat more than 40ms into a long REST pause (mouth can prepare, but
+    // a long silence should stay visibly silent until just before speech).
+    const maxShift = prev.viseme === "REST" && prev.end - prev.start > 0.15 ? Math.min(anticipation, 0.04) : anticipation;
+    const desired = Math.max(prev.start + 0.02, s.start - maxShift);
     if (desired < s.end - 0.015) {
       // give earlier start to current shape; previous segment ends at desired (but keep bilabial closure minimum)
       const prevMinEnd = prev.viseme === "MBP" ? prev.start + 0.06 : prev.start + 0.02;
@@ -96,7 +99,7 @@ export function coarticulate(alignment: Alignment, opts: CoarticulationOptions =
       const over = overshootGain * Math.exp(-u * 3) * Math.sin(Math.min(1, u * 2.5) * Math.PI * 0.5);
       jawTarget = Math.min(1, jawTarget * (1 + over));
     }
-    const alphaJaw = 0.55, alphaOther = 0.65;
+    const alphaJaw = 0.7, alphaOther = 0.72;
     prevJaw += (jawTarget - prevJaw) * alphaJaw;
     prevW += (target.lipWidth - prevW) * alphaOther;
     prevR += (target.lipRound - prevR) * alphaOther;

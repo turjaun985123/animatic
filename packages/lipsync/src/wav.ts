@@ -101,3 +101,15 @@ export async function decodeAudioFile(path: string): Promise<DecodedAudio> {
 export async function writeWavFile(path: string, audio: { samples: Float32Array; sampleRate: number }): Promise<void> {
   await writeFile(path, encodeWav(audio));
 }
+/** Decode an in-memory audio buffer (mp3/ogg/m4a/wav) via WAV fast-path or ffmpeg. */
+export async function decodeAudioBuffer(bytes: Buffer, extension = "bin"): Promise<DecodedAudio> {
+  try { return decodeWav(bytes); } catch { /* ffmpeg fallback below */ }
+  const dir = await mkdtemp(join(tmpdir(), "animatic-decode-"));
+  const inPath = join(dir, `input.${extension.replace(/^\./, "")}`);
+  const outWav = join(dir, "decoded.wav");
+  try {
+    await writeFile(inPath, bytes);
+    await execFileAsync("ffmpeg", ["-v", "error", "-y", "-i", inPath, "-ac", "1", "-ar", "22050", outWav]);
+    return decodeWav(await readFile(outWav));
+  } finally { await rm(dir, { recursive: true, force: true }); }
+}

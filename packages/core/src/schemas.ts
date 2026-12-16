@@ -61,7 +61,7 @@ export interface NodeBaseT { id: string; name?: string; z?: number; transform?: 
 export interface GroupNodeT extends NodeBaseT { type: "group"; children: SceneNode[] }
 export interface SpriteNodeT extends NodeBaseT { type: "sprite"; src?: string; shape?: ShapeDef; tint?: string | { r: number; g: number; b: number; a?: number } }
 export interface ShapeNodeT extends NodeBaseT { type: "shape"; shape: ShapeDef }
-export interface TextNodeT extends NodeBaseT { type: "text"; text: string; fontSize: number; fill?: string | { r: number; g: number; b: number; a?: number }; align: "left" | "center" | "right"; fontFamily?: string; weight?: string }
+export interface TextNodeT extends NodeBaseT { type: "text"; text: string; fontSize: number; fill?: string | { r: number; g: number; b: number; a?: number }; align: "left" | "center" | "right"; fontFamily?: string; weight?: string; screenSpace?: boolean }
 export interface CharacterNodeT extends NodeBaseT { type: "character"; character: CharacterDef; flipX?: boolean }
 export interface CameraNodeT extends NodeBaseT { type: "camera"; zoom: number }
 export interface OverlayNodeT extends NodeBaseT { type: "overlay" }
@@ -77,7 +77,7 @@ export const ShapeNodeSchema: z.ZodType<ShapeNodeT> = NodeBase.extend({ type: z.
 export const TextNodeSchema: z.ZodType<TextNodeT> = NodeBase.extend({
   type: z.literal("text"), text: z.string(), fontSize: z.number().positive().default(24),
   fill: ColorSchema.optional(), align: z.enum(["left", "center", "right"]).default("left"),
-  fontFamily: z.string().optional(), weight: z.string().optional(),
+  fontFamily: z.string().optional(), weight: z.string().optional(), screenSpace: z.boolean().optional(),
 }) as unknown as z.ZodType<TextNodeT>;
 export const CharacterNodeSchema: z.ZodType<CharacterNodeT> = NodeBase.extend({
   type: z.literal("character"), character: CharacterDefSchema, flipX: z.boolean().optional(),

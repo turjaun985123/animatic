@@ -1,0 +1,35 @@
+{
+  "title": "যমদূত বনাম সরকারি কেরানি",
+  "slug": "yamdoot-vs-kerani",
+  "fiction": true,
+  "tone": "funny",
+  "format": { "width": 1080, "height": 1920, "fps": 30, "targetSeconds": 60 },
+  "thumbnailText": "যমদূতকে ফিরিয়ে দিলেন হরিপদ বাবু",
+  "characters": {
+    "yamdoot": { "nameBn": "যমদূত", "description": "কালো আলখাল্লা, হাতে লম্বা পরোয়ানা, অস্থির", "pitch": 95 },
+    "haripada": { "nameBn": "হরিপদ বাবু", "description": "অবসরপ্রাপ্ত সরকারি কেরানি, মোটা চশমা, হাতে চায়ের কাপ, সবসময় শান্ত", "pitch": 125 },
+    "yamraj": { "nameBn": "যমরাজ", "description": "ফোনে ঘুম-জড়ানো ভারী গলা, ওপরমহল", "pitch": 68 }
+  },
+  "lines": [
+    { "who": "yamdoot", "text": "হরিপদ মজুমদার! তোমার সময় শেষ। চলো আমার সাথে।", "emotion": "angry", "action": "point", "direction": 1, "camera": "wide" },
+    { "who": "haripada", "text": "অ্যাপয়েন্টমেন্ট নেওয়া আছে?", "camera": "hariClose" },
+    { "who": "yamdoot", "text": "অ্যাপয়েন্টমেন্ট? আমি যমদূত! আমার আবার অ্যাপয়েন্টমেন্ট কীসের?", "emotion": "surprised", "camera": "yamClose" },
+    { "who": "haripada", "text": "পরোয়ানা দেখান।", "action": "point", "direction": -1 },
+    { "stage": "যমদূত গর্বের সাথে পরোয়ানা মেলে ধরে", "action": "wave", "who": "yamdoot", "duration": 1.4 },
+    { "who": "haripada", "text": "সিল কই?", "camera": "hariClose" },
+    { "who": "yamdoot", "text": "স্বয়ং যমরাজের স্বাক্ষর আছে!", "camera": "yamClose" },
+    { "who": "haripada", "text": "স্বাক্ষর হলো একটা। প্রত্যয়নপত্র কই? তিন কপি লাগবে। সাথে দুই কপি পাসপোর্ট সাইজ ছবি।", "camera": "yamCloseAtThirdCopy" },
+    { "who": "yamdoot", "text": "মরার জন্য ছবি লাগে?!", "emotion": "surprised", "action": "surprisePop", "camera": "yamClose" },
+    { "who": "haripada", "text": "নিয়ম তো নিয়মই।", "action": "nod" },
+    { "who": "yamdoot", "text": "প্রভু! লোকটা ফাইল চাইছে!", "camera": "yamClose" },
+    { "who": "yamraj", "text": "চিত্রগুপ্ত ছুটিতে... ফাইল তিন নম্বর টেবিলে... তুই কাল আয়।", "camera": "wide" },
+    { "who": "yamdoot", "text": "কাল?! আজই আমার কোটা পূরণ করতে হবে!", "emotion": "fear", "action": "fearShake", "camera": "yamClose" },
+    { "who": "haripada", "text": "তাহলে একটা জরুরি আবেদন লিখুন। সাথে কোর্ট ফি লাগবে।", "camera": "hariClose" },
+    { "stage": "যমদূত মেঝেতে বসে আবেদন লিখছে, দেয়ালঘড়ির কাঁটা দ্রুত ঘুরছে, জানালায় আলো", "action": "sit", "who": "yamdoot", "duration": 3.2 },
+    { "who": "yamdoot", "text": "না না না! সূর্য উঠে যাচ্ছে! আজকের কোটা মিস হয়ে গেল!", "emotion": "fear", "camera": "yamClose" },
+    { "who": "haripada", "text": "কোনো সমস্যা নেই। আগামীকাল আসুন।", "action": "nod", "camera": "hariClose" },
+    { "who": "yamdoot", "text": "ঠিক আছে... কাল আসব...", "camera": "yamClose" },
+    { "who": "haripada", "text": "আর শুনুন, কাল কিন্তু শুক্রবার। অফিস বন্ধ। পরশু আসবেন।", "camera": "wide" }
+  ],
+  "punchline": "মৃত্যু অনিবার্য। তবে প্রক্রিয়াধীন।"
+}

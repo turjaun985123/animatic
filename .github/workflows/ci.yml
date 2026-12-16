@@ -1,0 +1,30 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile || pnpm install
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: Tests (unit, property, determinism, golden, agent, MCP, CLI)
+        run: pnpm test
+      - name: Regenerate schema docs (guard against stale SCHEMA.md)
+        run: |
+          pnpm gen:schema
+          git diff --exit-code docs/SCHEMA.md || (echo "SCHEMA.md is stale — run pnpm gen:schema and commit" && exit 1)

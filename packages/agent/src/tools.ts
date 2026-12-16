@@ -8,7 +8,9 @@ import {
 import { createRig } from "@animatic/rig";
 import { cameraPan, frameBounds, aspectFor, ASPECT_PRESETS, generateTransition, TRANSITION_NAMES } from "@animatic/motion";
 import { lipSyncQA, decodeAudioFile, getVisemeSet } from "@animatic/lipsync";
-import { renderVideo, contactSheet, renderFramePng, renderFrameToSvg } from "@animatic/render";
+import { renderVideo, contactSheet, renderFramePng, renderFrameToSvg, detectGpuEncoder } from "@animatic/render";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { renderFrame as coreRenderFrame } from "@animatic/core";
 import { makeBackground, BACKGROUND_KINDS, CHARACTER_PRESETS } from "@animatic/assets";
 import {
@@ -415,6 +417,32 @@ export class ToolExecutor {
         P.scene = parseScene(doc);
         P.actionsMeta = [];
         return sceneSummary(P);
+      },
+    });
+
+    this.add({
+      name: "doctor", description: "Environment health check: node, ffmpeg, GPU encoder probe, skia raster test. Run this first when a render fails.",
+      inputSchema: z.object({}),
+      execute: async () => {
+        const execFileAsync = promisify(execFile);
+        const checks: Record<string, unknown> = { node: process.version, platform: process.platform };
+        let ffmpegOk = false;
+        try { const { stdout } = await execFileAsync("ffmpeg", ["-hide_banner", "-version"], { timeout: 10000 }); checks["ffmpeg"] = stdout.split("\n")[0]; ffmpegOk = true; }
+        catch (e) { checks["ffmpeg"] = `ERROR: ${e instanceof Error ? e.message : String(e)}`; }
+        const gpu = await detectGpuEncoder();
+        checks["gpu"] = gpu;
+        let skiaOk = false; let skiaInfo = "";
+        try {
+          const tiny = parseScene({ version: 2, name: "doctor", seed: 1, settings: { width: 32, height: 32, fps: 30, background: { color: "#336699" } }, duration: 0.1, nodes: [], tracks: [], clips: [], markers: [], dialogue: [], audioTracks: [], style: {} });
+          const png = await renderFramePng(tiny, 0, { width: 32, height: 32 });
+          skiaOk = png.length > 50; skiaInfo = `${png.length} byte PNG`;
+        } catch (e) { skiaInfo = `ERROR: ${e instanceof Error ? e.message : String(e)}`; }
+        checks["skia"] = skiaOk ? skiaInfo : skiaInfo;
+        const hints: string[] = [];
+        if (!ffmpegOk) hints.push("Install ffmpeg (the only external binary): apt install ffmpeg / brew install ffmpeg / winget install Gyan.FFmpeg");
+        if (!gpu.encoder) hints.push(`No GPU encoder: ${gpu.reason}. Software libx264 will be used (same quality, slower encode).`);
+        if (!skiaOk) hints.push("skia-canvas failed to rasterize: run pnpm install (native binary) and check fonts.");
+        return { ok: ffmpegOk && skiaOk, checks, hints };
       },
     });
     this.add({

@@ -8,6 +8,7 @@ import {
   TranscriptAligner, AcousticAligner, parseRhubarb, parseWhisper, parseTextGrid, parseTtsVisemeEvents,
   coarticulate, mouthTracks, visemeAt,
   lipSyncFromAudio, lipSyncQA, autoTuneLipSync, detectPerformance,
+  ElevenLabsTTSAdapter,
 } from "@animatic/lipsync";
 
 describe("DSP", () => {
@@ -200,6 +201,36 @@ describe("coarticulation + pipeline QA", () => {
     expect(multi.tracks.some((t) => t.target === "bob.mouth")).toBe(true);
     const bobMouth = multi.tracks.find((t) => t.target === "bob.mouth")!;
     expect((bobMouth.keys as Array<{ t: number }>)[0]!.t).toBeGreaterThan(0.3);
+  });
+});
+
+describe("elevenlabs adapter", () => {
+  it("posts multilingual request with xi-api-key and decodes PCM audio", async () => {
+    const pcm = Buffer.alloc(44100 * 2);
+    for (let i = 0; i < 44100; i++) pcm.writeInt16LE(Math.round(Math.sin(i / 10) * 12000), i * 2);
+    let seenUrl = "", seenKey = "", seenBody = "";
+    const fetchFn = (async (url: string, init?: RequestInit) => {
+      seenUrl = String(url);
+      seenKey = (init?.headers as Record<string, string>)["xi-api-key"]!;
+      seenBody = String(init?.body ?? "");
+      return new Response(pcm, { status: 200, headers: { "content-type": "audio/pcm" } });
+    }) as unknown as typeof fetch;
+    const adapter = new ElevenLabsTTSAdapter({ voiceId: "voiceYam", apiKey: "test-key", outputFormat: "pcm_44100", fetchFn });
+    const r = await adapter.synthesize("হরিপদ মজুমদার!");
+    expect(seenUrl).toContain("voiceYam");
+    expect(seenKey).toBe("test-key");
+    expect(JSON.parse(seenBody).model_id).toBe("eleven_multilingual_v2");
+    expect(r.audio.sampleRate).toBe(44100);
+    expect(r.audio.duration).toBeCloseTo(1, 2);
+  });
+  it("missing key gives actionable error", async () => {
+    const adapter = new ElevenLabsTTSAdapter({ voiceId: "v", apiKey: "", fetchFn: (async () => { throw new Error("should not be called"); }) as unknown as typeof fetch });
+    // env may or may not have a key in CI: force empty via explicit empty string fallback path
+    const saved = process.env["ELEVENLABS_API_KEY"];
+    delete process.env["ELEVENLABS_API_KEY"];
+    try {
+      await expect(adapter.synthesize("hi")).rejects.toThrow(/ELEVENLABS_API_KEY/);
+    } finally { if (saved !== undefined) process.env["ELEVENLABS_API_KEY"] = saved; }
   });
 });
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-import { readFile } from "node:fs/promises";
-import { resolve } from "node:path";
+import { readFile, mkdir, writeFile } from "node:fs/promises";
+import { resolve, join } from "node:path";
 import { createExecutor, executorFromScene } from "./tools.js";
 import { PlannerLoop, MockLLMClient, HeuristicLLMClient } from "./planner.js";
 import { parseScene } from "@animatic/core";
@@ -70,6 +70,54 @@ async function main(argv: string[]): Promise<number> {
       console.log(JSON.stringify(res, null, 2));
       return 0;
     }
+    case "doctor": {
+      const executor = createExecutor(workDir);
+      const res = await executor.execute("doctor", {});
+      console.log(JSON.stringify(res, null, 2));
+      return res.ok ? 0 : 1;
+    }
+    case "init": {
+      const name = rest.find((a) => !a.startsWith("--"));
+      if (!name) { console.error("Usage: animatic init <project-name>"); return 2; }
+      const dir = resolve(workDir, name);
+      await mkdir(join(dir, "src"), { recursive: true });
+      await mkdir(join(dir, "out"), { recursive: true });
+      await writeFile(join(dir, "brief.md"), [
+        `# ${name} — brief`,
+        "",
+        "Conventions the heuristic planner understands:",
+        '- `Mia walks in.` / `Mia waves.` — action beats',
+        '- `Mia says: "Hello world!"` — dialogue (synthesized locally, EN/Bangla)',
+        '- Aspect: write 9:16 for a vertical Short, 16:9 otherwise.',
+        "",
+        "Replace this brief with your story, then run:",
+        "  npx tsx ../../packages/agent/src/cli.ts run brief.md --out out/final.mp4",
+        "",
+      ].join("\n"));
+      await writeFile(join(dir, "voices.json"), JSON.stringify({
+        provider: "elevenlabs",
+        note: "Set ELEVENLABS_API_KEY env (never commit keys). Fill voice IDs from your ElevenLabs library, or leave empty for local synth fallback.",
+        modelId: "eleven_multilingual_v2",
+        characters: { hero: { voiceId: "", env: "ELEVENLABS_VOICE_HERO" } },
+      }, null, 2) + "\n");
+      await writeFile(join(dir, ".env.example"), "ELEVENLABS_API_KEY=\nELEVENLABS_VOICE_HERO=\n# ANIMATIC_GPU=0  # uncomment to force software encode\n");
+      await writeFile(join(dir, "src", "build.ts"), [
+        "// Minimal Animatic project build — adapt freely.",
+        "import { createExecutor } from \"@animatic/agent\";",
+        "const exec = createExecutor(new URL(\"..\", import.meta.url).pathname);",
+        "await exec.execute(\"create_project\", { width: 1080, height: 1920, fps: 30, aspect: \"9:16\" });",
+        "await exec.execute(\"add_character\", { id: \"hero\", kind: \"stickman\", x: 300, y: 1500 });",
+        "await exec.execute(\"add_action\", { character: \"hero\", action: \"wave\", at: 0.5 });",
+        "await exec.execute(\"add_dialogue\", { character: \"hero\", text: \"Hello from my new Animatic project!\", at: 2 });",
+        "const lint = await exec.execute(\"lint_scene\", {});",
+        "console.log(JSON.stringify(lint, null, 2));",
+        "await exec.execute(\"render_final\", { output: \"out/final.mp4\", preset: \"shorts\" });",
+        "",
+      ].join("\n"));
+      await writeFile(join(dir, "README.md"), `# ${name}\n\nBuilt with Animatic. See ../../docs/AGENT_GUIDE.md.\n\n- Brief: brief.md\n- Voices: voices.json (ElevenLabs optional)\n- Build: npx tsx src/build.ts\n`);
+      console.log(JSON.stringify({ ok: true, created: dir, next: ["edit brief.md", "npx tsx ../../packages/agent/src/cli.ts run brief.md --out out/final.mp4"] }, null, 2));
+      return 0;
+    }
     case "mcp": {
       const { startMcpServer } = await import("./mcp.js");
       await startMcpServer(workDir);
@@ -84,6 +132,8 @@ async function main(argv: string[]): Promise<number> {
         "  animatic describe <scene.json> [--t seconds]",
         "  animatic tools",
         "  animatic mcp [--workdir DIR]",
+        "  animatic doctor",
+        "  animatic init <project-name>",
       ].join("\n"));
       return command === undefined ? 2 : 0;
     }

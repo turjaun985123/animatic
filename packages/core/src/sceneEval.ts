@@ -20,7 +20,7 @@ export interface FrameNode {
   id: string; name: string; type: string; z: number; visible: boolean; opacity: number;
   matrix: Mat3; decomposed: { x: number; y: number; rot: number; scaleX: number; scaleY: number };
   bbox: Rect; shape?: ShapeDef & { pointsWorld: Vec2[] }; text?: string; fontSize?: number; fill?: Color;
-  align?: string; src?: string; character?: FrameCharacter; zoom?: number;
+  align?: string; src?: string; character?: FrameCharacter; zoom?: number; screenSpace?: boolean; fontFamily?: string; weight?: string;
 }
 export interface FrameState {
   t: number; width: number; height: number; fps: number;
@@ -30,7 +30,7 @@ export interface FrameState {
   channels: Record<string, TrackValue>;
 }
 export type ChannelMap = Map<string, TrackValue>;
-export function sampleChannels(scene: SceneDocument, t: number): ChannelMap {
+export function sampleChannels(scene: SceneDocument, t: number, onlyNodeIds?: Set<string>): ChannelMap {
   // Channel resolution across overlapping tracks (sequential actions on one channel):
   //  1. tracks *within* their key window win (later in array wins; additive adds)
   //  2. else the last *ended* track holds its final value
@@ -42,6 +42,11 @@ export function sampleChannels(scene: SceneDocument, t: number): ChannelMap {
   scene.tracks.forEach((raw, order) => {
     const track = raw as unknown as Track;
     if (!track.keys.length) return;
+    if (onlyNodeIds) {
+      const dot = track.target.indexOf(".");
+      const nodeId = dot >= 0 ? track.target.slice(0, dot) : track.target;
+      if (!onlyNodeIds.has(nodeId)) return;
+    }
     let lt = t;
     if (track.clipId) {
       const clip = clipById.get(track.clipId);
@@ -160,7 +165,7 @@ function characterBonesAt(scene: SceneDocument, nodeId: string, t: number, withS
   const path = findPath(scene.nodes, nodeId); if (!path) return null;
   const node = path[path.length - 1]!;
   if (node.type !== "character") return null;
-  const map = sampleChannels(scene, t);
+  const map = sampleChannels(scene, t, new Set(path.map((n) => n.id)));
   let world: Mat3 = [1, 0, 0, 1, 0, 0];
   for (const n of path.slice(0, -1)) world = multiply(world, transformToMat(applyTransformChannels(normalizeTransform(n.transform), map, n.id)));
   let local = normalizeTransform(node.transform);
@@ -237,10 +242,16 @@ function springOverrides(scene: SceneDocument, node: Extract<SceneNode, { type: 
     let state: SpringChainState;
     if (t >= entry.main.t) {
       state = entry.main;
+      let stepsDone = Math.round(state.t / h);
       while (state.t < t - 1e-12) {
         const tau = state.t + h;
         state = stepSpringChain(state, targetsAt(tau), entry.lengths, opts, h);
-        if (Math.abs(state.t * 240 - Math.round(state.t * 240)) < 1e-6 && Math.round(state.t) === state.t) entry.checkpoints.push({ t: state.t, state: cloneChain(state) });
+        stepsDone++;
+        // Checkpoint every simulated second (by step count, not float equality).
+        if (stepsDone % 240 === 0) {
+          const lastCp = entry.checkpoints[entry.checkpoints.length - 1];
+          if (!lastCp || state.t > lastCp.t + 1e-9) entry.checkpoints.push({ t: state.t, state: cloneChain(state) });
+        }
       }
       entry.main = state;
     } else {
@@ -310,10 +321,11 @@ export function renderFrame(scene: SceneDocument, t: number): FrameState {
       }
       if (n.type === "text") {
         fn.text = (chan(map, n.id, "text") as string) ?? n.text;
-        fn.fontSize = n.fontSize; fn.align = n.align;
+        fn.fontSize = n.fontSize; fn.align = n.align; fn.screenSpace = n.screenSpace; fn.fontFamily = n.fontFamily; fn.weight = n.weight;
         fn.fill = parseColor((chan(map, n.id, "fill") as string) ?? n.fill ?? "#000000");
         const wEst = fn.text.length * (n.fontSize * 0.6) * Math.abs(dec.scaleX || 1);
-        fn.bbox = { x: dec.x, y: dec.y - n.fontSize, w: wEst, h: n.fontSize * 1.4 };
+        const bx = n.align === "center" ? dec.x - wEst / 2 : n.align === "right" ? dec.x - wEst : dec.x;
+        fn.bbox = { x: bx, y: dec.y - n.fontSize, w: wEst, h: n.fontSize * 1.4 };
       }
       if (n.type === "character") {
         let charLocal = local;

@@ -20,8 +20,13 @@ export function lintScene(scene: SceneDocument, opts: LintOptions = {}): QAIssue
   const fps = opts.fps ?? scene.settings.fps;
   const duration = Math.max(0.1, sceneEnd(scene));
   const issues: QAIssue[] = [];
-  const nFrames = Math.min(600, Math.max(2, Math.round(duration * Math.min(fps, 30))));
-  const sampleTimes = Array.from({ length: nFrames + 1 }, (_, i) => (i / nFrames) * duration);
+  // Sample on the scene frame grid (baked keys are exact at frame times);
+  // stride if the clip is long so at most ~900 samples are evaluated.
+  const totalFrames = Math.max(1, Math.round(duration * fps));
+  const step = Math.max(1, Math.ceil(totalFrames / 900));
+  const sampleTimes: number[] = [];
+  for (let f = 0; f <= totalFrames; f += step) sampleTimes.push(f / fps);
+  if (sampleTimes[sampleTimes.length - 1]! < duration) sampleTimes.push(duration);
   const frames = sampleTimes.map((t) => renderFrame(scene, t));
   const W = scene.settings.width, H = scene.settings.height;
   // per-character sampled data
@@ -35,11 +40,13 @@ export function lintScene(scene: SceneDocument, opts: LintOptions = {}): QAIssue
   interface FootSample { t: number; x: number; y: number }
   const footSeries = new Map<string, FootSample[]>();
   const straightSpans = new Map<string, Span[]>();
+  const frameOnScreen: Array<Set<string>> = [];
   for (let fi = 0; fi < frames.length; fi++) {
     const f = frames[fi]!, t = sampleTimes[fi]!;
     const chars: Array<{ id: string; sb: { x: number; y: number; w: number; h: number }; node: (typeof f.nodes)[number] }> = [];
+    const onScreenHere = new Set<string>();
     for (const n of f.nodes) {
-      if (n.type !== "character") continue;
+      if (n.type !== "character" || !n.visible) continue;
       const sb = worldToScreenRect(f, n.bbox);
       chars.push({ id: n.id, sb, node: n });
       const outsideArea = (() => {
@@ -47,6 +54,7 @@ export function lintScene(scene: SceneDocument, opts: LintOptions = {}): QAIssue
         const inside = Math.max(0, ix1 - ix0) * Math.max(0, iy1 - iy0);
         return 1 - inside / Math.max(1, sb.w * sb.h);
       })();
+      if (outsideArea <= 0.6) onScreenHere.add(n.id);
       if (outsideArea > 0.6) { const a = offscreenSpans.get(n.id) ?? []; a.push({ start: t, end: t }); offscreenSpans.set(n.id, a); }
       if (n.character) {
         const root = n.character.root;
@@ -76,6 +84,7 @@ export function lintScene(scene: SceneDocument, opts: LintOptions = {}): QAIssue
         }
       }
     }
+    frameOnScreen.push(onScreenHere);
     for (let i = 0; i < chars.length; i++) for (let j = i + 1; j < chars.length; j++) {
       const a = chars[i]!.sb, b = chars[j]!.sb;
       const ix = Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x));
@@ -88,9 +97,23 @@ export function lintScene(scene: SceneDocument, opts: LintOptions = {}): QAIssue
     for (const s of mergeSpans(spans)) {
       if (s.end - s.start < 0.2) continue;
       const p = findNodePath(scene, id);
+      // Entrances/exits that touch the timeline boundary are intentional staging,
+      // not framing errors (the character crosses the edge at start/end of clip).
+      const atBoundary = (s.start <= 0.1 || s.end >= duration - 0.1) && s.end - s.start < duration * 0.45;
+      // Cutaway framing: another character is in frame for most of this span
+      // (camera is deliberately on the other speaker) — not a framing error.
+      let cutawayFrames = 0, totalFrames = 0;
+      for (let fi = 0; fi < sampleTimes.length; fi++) {
+        const tt = sampleTimes[fi]!;
+        if (tt < s.start || tt > s.end) continue;
+        totalFrames++;
+        const others = [...(frameOnScreen[fi] ?? [])].filter((x) => x !== id);
+        if (others.length) cutawayFrames++;
+      }
+      const cutaway = totalFrames > 0 && cutawayFrames / totalFrames > 0.5;
       issues.push({
-        code: "offscreen-character", severity: "error", node: id,
-        message: `Character "${id}" is mostly off-screen from ${s.start.toFixed(1)}s to ${s.end.toFixed(1)}s`,
+        code: "offscreen-character", severity: atBoundary || cutaway ? "info" : "error", node: id,
+        message: `Character "${id}" is mostly off-screen from ${s.start.toFixed(1)}s to ${s.end.toFixed(1)}s${atBoundary ? " (entrance/exit at timeline boundary)" : cutaway ? " (out of frame during closeup/cutaway on another character)" : ""}`,
         timeRange: s,
         suggestedPatch: p ? [{ op: "replace", path: `${p}/transform/x`, value: 0 }, { op: "replace", path: `${p}/transform/y`, value: 0 }] : undefined,
         hint: "Move the character node into frame or widen the camera (set_camera zoom < 1). The suggested patch resets its local transform; adjust offsets to taste.",
@@ -141,7 +164,12 @@ export function lintScene(scene: SceneDocument, opts: LintOptions = {}): QAIssue
       }
     };
     for (let i = 0; i < series.length; i++) {
-      const planted = series[i]!.y >= groundY - 2.5;
+      // Planted = at ground level AND vertically still (excludes landing approach,
+      // liftoff and start/stop shuffle steps where the foot is travelling through air).
+      const vy = i > 0 && i < series.length - 1
+        ? Math.abs(series[i + 1]!.y - series[i - 1]!.y) / Math.max(1e-6, series[i + 1]!.t - series[i - 1]!.t)
+        : 0;
+      const planted = series[i]!.y >= groundY - 2.5 && vy <= 30;
       if (!planted) { flush(i - 1); runStart = i + 1; }
     }
     flush(series.length - 1);
@@ -197,7 +225,7 @@ export function lintScene(scene: SceneDocument, opts: LintOptions = {}): QAIssue
   }
   const midFrame = frames[Math.floor(frames.length / 2)]!;
   for (const n of midFrame.nodes) {
-    if (n.type !== "text" || !n.visible) continue;
+    if (n.type !== "text" || !n.visible || n.screenSpace) continue;
     const sb = worldToScreenRect(midFrame, n.bbox);
     const margin = 0.05;
     if (sb.x < W * margin || sb.y < H * margin || sb.x + sb.w > W * (1 - margin) || sb.y + sb.h > H * (1 - margin)) {
