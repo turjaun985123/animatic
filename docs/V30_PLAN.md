@@ -1,0 +1,48 @@
+# Animatic v3.0 — Studio-grade craft plan
+
+Baseline: v2.5 work is present in the current checkout, with local uncommitted
+changes. Those changes are part of the working baseline and must be preserved.
+The v2.5 report records 173 passing tests, a 100-brief heuristic eval pass, a
+0.80s cold preview, and open lip-sync, coverage, long fuzz, and platform-CI
+limitations. No v3 work is counted as complete until it has implementation,
+tests, documentation, and measured output.
+
+## Work order and acceptance checks
+
+| Order | Work item | Acceptance checks | Status |
+|---|---|---|---|
+| A1 | `packages/autorig`: rig doctor, DNA format, named-layer SVG intake | Valid and invalid fixtures produce deterministic rigs and actionable issue codes; DNA schema round-trips and fingerprints stably; unsupported input is refused with a structured reason | Implemented; 4 focused tests pass; typecheck passes; full suite 177/177 passes |
+| A2 | Auto-rig segmentation and character sheets | A documented pack of SVG fixtures measures success; sheet output covers neutral, emotions, and visemes; deterministic output hashes | Planned |
+| B | Motion DSL v2, retrieval, optional adapter | 50 prompt compile corpus; invalid adapter results rejected by existing QA | Planned |
+| C | Face/hand v3 and acting critic | focused fixtures for eyelids, fingers/grips, silhouette distinction, emotion, and staging | Planned |
+| D | Lip-sync adapters, language packs, calibration | language corpus scorecards, onset/closure gates, pinned adapter metadata | Planned |
+| E | Studio JSON-Patch client | round-trip edit sequences preserve scene JSON and render hashes | Planned |
+| F | Templates and presets | golden render and randomized fill tests per template | Planned |
+
+## Dependencies and risks
+
+- A1 establishes rig validation and a stable character description before the
+  more ambitious segmentation and sheet-generation work.
+- SVG named-layer intake is deterministic and offline. Flat raster
+  segmentation and neural segmentation require separate quality gates; the
+  importer must refuse low-confidence art instead of emitting a misleading
+  rig.
+- Neural adapters remain optional and must record pinned model/version
+  metadata. Raw adapter output must pass the core QA gates.
+- Studio is a JSON-Patch client of scene state and cannot own a second model.
+
+## Test plan
+
+For each work item, add acceptance tests before implementation, run those
+tests and typecheck, then run the full test suite at the item boundary. Record
+actual command output and limitations here and in the milestone report. Do not
+claim a roadmap exit criterion without running its full measurement.
+
+## A1 measured output
+
+- `pnpm exec vitest run tests/autorig.test.ts`: 4 tests passed.
+- `pnpm typecheck`: passed (`tsc --noEmit`).
+- `pnpm test`: 22 files, 177 tests passed in 9.63 seconds.
+- Limitation: this is the named-layer intake foundation. It does not meet the
+  50-character auto-segmentation target or generate character sheets; those
+  remain open in A2.

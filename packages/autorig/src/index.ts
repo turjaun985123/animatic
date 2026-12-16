@@ -1,0 +1,172 @@
+import { CharacterDefSchema, type CharacterDef, type BoneDef } from "@animatic/core";
+import { z } from "zod";
+
+export interface RigDoctorIssue {
+  code: string;
+  severity: "error" | "warning";
+  message: string;
+  fix: string;
+}
+export interface RigDoctorReport { ok: boolean; issues: RigDoctorIssue[] }
+
+const REQUIRED_ROLES = [
+  "root", "hips", "torso", "head",
+  "upperArm_L", "forearm_L", "hand_L", "upperArm_R", "forearm_R", "hand_R",
+  "thigh_L", "shin_L", "foot_L", "thigh_R", "shin_R", "foot_R",
+] as const;
+
+/** Validate structure and role coverage without mutating the character. */
+export function doctorRig(character: CharacterDef): RigDoctorReport {
+  const issues: RigDoctorIssue[] = [];
+  const bones = character.rig.bones;
+  const byName = new Map<string, BoneDef>();
+  for (const bone of bones) {
+    if (byName.has(bone.name)) issues.push({ code: "RIG_BONE_DUPLICATE", severity: "error", message: `Bone name "${bone.name}" is repeated.`, fix: `Rename one bone and update roles and parent references to keep every bone name unique.` });
+    byName.set(bone.name, bone);
+    if (![bone.x, bone.y, bone.rot, bone.length].every(Number.isFinite) || bone.length < 0) {
+      issues.push({ code: "RIG_BONE_TRANSFORM_INVALID", severity: "error", message: `Bone "${bone.name}" has a non-finite transform or negative length.`, fix: `Set x, y, rot, and length to finite numbers; length must be zero or greater.` });
+    }
+    if (bone.parent && !bones.some((candidate) => candidate.name === bone.parent)) {
+      issues.push({ code: "RIG_PARENT_MISSING", severity: "error", message: `Bone "${bone.name}" refers to missing parent "${bone.parent}".`, fix: `Add bone "${bone.parent}" or set "${bone.name}".parent to an existing bone.` });
+    }
+  }
+  const roots = bones.filter((bone) => bone.parent === null);
+  if (roots.length !== 1) issues.push({ code: "RIG_ROOT_COUNT", severity: "error", message: `Rig has ${roots.length} root bones; exactly one is required.`, fix: `Choose one root bone with parent null and connect every other bone beneath it.` });
+
+  // Three-state walk identifies cycles even when the graph is disconnected.
+  const state = new Map<string, 0 | 1 | 2>();
+  const visit = (name: string): void => {
+    const s = state.get(name) ?? 0;
+    if (s === 1) { issues.push({ code: "RIG_HIERARCHY_CYCLE", severity: "error", message: `Hierarchy contains a cycle at bone "${name}".`, fix: `Change one parent link in the cycle so following parents reaches the single root.` }); return; }
+    if (s === 2) return;
+    state.set(name, 1);
+    const parent = byName.get(name)?.parent;
+    if (parent && byName.has(parent)) visit(parent);
+    state.set(name, 2);
+  };
+  for (const bone of bones) visit(bone.name);
+
+  for (const role of REQUIRED_ROLES) {
+    const name = character.roles[role];
+    if (!name || !byName.has(name)) issues.push({ code: "RIG_ROLE_MISSING", severity: "error", message: `Required role "${role}" is not mapped to a bone.`, fix: `Map roles.${role} to an existing bone with that function, or add that bone and parent it into the rig.` });
+  }
+  const seenRoles = new Map<string, string>();
+  for (const [role, name] of Object.entries(character.roles)) {
+    if (!byName.has(name)) continue;
+    const previous = seenRoles.get(name);
+    if (previous && role !== "spine" && role !== "chest" && role !== "neck") issues.push({ code: "RIG_ROLE_COLLISION", severity: "warning", message: `Roles "${previous}" and "${role}" both map to "${name}".`, fix: `Map each distinct role to its own bone; keep aliases only for roles intentionally sharing a bone.` });
+    else seenRoles.set(name, role);
+  }
+  return { ok: !issues.some((issue) => issue.severity === "error"), issues };
+}
+
+export class AutoRigInputError extends Error {
+  readonly what = "SVG could not be converted into a character rig";
+  readonly why: string;
+  readonly fix: string;
+  constructor(why: string, fix: string) { super(`${why} Fix: ${fix}`); this.name = "AutoRigInputError"; this.why = why; this.fix = fix; }
+}
+
+const KNOWN_ROLES = new Set<string>(REQUIRED_ROLES);
+function attributes(tag: string): Record<string, string> {
+  const found: Record<string, string> = {};
+  for (const m of tag.matchAll(/([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) found[m[1]!] = m[2] ?? m[3] ?? "";
+  return found;
+}
+function roleFor(attrs: Record<string, string>): string | undefined {
+  const role = attrs["data-role"] ?? attrs["id"];
+  return role && KNOWN_ROLES.has(role) ? role : undefined;
+}
+function translatedPosition(transform: string | undefined, attrs: Record<string, string>): { x: number; y: number } {
+  const m = transform?.match(/translate\(\s*(-?[\d.]+)(?:[\s,]+(-?[\d.]+))?\s*\)/);
+  const x = m ? Number(m[1]) : Number(attrs["data-x"] ?? 0);
+  const y = m ? Number(m[2] ?? 0) : Number(attrs["data-y"] ?? 0);
+  if (!Number.isFinite(x) || !Number.isFinite(y)) throw new AutoRigInputError("A bone layer has invalid coordinates.", "Use finite translate(x y) values or finite data-x/data-y attributes.");
+  return { x, y };
+}
+
+export interface AutoRigResult { character: CharacterDef; warnings: string[] }
+/**
+ * Deterministic named-layer SVG intake. Supported bones use <g id="head"
+ * data-role="head" data-parent="torso" data-length="24"
+ * transform="translate(x y)">. Coordinates are SVG document-space pixels; the importer
+ * converts their offsets to Animatic's y-up rig coordinates. This deliberately
+ * refuses to guess roles from arbitrary artwork.
+ */
+export function autoRigSvg(svg: string): AutoRigResult {
+  if (!/<svg\b/i.test(svg)) throw new AutoRigInputError("Input is not an SVG document.", "Pass SVG text with an <svg> root element.");
+  const layers: Array<{ id: string; role: string; parent: string | null; x: number; y: number; length: number; color?: string }> = [];
+  for (const match of svg.matchAll(/<g\b([^>]*)>/gi)) {
+    const attrs = attributes(match[1] ?? "");
+    const role = roleFor(attrs);
+    if (!role) continue;
+    const id = attrs["id"] ?? role;
+    const pos = translatedPosition(attrs["transform"], attrs);
+    const length = Number(attrs["data-length"] ?? 0);
+    if (!Number.isFinite(length) || length < 0) throw new AutoRigInputError(`Bone layer "${id}" has an invalid data-length.`, "Set data-length to a finite number greater than or equal to zero.");
+    layers.push({ id, role, parent: attrs["data-parent"] || null, ...pos, length, ...(attrs["data-color"] ? { color: attrs["data-color"] } : {}) });
+  }
+  if (!layers.length) throw new AutoRigInputError("No bone groups were found.", "Add <g> layers with data-role values such as root, hips, torso, head, upperArm_L, or thigh_R.");
+  const roles = new Set<string>();
+  for (const layer of layers) {
+    if (roles.has(layer.role)) throw new AutoRigInputError(`More than one layer maps to role "${layer.role}".`, "Give each semantic role one SVG group; use child shapes inside that group for its artwork.");
+    roles.add(layer.role);
+  }
+  if (!roles.has("root")) throw new AutoRigInputError("No root role is present.", "Add one group with data-role=\"root\" and no data-parent.");
+  const layerById = new Map(layers.map((layer) => [layer.id, layer]));
+  const world = new Map<string, { x: number; y: number }>();
+  const resolve = (layer: typeof layers[number], path = new Set<string>()): { x: number; y: number } => {
+    const cached = world.get(layer.id);
+    if (cached) return cached;
+    if (path.has(layer.id)) throw new AutoRigInputError(`Bone hierarchy cycles at "${layer.id}".`, "Edit data-parent attributes so every chain terminates at the root layer.");
+    path.add(layer.id);
+    const parent = layer.parent ? layerById.get(layer.parent) : undefined;
+    if (layer.parent && !parent) throw new AutoRigInputError(`Layer "${layer.id}" names missing parent "${layer.parent}".`, `Add a bone group with id="${layer.parent}" or correct data-parent on "${layer.id}".`);
+    const result = { x: layer.x, y: layer.y };
+    world.set(layer.id, result);
+    return result;
+  };
+  const bones: BoneDef[] = layers.map((layer) => {
+    const current = resolve(layer);
+    const parent = layer.parent ? layerById.get(layer.parent)! : undefined;
+    const origin = parent ? resolve(parent) : current;
+    return { name: layer.id, parent: parent?.id ?? null, x: current.x - origin.x, y: -(current.y - origin.y), rot: 0, length: layer.length };
+  });
+  const roleMap = Object.fromEntries(layers.map((layer) => [layer.role, layer.id]));
+  const colors = Object.fromEntries(layers.filter((layer) => layer.color).map((layer) => [layer.role, layer.color!]));
+  const char = CharacterDefSchema.parse({
+    kind: "humanoid", seed: 1, height: Math.max(1, ...layers.map((layer) => Math.abs(layer.y))), params: {}, colors,
+    lineWeight: 5, mouthSet: "vis9", eyeStyle: "oval", roles: roleMap, rig: { bones }, springs: [],
+  });
+  const warnings = layers.length < REQUIRED_ROLES.length ? [`Rig Doctor will report ${REQUIRED_ROLES.length - layers.length} missing required role(s).`] : [];
+  return { character: char, warnings };
+}
+
+export const CharacterDNASchema = z.object({
+  schemaVersion: z.literal(1),
+  character: CharacterDefSchema,
+  personality: z.array(z.string()).default([]),
+  voiceProfile: z.object({ language: z.string().optional(), accent: z.string().optional(), style: z.string().optional() }).default({}),
+  metadata: z.record(z.string()).default({}),
+});
+export type CharacterDNA = z.infer<typeof CharacterDNASchema>;
+export function createCharacterDNA(character: CharacterDef, fields: Partial<Omit<CharacterDNA, "schemaVersion" | "character">> = {}): CharacterDNA {
+  return CharacterDNASchema.parse({ schemaVersion: 1, character, ...fields });
+}
+function stable(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stable).join(",")}]`;
+  if (value && typeof value === "object") {
+    const obj = value as Record<string, unknown>;
+    return `{${Object.keys(obj).sort().map((key) => `${JSON.stringify(key)}:${stable(obj[key])}`).join(",")}}`;
+  }
+  return JSON.stringify(value) ?? "null";
+}
+export function serializeCharacterDNA(dna: CharacterDNA): string { return stable(CharacterDNASchema.parse(dna)); }
+export function parseCharacterDNA(json: string): CharacterDNA { return CharacterDNASchema.parse(JSON.parse(json)); }
+/** Stable non-cryptographic fingerprint for cache keys; not a signature. */
+export function characterDnaFingerprint(dna: CharacterDNA): string {
+  const input = serializeCharacterDNA(dna);
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < input.length; i++) { hash ^= input.charCodeAt(i); hash = Math.imul(hash, 0x01000193); }
+  return `fnv1a32:${(hash >>> 0).toString(16).padStart(8, "0")}`;
+}

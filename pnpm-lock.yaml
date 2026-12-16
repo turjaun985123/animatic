@@ -217,6 +217,8 @@ importers:
 
   packages/audio: {}
 
+  packages/autorig: {}
+
   packages/bench: {}
 
   packages/core: {}
