@@ -7,6 +7,8 @@ import { existsSync } from "node:fs";
 import { promisify } from "node:util";
 import { parseScene, renderFrame, type SceneDocument } from "@animatic/core";
 import { renderFrameToCanvas, canvasToRaw, canvasToPng, applyGradeGrain } from "./canvas.js";
+import { applyPostFx, type PostFxStep } from "./postfx.js";
+import { sceneContentHash, frameCacheKey, cacheRead, cacheWrite, fxCacheKey } from "./cache.js";
 import { renderFrameToSvg } from "./svg.js";
 
 export interface VideoPreset { name: string; width: number; height: number; fps: number; crf: number; preset: string }
@@ -39,6 +41,14 @@ export interface RenderVideoOptions {
   motionBlur?: number;
   /** Loudness-normalize mixed audio to -14 LUFS (default true when audio present). */
   loudnorm?: boolean;
+  /** Post-FX stack (or scene.style.postfx). */
+  postfx?: PostFxStep[];
+  /** Line-boil amount in px (or scene.style.lineBoil). */
+  lineBoil?: number;
+  /** Animating-on-twos/threes at render level (or scene.style.stepped). */
+  stepped?: number;
+  /** Content-addressed raw frame cache directory (shared across workers/runs). */
+  cacheDir?: string;
   /** Optional .srt subtitle file to mux as a soft mov_text track (MP4). */
   subtitleTrack?: string;
   subtitleLanguage?: string;
@@ -126,22 +136,33 @@ function audioPath(p: string, baseDir?: string): string {
   if (p.startsWith("/") || p.startsWith("data:")) return p;
   return resolve(baseDir ?? process.cwd(), p);
 }
-interface StreamFx { grade?: string; grain?: number; motionBlur?: number }
-function sceneStyleFx(scene: SceneDocument, opts: StreamFx): { grade?: string; grain?: number } {
-  const style = scene.style as { grade?: string; grain?: number };
-  return { grade: opts.grade ?? style.grade, grain: opts.grain ?? style.grain };
+interface StreamFx { grade?: string; grain?: number; motionBlur?: number; postfx?: PostFxStep[]; lineBoil?: number; stepped?: number; cacheDir?: string; transparentBg?: boolean }
+function sceneStyleFx(scene: SceneDocument, opts: StreamFx): { grade?: string; grain?: number; postfx?: PostFxStep[]; lineBoil?: number; stepped?: number } {
+  const style = scene.style as { grade?: string; grain?: number; postfx?: PostFxStep[]; lineBoil?: number; stepped?: number };
+  return {
+    grade: opts.grade ?? style.grade, grain: opts.grain ?? style.grain,
+    postfx: opts.postfx ?? style.postfx, lineBoil: opts.lineBoil ?? style.lineBoil, stepped: opts.stepped ?? style.stepped,
+  };
 }
-async function streamFrames(scene: SceneDocument, startFrame: number, frameCount: number, width: number, height: number, fps: number, write: (buf: Buffer) => Promise<void>, onProgress?: (f: number) => void, fx: StreamFx = {}): Promise<void> {
-  const { grade, grain } = sceneStyleFx(scene, fx);
+export async function streamFrames(scene: SceneDocument, startFrame: number, frameCount: number, width: number, height: number, fps: number, write: (buf: Buffer) => Promise<void>, onProgress?: (f: number) => void, fx: StreamFx = {}): Promise<void> {
+  const { grade, grain, postfx, lineBoil, stepped } = sceneStyleFx(scene, fx);
   const blur = Math.min(1, Math.max(0, fx.motionBlur ?? 0));
+  const cacheHash = fx.cacheDir ? sceneContentHash(scene) : "";
+  const cacheFxKey = fxCacheKey({ grade, grain, motionBlur: blur, postfx, lineBoil, stepped });
   for (let i = 0; i < frameCount; i++) {
     const f = startFrame + i;
-    const t = f / fps;
+    const cacheKey = fx.cacheDir ? frameCacheKey(cacheHash, f, width, height, cacheFxKey) : "";
+    if (fx.cacheDir) {
+      const hit = await cacheRead(fx.cacheDir, cacheKey);
+      if (hit && hit.length === width * height * 4) { await write(hit); onProgress?.(f + 1); continue; }
+    }
+    const rawT = f / fps;
+    const t = stepped && stepped > 1 ? Math.floor(rawT * fps / Math.round(stepped)) * Math.round(stepped) / fps : rawT;
     let canvas;
     if (blur > 0.001) {
       // 3-tap shutter blend (deterministic subframe accumulation)
       const dt = (blur / fps) / 2;
-      const subs = [t - dt, t, t + dt].map((tt) => renderFrameToCanvas(renderFrame(scene, Math.max(0, tt)), { width, height }));
+      const subs = [t - dt, t, t + dt].map((tt) => renderFrameToCanvas(renderFrame(scene, Math.max(0, tt)), { width, height, lineBoil, frameIndex: f, transparentBg: fx.transparentBg }));
       canvas = subs[1]!;
       const mctx = canvas.getContext("2d") as unknown as { globalAlpha: number; drawImage(img: unknown, x: number, y: number): void };
       const weights = [0.25, 0, 0.25];
@@ -155,10 +176,13 @@ async function streamFrames(scene: SceneDocument, startFrame: number, frameCount
       c2.globalAlpha = 1;
       void mctx;
     } else {
-      canvas = renderFrameToCanvas(renderFrame(scene, t), { width, height, grade, grain, frameIndex: f });
+      canvas = renderFrameToCanvas(renderFrame(scene, t), { width, height, grade, grain, frameIndex: f, lineBoil, transparentBg: fx.transparentBg });
     }
     if (blur > 0.001) applyGradeGrain(canvas, width, height, grade, grain, f);
-    await write(canvasToRaw(canvas));
+    let raw = canvasToRaw(canvas);
+    if (postfx && postfx.length) raw = applyPostFx(raw, width, height, postfx, f);
+    if (fx.cacheDir) await cacheWrite(fx.cacheDir, cacheKey, raw);
+    await write(raw);
     onProgress?.(f + 1);
   }
 }
@@ -246,7 +270,7 @@ async function renderVideoSequential(scene: SceneDocument, opts: InternalOpts): 
   try {
     await streamFrames(scene, 0, totalFrames, width, height, fps, async (buf) => {
       if (!stdin.write(buf)) await new Promise<void>((r) => stdin.once("drain", () => r()));
-    }, (f) => opts.onProgress?.(f, totalFrames), { grade: opts.grade, grain: opts.grain, motionBlur: opts.motionBlur });
+    }, (f) => opts.onProgress?.(f, totalFrames), { grade: opts.grade, grain: opts.grain, motionBlur: opts.motionBlur, postfx: opts.postfx, lineBoil: opts.lineBoil, stepped: opts.stepped, cacheDir: opts.cacheDir });
     stdin.end();
     await waitExit(proc, stderr);
   } catch (e) { try { proc.kill("SIGKILL"); } catch { /* noop */ } throw e; }
@@ -269,6 +293,7 @@ async function renderVideoParallel(scene: SceneDocument, opts: InternalOpts & { 
         scenePath: opts.scenePath, outputPath: segPath, startFrame: range.start, frameCount: range.end - range.start,
         width: opts.width, height: opts.height, fps: opts.fps, crf: opts.crf, encoderPreset: opts.encoderPreset,
         encoder: opts.resolvedEncoder ?? "libx264",
+        grade: opts.grade, grain: opts.grain, motionBlur: opts.motionBlur, postfx: opts.postfx, lineBoil: opts.lineBoil, stepped: opts.stepped, cacheDir: opts.cacheDir,
       })], { timeout: 3600000, maxBuffer: 64 * 1024 * 1024 });
     }));
     // concat + audio mux in one pass (re-encode video to keep timestamps perfect)

@@ -167,3 +167,26 @@ export function check180Rule(shots: Shot180[]): string[] {
 }
 export { clampNum };
 export type { CameraOptions };
+
+export interface ParallaxLayer { id: string; depth: number; baseX: number }
+/**
+ * Parallax follow tracks: layer groups shift opposite the camera X by
+ * depth * camera travel (depth 0 = locked to camera, 1 = world-locked).
+ */
+export function parallaxFollowTracks(cameraId: string, layers: ParallaxLayer[], cameraXAt: (t: number) => number, opts: { fps?: number; duration?: number } = {}): Track[] {
+  const fps = resolveFps(opts);
+  const duration = opts.duration ?? 4;
+  const n = Math.max(1, Math.round(duration * fps));
+  const cam0 = cameraXAt(0);
+  const tracks: Track[] = [];
+  for (const layer of layers) {
+    const keys: Array<{ t: number; v: number }> = [];
+    for (let i = 0; i <= n; i++) {
+      const t = (i / n) * duration;
+      keys.push({ t, v: layer.baseX - (cameraXAt(t) - cam0) * layer.depth });
+    }
+    tracks.push(scalarTrack(`${layer.id}.x`, keys) as unknown as Track);
+  }
+  void cameraId;
+  return tracks;
+}

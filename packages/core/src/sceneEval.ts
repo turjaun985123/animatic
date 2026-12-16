@@ -1,4 +1,6 @@
-import type { SceneDocument, SceneNode, CharacterDef, ShapeDef } from "./schemas.js";
+import type { SceneDocument, SceneNode, CharacterDef, ShapeDef, ParticlesEmitterDef } from "./schemas.js";
+import { Mulberry32 } from "./prng.js";
+import { deformFFD, autoWeights, deformLBS } from "./skin.js";
 import { evaluateTrack, type Track, type TrackValue } from "./tracks.js";
 import { activeTracksAt } from "./timeline.js";
 import { normalizeTransform, transformToMat, multiply, invert, decompose, applyMat, type Mat3, type Transform, type Rect, rectFromPoints } from "./mat.js";
@@ -22,6 +24,8 @@ export interface FrameNode {
   matrix: Mat3; decomposed: { x: number; y: number; rot: number; scaleX: number; scaleY: number };
   bbox: Rect; shape?: ShapeDef & { pointsWorld: Vec2[] }; text?: string; fontSize?: number; fill?: Color;
   align?: string; src?: string; character?: FrameCharacter; zoom?: number; screenSpace?: boolean; fontFamily?: string; weight?: string;
+  particles?: Array<{ x: number; y: number; size: number; alpha: number; color: string; rot: number; shape: string }>;
+  textPath?: Vec2[];
 }
 export interface FrameState {
   t: number; width: number; height: number; fps: number;
@@ -273,13 +277,127 @@ function springOverrides(scene: SceneDocument, node: Extract<SceneNode, { type: 
   });
   return out;
 }
-function shapePointsWorld(shape: ShapeDef, matrix: Mat3): Vec2[] {
+
+interface ParticleState { x: number; y: number; vx: number; vy: number; age: number; life: number; size: number; colorIdx: number; phase: number; spin: number }
+interface ParticleSimState { particles: ParticleState[]; t: number; step: number; rngState: number; acc: number; counter: number }
+const particleSimCache = new Map<string, { main: ParticleSimState; checkpoints: Array<{ t: number; state: ParticleSimState }> }>();
+function cloneParticleState(s: ParticleSimState): ParticleSimState {
+  return { particles: s.particles.map((x) => ({ ...x })), t: s.t, step: s.step, rngState: s.rngState, acc: s.acc, counter: s.counter };
+}
+function particleStep(state: ParticleSimState, emitter: ParticlesEmitterDef, dt: number): void {
+  const rng = new Mulberry32(1);
+  rng.state = state.rngState;
+  state.acc += (emitter.rate ?? 20) * dt;
+  const gravity = emitter.gravity ?? 300;
+  const drag = emitter.drag ?? 0.2;
+  while (state.acc >= 1 && state.particles.length < 4000) {
+    state.acc -= 1;
+    let x = emitter.x, y = emitter.y;
+    if (emitter.kind === "line") { const u = rng.next(); x = emitter.x + ((emitter.x2 ?? emitter.x) - emitter.x) * u; y = emitter.y + ((emitter.y2 ?? emitter.y) - emitter.y) * u; }
+    else if (emitter.kind === "circle") { const a = rng.next() * Math.PI * 2; const r = Math.sqrt(rng.next()) * (emitter.radius ?? 20); x += Math.cos(a) * r; y += Math.sin(a) * r; }
+    else if (emitter.kind === "rect") { x = emitter.x + ((emitter.x2 ?? emitter.x) - emitter.x) * rng.next(); y = emitter.y + ((emitter.y2 ?? emitter.y) - emitter.y) * rng.next(); }
+    const baseDir = emitter.direction ?? -Math.PI / 2;
+    const spread = emitter.spread ?? Math.PI * 2;
+    const ang = baseDir + (rng.next() - 0.5) * spread;
+    const spd = emitter.speed[0] + (emitter.speed[1] - emitter.speed[0]) * rng.next();
+    const life = emitter.lifetime[0] + (emitter.lifetime[1] - emitter.lifetime[0]) * rng.next();
+    state.particles.push({
+      x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
+      age: 0, life, size: emitter.size[0] + (emitter.size[1] - emitter.size[0]) * rng.next(),
+      colorIdx: Math.floor(rng.next() * Math.max(1, emitter.colors.length)),
+      phase: rng.next() * Math.PI * 2, spin: (rng.next() - 0.5) * 4,
+    });
+    state.counter++;
+  }
+  if (state.acc > 4) state.acc = 4;
+  const dragK = Math.exp(-drag * dt);
+  const turb = emitter.turbulence ?? 0;
+  for (const pt of state.particles) {
+    pt.age += dt;
+    pt.vy += gravity * dt;
+    pt.vx = pt.vx * dragK + (turb > 0 ? Math.sin(pt.phase + state.t * 3.1) * turb * dt * 60 : 0);
+    pt.vy *= dragK;
+    pt.x += pt.vx * dt;
+    pt.y += pt.vy * dt;
+    if (emitter.groundY !== undefined && pt.y > emitter.groundY) {
+      pt.y = emitter.groundY;
+      pt.vy = -pt.vy * (emitter.bounce ?? 0.35);
+      if (Math.abs(pt.vy) < 8) pt.vy = 0;
+      pt.vx *= 0.72;
+    }
+  }
+  state.particles = state.particles.filter((pt) => pt.age <= pt.life);
+  state.rngState = rng.state;
+  state.t += dt;
+  state.step++;
+}
+function particlesAt(scene: SceneDocument, nodeId: string, emitter: ParticlesEmitterDef, t: number): ParticleState[] {
+  const key = `${sceneHash(scene)}:particles:${nodeId}`;
+  let entry = particleSimCache.get(key);
+  if (!entry) {
+    entry = { main: { particles: [], t: 0, step: 0, rngState: new Mulberry32(emitter.seed).state, acc: 0, counter: 0 }, checkpoints: [] };
+    particleSimCache.set(key, entry);
+    if (particleSimCache.size > 8) { const first = particleSimCache.keys().next().value; if (first && first !== key) particleSimCache.delete(first); }
+  }
+  const h = 1 / 120;
+  const advance = (state: ParticleSimState, target: number, record: boolean) => {
+    while (state.t < target - 1e-12) {
+      particleStep(state, emitter, h);
+      if (record && state.step % 120 === 0) {
+        const last = entry!.checkpoints[entry!.checkpoints.length - 1];
+        if (!last || state.t > last.t + 1e-9) entry!.checkpoints.push({ t: state.t, state: cloneParticleState(state) });
+      }
+    }
+    return state;
+  };
+  if (t >= entry.main.t) {
+    entry.main = advance(entry.main, t, true);
+    return entry.main.particles;
+  }
+  let best: { t: number; state: ParticleSimState } | null = null;
+  for (const c of entry.checkpoints) if (c.t <= t && (!best || c.t > best.t)) best = c;
+  const work = best ? cloneParticleState(best.state) : { particles: [] as ParticleState[], t: 0, step: 0, rngState: new Mulberry32(emitter.seed).state, acc: 0, counter: 0 };
+  advance(work, t, false);
+  return work.particles;
+}
+function shapeLocalPoints(shape: ShapeDef): Vec2[] {
   if (shape.kind === "ellipse") {
     const rx = shape.rx ?? 10, ry = shape.ry ?? 10; const pts: Vec2[] = [];
-    for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2; pts.push(applyMat(matrix, { x: Math.cos(a) * rx, y: Math.sin(a) * ry })); }
+    for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2; pts.push({ x: Math.cos(a) * rx, y: Math.sin(a) * ry }); }
     return pts;
   }
-  return shape.points.map(([x, y]) => applyMat(matrix, { x, y }));
+  return shape.points.map(([x, y]) => ({ x: x!, y: y! }));
+}
+function shapePointsWorld(shape: ShapeDef, matrix: Mat3): Vec2[] {
+  return shapeLocalPoints(shape).map((pt) => applyMat(matrix, pt));
+}
+interface SkinContext { mats: Mat3[]; restSegments: Array<{ name: string; from: Vec2; to: Vec2 }>; boneNames: string[] }
+function buildSkinContexts(scene: SceneDocument, t: number): Map<string, SkinContext> {
+  const out = new Map<string, SkinContext>();
+  const collect = (nodes: SceneNode[]) => {
+    for (const n of nodes) {
+      if (n.type === "group") { collect(n.children); continue; }
+      if (n.type !== "character") continue;
+      const def = n.character;
+      const fc = characterBonesAt(scene, n.id, t, true);
+      if (!fc) continue;
+      const rest = evalBones(def, [1, 0, 0, 1, 0, 0], new Map(), n.id);
+      const mats: Mat3[] = [];
+      const restSegments: SkinContext["restSegments"] = [];
+      for (const bone of def.rig.bones) {
+        const cur = fc.bones[bone.name];
+        const rst = rest[bone.name];
+        if (!cur || !rst) continue;
+        const worldM: Mat3 = [Math.cos(cur.rotWorld), Math.sin(cur.rotWorld), -Math.sin(cur.rotWorld), Math.cos(cur.rotWorld), cur.origin.x, cur.origin.y];
+        const restM: Mat3 = [Math.cos(rst.rotWorld), Math.sin(rst.rotWorld), -Math.sin(rst.rotWorld), Math.cos(rst.rotWorld), rst.origin.x, rst.origin.y];
+        mats.push(multiply(worldM, invert(restM)));
+        restSegments.push({ name: bone.name, from: rst.origin, to: rst.tip });
+      }
+      out.set(n.id, { mats, restSegments, boneNames: def.rig.bones.map((b) => b.name) });
+    }
+  };
+  collect(scene.nodes);
+  return out;
 }
 export function renderFrame(scene: SceneDocument, t: number): FrameState {
   const map = sampleChannels(scene, t);
@@ -321,12 +439,47 @@ export function renderFrame(scene: SceneDocument, t: number): FrameState {
       };
       if (n.type === "shape" || n.type === "sprite") {
         const shape = (n as Extract<SceneNode, { type: "shape" }>).shape ?? (n as Extract<SceneNode, { type: "sprite" }>).shape;
-        if (shape) { const pts = shapePointsWorld(shape, matrix); fn.shape = { ...shape, pointsWorld: pts }; fn.bbox = rectFromPoints(pts); }
+        if (shape) {
+          let localPts = shapeLocalPoints(shape);
+          if (shape.ffd) localPts = deformFFD(localPts, shape.ffd);
+          let pts: Vec2[];
+          const skinCtx = shape.skin ? skinContexts.get(shape.skin.character) : undefined;
+          if (shape.skin && skinCtx) {
+            const mats: Mat3[] = [];
+            const segs: SkinContext["restSegments"] = [];
+            for (const bname of shape.skin.bones) {
+              const bi = skinCtx.boneNames.indexOf(bname);
+              if (bi >= 0 && skinCtx.mats[bi] && skinCtx.restSegments[bi]) { mats.push(skinCtx.mats[bi]!); segs.push(skinCtx.restSegments[bi]!); }
+            }
+            const weights = shape.skin.weights ?? autoWeights(localPts, segs);
+            pts = deformLBS(localPts, (pt) => pt, mats, weights);
+          } else {
+            pts = localPts.map((pt) => applyMat(matrix, pt));
+          }
+          fn.shape = { ...shape, pointsWorld: pts };
+          fn.bbox = rectFromPoints(pts);
+        }
         if (n.type === "sprite") { fn.src = n.src; if (n.tint) fn.fill = parseColor(n.tint); }
+      }
+      if (n.type === "particles") {
+        const simPts = particlesAt(scene, n.id, n.emitter, t);
+        fn.particles = simPts.map((pt) => {
+          const w = applyMat(matrix, { x: pt.x, y: pt.y });
+          const fadeIn = Math.min(1, pt.age / 0.08);
+          const fadeOut = Math.max(0, Math.min(1, (pt.life - pt.age) / Math.max(0.01, pt.life * 0.35)));
+          return {
+            x: w.x, y: w.y, size: pt.size, alpha: Math.min(fadeIn, fadeOut),
+            color: n.emitter.colors[pt.colorIdx % Math.max(1, n.emitter.colors.length)] ?? "#ffffff",
+            rot: Math.atan2(pt.vy, pt.vx) + pt.spin * pt.age,
+            shape: n.emitter.shape,
+          };
+        });
+        fn.bbox = fn.particles.length ? rectFromPoints(fn.particles) : { x: fn.decomposed.x, y: fn.decomposed.y, w: 0, h: 0 };
       }
       if (n.type === "text") {
         fn.text = (chan(map, n.id, "text") as string) ?? n.text;
         fn.fontSize = n.fontSize; fn.align = n.align; fn.screenSpace = n.screenSpace; fn.fontFamily = n.fontFamily; fn.weight = n.weight;
+        if (n.path?.length) fn.textPath = n.path.map(([px, py]) => applyMat(matrix, { x: px!, y: py! }));
         fn.fill = parseColor((chan(map, n.id, "fill") as string) ?? n.fill ?? "#000000");
         const wEst = fn.text.length * (n.fontSize * 0.6) * Math.abs(dec.scaleX || 1);
         const bx = n.align === "center" ? dec.x - wEst / 2 : n.align === "right" ? dec.x - wEst : dec.x;
@@ -350,6 +503,13 @@ export function renderFrame(scene: SceneDocument, t: number): FrameState {
       nodes.push(fn);
     }
   };
+  const needsSkin = (() => {
+    let found = false;
+    const scan = (nodes: SceneNode[]) => { for (const n of nodes) { if ((n.type === "shape" && n.shape.skin) || (n.type === "sprite" && n.shape?.skin)) found = true; if (n.type === "group") scan(n.children); } };
+    scan(scene.nodes);
+    return found;
+  })();
+  const skinContexts = needsSkin ? buildSkinContexts(scene, t) : new Map<string, SkinContext>();
   walk(scene.nodes, [1, 0, 0, 1, 0, 0], 1, true);
   void cameraNode;
   const camDec = decompose(cameraWorld);

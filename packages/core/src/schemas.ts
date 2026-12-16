@@ -51,7 +51,34 @@ export const ShapeDefSchema = z.object({
   points: z.array(z.tuple([z.number(), z.number()])).default([]),
   rx: z.number().optional(), ry: z.number().optional(),
   fill: ColorSchema.optional(), stroke: ColorSchema.optional(), strokeWidth: z.number().optional(),
+  skin: z.object({
+    character: z.string(),
+    bones: z.array(z.string()),
+    weights: z.array(z.array(z.number())).optional(),
+  }).optional(),
+  ffd: z.object({
+    x0: z.number(), y0: z.number(), x1: z.number(), y1: z.number(),
+    offsets: z.array(z.tuple([z.number(), z.number()])).length(9),
+  }).optional(),
 });
+export const ParticlesEmitterSchema = z.object({
+  kind: z.enum(["point", "line", "circle", "rect"]).default("point"),
+  x: z.number().default(0), y: z.number().default(0), x2: z.number().optional(), y2: z.number().optional(), radius: z.number().optional(),
+  rate: z.number().min(0).default(20),
+  lifetime: z.tuple([z.number().positive(), z.number().positive()]).default([0.4, 1.2]),
+  speed: z.tuple([z.number(), z.number()]).default([10, 60]),
+  direction: z.number().optional(),
+  spread: z.number().min(0).default(Math.PI * 2),
+  gravity: z.number().default(300),
+  drag: z.number().min(0).default(0.2),
+  turbulence: z.number().min(0).default(0),
+  size: z.tuple([z.number().positive(), z.number().positive()]).default([2, 5]),
+  colors: z.array(z.string()).default(["#ffffff"]),
+  shape: z.enum(["circle", "rect", "star"]).default("circle"),
+  seed: z.union([z.number(), z.string()]).default(1),
+  groundY: z.number().optional(), bounce: z.number().min(0).max(1).optional(),
+});
+export type ParticlesEmitterDef = z.infer<typeof ParticlesEmitterSchema>;
 const NodeBase = z.object({
   id: z.string(), name: z.string().optional(), z: z.number().optional(),
   transform: TransformSchema.optional(), opacity: z.number().min(0).max(1).optional(),
@@ -61,11 +88,12 @@ export interface NodeBaseT { id: string; name?: string; z?: number; transform?: 
 export interface GroupNodeT extends NodeBaseT { type: "group"; children: SceneNode[] }
 export interface SpriteNodeT extends NodeBaseT { type: "sprite"; src?: string; shape?: ShapeDef; tint?: string | { r: number; g: number; b: number; a?: number } }
 export interface ShapeNodeT extends NodeBaseT { type: "shape"; shape: ShapeDef }
-export interface TextNodeT extends NodeBaseT { type: "text"; text: string; fontSize: number; fill?: string | { r: number; g: number; b: number; a?: number }; align: "left" | "center" | "right"; fontFamily?: string; weight?: string; screenSpace?: boolean }
+export interface TextNodeT extends NodeBaseT { type: "text"; text: string; fontSize: number; fill?: string | { r: number; g: number; b: number; a?: number }; align: "left" | "center" | "right"; fontFamily?: string; weight?: string; screenSpace?: boolean; path?: Array<[number, number]> }
 export interface CharacterNodeT extends NodeBaseT { type: "character"; character: CharacterDef; flipX?: boolean }
 export interface CameraNodeT extends NodeBaseT { type: "camera"; zoom: number }
 export interface OverlayNodeT extends NodeBaseT { type: "overlay" }
-export type SceneNode = GroupNodeT | SpriteNodeT | ShapeNodeT | TextNodeT | CharacterNodeT | CameraNodeT | OverlayNodeT;
+export interface ParticlesNodeT extends NodeBaseT { type: "particles"; emitter: ParticlesEmitterDef }
+export type SceneNode = GroupNodeT | SpriteNodeT | ShapeNodeT | TextNodeT | CharacterNodeT | CameraNodeT | OverlayNodeT | ParticlesNodeT;
 export type CharacterDef = z.infer<typeof CharacterDefSchema>;
 export type BoneDef = z.infer<typeof BoneDefSchema>;
 export type SpringDef = z.infer<typeof SpringDefSchema>;
@@ -78,14 +106,16 @@ export const TextNodeSchema: z.ZodType<TextNodeT> = NodeBase.extend({
   type: z.literal("text"), text: z.string(), fontSize: z.number().positive().default(24),
   fill: ColorSchema.optional(), align: z.enum(["left", "center", "right"]).default("left"),
   fontFamily: z.string().optional(), weight: z.string().optional(), screenSpace: z.boolean().optional(),
+  path: z.array(z.tuple([z.number(), z.number()])).optional(),
 }) as unknown as z.ZodType<TextNodeT>;
 export const CharacterNodeSchema: z.ZodType<CharacterNodeT> = NodeBase.extend({
   type: z.literal("character"), character: CharacterDefSchema, flipX: z.boolean().optional(),
 }) as unknown as z.ZodType<CharacterNodeT>;
 export const CameraNodeSchema: z.ZodType<CameraNodeT> = NodeBase.extend({ type: z.literal("camera"), zoom: z.number().positive().default(1) }) as unknown as z.ZodType<CameraNodeT>;
 export const OverlayNodeSchema: z.ZodType<OverlayNodeT> = NodeBase.extend({ type: z.literal("overlay") }) as unknown as z.ZodType<OverlayNodeT>;
+export const ParticlesNodeSchema: z.ZodType<ParticlesNodeT> = NodeBase.extend({ type: z.literal("particles"), emitter: ParticlesEmitterSchema }) as unknown as z.ZodType<ParticlesNodeT>;
 export const SceneNodeSchema: z.ZodType<SceneNode> = z.lazy(() => z.union([
-  GroupNodeSchema, SpriteNodeSchema, ShapeNodeSchema, TextNodeSchema, CharacterNodeSchema, CameraNodeSchema, OverlayNodeSchema,
+  GroupNodeSchema, SpriteNodeSchema, ShapeNodeSchema, TextNodeSchema, CharacterNodeSchema, CameraNodeSchema, OverlayNodeSchema, ParticlesNodeSchema,
 ])) as z.ZodType<SceneNode>;
 
 export const MarkerSchema = z.object({ name: z.string(), t: z.number() });

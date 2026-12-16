@@ -17,3 +17,4 @@ export * from "./combat.js";
 export * from "./edit.js";
 export * from "./graph.js";
 export * from "./camera2.js";
+export * from "./textFx.js";

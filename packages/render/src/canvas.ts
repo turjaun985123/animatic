@@ -19,14 +19,24 @@ function loadImage(src: string): unknown | null {
     return img;
   } catch { return null; }
 }
-export interface RenderCanvasOptions { width?: number; height?: number; guides?: boolean; grade?: string; grain?: number; frameIndex?: number }
+export interface RenderCanvasOptions { width?: number; height?: number; guides?: boolean; grade?: string; grain?: number; frameIndex?: number; lineBoil?: number; transparentBg?: boolean }
+let boilCtx = { amount: 0, frame: 0 };
+function boilOffset(i: number): { x: number; y: number } {
+  if (boilCtx.amount <= 0) return { x: 0, y: 0 };
+  const h1 = Math.abs(Math.sin((boilCtx.frame * 131 + i * 17 + 1) * 12.9898) * 43758.5453) % 1;
+  const h2 = Math.abs(Math.sin((boilCtx.frame * 57 + i * 29 + 7) * 78.233) * 43758.5453) % 1;
+  return { x: (h1 - 0.5) * 2 * boilCtx.amount, y: (h2 - 0.5) * 2 * boilCtx.amount };
+}
 export function renderFrameToCanvas(fs: FrameState, opts: RenderCanvasOptions = {}): Canvas {
   const outW = opts.width ?? fs.width;
   const outH = opts.height ?? fs.height;
   const canvas = new Canvas(outW, outH);
   const ctx = canvas.getContext("2d") as unknown as SkiaCtx;
+  boilCtx = { amount: opts.lineBoil ?? 0, frame: opts.frameIndex ?? Math.round(fs.t * fs.fps) };
   // background
-  if (fs.background.gradientTo) {
+  if (opts.transparentBg) {
+    // leave fully transparent (alpha export: WebM/APNG/cache layers)
+  } else if (fs.background.gradientTo) {
     const grad = ctx.createLinearGradient(0, 0, 0, outH);
     grad.addColorStop(0, colorToCss(fs.background.color));
     grad.addColorStop(1, colorToCss(fs.background.gradientTo));
@@ -55,14 +65,82 @@ export function renderFrameToCanvas(fs: FrameState, opts: RenderCanvasOptions = 
       } else if (shape) drawShapePath(ctx, node);
     } else if (node.type === "text" && node.text !== undefined && !node.screenSpace) {
       const d = node.decomposed;
-      ctx.translate(d.x, d.y); ctx.rotate(d.rot); ctx.scale(d.scaleX || 1, d.scaleY || 1);
       ctx.font = `${node.weight ?? "normal"} ${node.fontSize ?? 24}px ${node.fontFamily ?? "sans-serif"}`;
       ctx.fillStyle = colorToCss(node.fill ?? "#000000");
-      ctx.textAlign = (node.align as "left" | "center" | "right") ?? "left";
       ctx.textBaseline = "alphabetic";
-      ctx.fillText(node.text, 0, 0);
+      if (node.textPath && node.textPath.length > 1) {
+        // text on path: lay glyphs along the world-space polyline
+        const path = node.textPath;
+        const segs: Array<{ x: number; y: number; len: number; ang: number }> = [];
+        let totalLen = 0;
+        for (let i = 1; i < path.length; i++) {
+          const a = path[i - 1]!, b = path[i]!;
+          const len = Math.hypot(b.x - a.x, b.y - a.y);
+          segs.push({ x: a.x, y: a.y, len, ang: Math.atan2(b.y - a.y, b.x - a.x) });
+          totalLen += len;
+        }
+        const chars = [...node.text];
+        const widths = chars.map((c) => { try { return ctx.measureText(c).width; } catch { return (node.fontSize ?? 24) * 0.6; } });
+        const textLen = widths.reduce((a, b) => a + b, 0);
+        let cursor = node.align === "center" ? Math.max(0, (totalLen - textLen) / 2) : node.align === "right" ? Math.max(0, totalLen - textLen) : 0;
+        ctx.textAlign = "left";
+        for (let ci = 0; ci < chars.length; ci++) {
+          const cw = widths[ci]!;
+          const mid = cursor + cw / 2;
+          let acc = 0;
+          let placed = false;
+          for (const seg of segs) {
+            if (mid <= acc + seg.len || seg === segs[segs.length - 1]) {
+              const u = seg.len > 0 ? (mid - acc) / seg.len : 0;
+              const px = seg.x + Math.cos(seg.ang) * seg.len * u;
+              const py = seg.y + Math.sin(seg.ang) * seg.len * u;
+              ctx.save();
+              ctx.translate(px, py);
+              ctx.rotate(seg.ang);
+              ctx.fillText(chars[ci]!, -cw / 2, 0);
+              ctx.restore();
+              placed = true;
+              break;
+            }
+            acc += seg.len;
+          }
+          void placed;
+          cursor += cw;
+        }
+      } else {
+        ctx.translate(d.x, d.y); ctx.rotate(d.rot); ctx.scale(d.scaleX || 1, d.scaleY || 1);
+        ctx.textAlign = (node.align as "left" | "center" | "right") ?? "left";
+        ctx.fillText(node.text, 0, 0);
+      }
     } else if (node.type === "character" && node.character) {
       drawCharacter(ctx, node, `${node.id}.jaw` in fs.channels);
+    }
+    if (node.type === "particles" && node.particles) {
+      for (const pt of node.particles) {
+        if (pt.alpha <= 0.01) continue;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, pt.alpha * node.opacity));
+        ctx.fillStyle = pt.color;
+        ctx.translate(pt.x, pt.y);
+        ctx.rotate(pt.rot);
+        if (pt.shape === "rect") {
+          ctx.fillRect(-pt.size, -pt.size * 0.45, pt.size * 2, pt.size * 0.9);
+        } else if (pt.shape === "star") {
+          const starPts: Array<{ x: number; y: number }> = [];
+          for (let k = 0; k < 10; k++) {
+            const a = (k / 10) * Math.PI * 2 - Math.PI / 2;
+            const rr = k % 2 === 0 ? pt.size * 1.6 : pt.size * 0.7;
+            starPts.push({ x: Math.cos(a) * rr, y: Math.sin(a) * rr });
+          }
+          pathFromPoints(ctx, starPts, true);
+          ctx.fill();
+        } else {
+          ctx.beginPath();
+          ctx.arc(0, 0, Math.max(0.2, pt.size), 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
     }
     ctx.restore();
   }
@@ -114,7 +192,10 @@ export function renderFrameToCanvas(fs: FrameState, opts: RenderCanvasOptions = 
 }
 function drawShapePath(ctx: SkiaCtx, node: FrameNode): void {
   const shape = node.shape!;
-  const pts = shape.pointsWorld;
+  const pts = shape.pointsWorld.map((p2, i) => {
+    const o = boilOffset(i);
+    return o.x === 0 && o.y === 0 ? p2 : { x: p2.x + o.x, y: p2.y + o.y };
+  });
   ctx.lineCap = "round"; ctx.lineJoin = "round";
   const closed = shape.kind === "polygon" || shape.kind === "rect" || shape.kind === "ellipse" || shape.kind === "path";
   pathFromPoints(ctx, pts, closed);
