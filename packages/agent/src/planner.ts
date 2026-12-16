@@ -75,7 +75,7 @@ export function storyboardFromBrief(brief: string): Storyboard {
     const walkIn = line.match(walkInRe);
     if (walkIn) {
       const char = ensureChar(walkIn[1]!);
-      beats.push({ type: "action", character: char, action: "walk", params: { distance: 260, direction: 1 } });
+      beats.push({ type: "action", character: char, action: "walk", params: { distance: 200, direction: 1 } });
       continue;
     }
     const wave = line.match(waveRe);
@@ -93,8 +93,9 @@ export function storyboardFromBrief(brief: string): Storyboard {
     // narration sentence -> first named/known character speaks briefly, or a walk beat
     const sentences = line.split(/(?<=[.!?])\s+/).filter(Boolean);
     for (const sentence of sentences) {
-      const nameMatch = sentence.match(/\b([A-Z][a-z]+)\b/);
-      const char = ensureChar(nameMatch?.[1] ?? "Narrator");
+      // Narration is voiced by the first established character (never invent
+      // character names from capitalized words in descriptive prose).
+      const char = characters.size ? [...characters.keys()][0]! : ensureChar("Narrator");
       beats.push({ type: "dialogue", character: char, text: sentence.trim() });
     }
   }
@@ -105,7 +106,7 @@ export function storyboardFromBrief(brief: string): Storyboard {
   return {
     title: "scene",
     aspect: isShort ? "9:16" : aspectMatch?.[1],
-    characters: [...characters.values()].map((c, i) => ({ id: c.id, kind: c.kind, x: 220 + i * 260 })),
+    characters: [...characters.values()].map((c, i) => ({ id: c.id, kind: c.kind, x: 220 + i * 340 })),
     beats,
   };
 }

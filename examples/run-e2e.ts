@@ -3,7 +3,7 @@
  * E2E acceptance clips (Phase 7). Usage: npx tsx examples/run-e2e.ts [1|2|3|all]
  * Outputs go to examples/out/. All speech is synthesized locally (formant synth).
  */
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, writeFile, rm } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createExecutor, PlannerLoop, HeuristicLLMClient, MockLLMClient } from "@animatic/agent";
@@ -101,7 +101,6 @@ async function e2e2(): Promise<void> {
   console.log(`[${label}] rendered ${outPath} frames=${rendered.frames} duration=${rendered.duration.toFixed(2)}s`);
 }
 const SHORT_BRIEF = `# The Clockmaker's Apprentice
-A 9:16 vertical Short for a storyteller audience. Warm stage light, two friends, one impossible invention.
 
 Mia walks in.
 Mia says: "Leo, your new invention had better be good."
@@ -122,6 +121,7 @@ async function e2e3(): Promise<void> {
   await mkdir(workDir, { recursive: true });
   // 1) record a run with the heuristic planner (deterministic stand-in for a live LLM)
   const recordLog = join(outDir, "e2e3-record-run.jsonl");
+  await rm(recordLog, { force: true }); // planner appends: never replay a stale log
   const exec1 = createExecutor(workDir);
   const planner1 = new PlannerLoop(new HeuristicLLMClient(), exec1);
   const recorded = await planner1.run(SHORT_BRIEF, { workDir, maxIterations: 2, logPath: recordLog, aspect: "9:16" });
@@ -131,6 +131,7 @@ async function e2e3(): Promise<void> {
   const exec2 = createExecutor(workDir);
   const planner2 = new PlannerLoop(mock, exec2);
   const replayLog = join(outDir, "e2e3-replay-run.jsonl");
+  await rm(replayLog, { force: true });
   const result = await planner2.run(SHORT_BRIEF, { workDir, maxIterations: 2, logPath: replayLog, aspect: "9:16" });
   console.log(`[${label}] replayed: dialogue=${result.scene.dialogue.length} tracks=${result.scene.tracks.length} duration=${result.scene.duration.toFixed(1)}s lintErrors=${result.lint.summary.errors}`);
   if (result.scene.duration < 50) throw new Error(`e2e3 scene too short: ${result.scene.duration}s (target ~60s)`);

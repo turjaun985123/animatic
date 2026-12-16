@@ -460,7 +460,10 @@ async function main(): Promise<void> {
     outputPath: outPath,
     width: isFinal ? W : 540, height: isFinal ? H : 960, fps: FPS,
     crf: isFinal ? 19 : 26, encoderPreset: isFinal ? "medium" : "veryfast",
-    baseDir: here, workers: isFinal ? 6 : 4, scenePath, subtitleTrack: srtPath, subtitleLanguage: "ben", subtitleTitle: "বাংলা",
+    // NOTE: no soft subtitle track muxed in — burned-in screen-space captions are
+    // the single subtitle presentation (muxing mov_text too makes players show
+    // both at once = double subtitles). subtitles.srt is kept as a sidecar.
+    baseDir: here, workers: isFinal ? 6 : 4, scenePath,
   });
   console.log(`[yamdoot] rendered ${outPath} ${rendered.width}x${rendered.height} frames=${rendered.frames} duration=${rendered.duration.toFixed(1)}s warnings=${JSON.stringify(rendered.warnings)}`);
   if (errs.length) { console.error("[yamdoot] QA errors present — fix before publishing (see above)"); process.exitCode = 2; }

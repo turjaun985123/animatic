@@ -58,8 +58,10 @@ Ambiguities resolved in the simplest extensible way (per mission instructions).
 13. **Screen-space captions.** Text nodes with `screenSpace:true` are drawn
     in output-pixel space after the camera transform (with a dark bar behind
     measured text), so burned-in subtitles stay readable during camera
-    closeups. Projects also emit an SRT sidecar muxed as a soft `mov_text`
-    track (`subtitleTrack` render option).
+    closeups. Projects also emit an SRT sidecar. The render pipeline can mux
+    it as a soft `mov_text` track (`subtitleTrack` option), but shipped
+    projects keep burned-in captions ONLY: enabling both makes players show
+    the same text twice (double subtitles).
 14. **Locomotion seams.** Walk/run cycles blend into/out of standing in
     *world* space over the first/last step: a planted foot stays world-fixed
     until it lifts, travels through the air, and lands on its cycle position.

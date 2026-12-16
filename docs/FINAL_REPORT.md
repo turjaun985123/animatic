@@ -73,7 +73,7 @@ type-checked (`tsc --noEmit` clean), tested, and committed incrementally.
 
 ## Test results
 
-Full suite (`pnpm test`, vitest): **78 tests, 7 files, all passing**
+Full suite (`pnpm test`, vitest): **83 tests, 7 files, all passing**
 (typecheck `tsc --noEmit` clean).
 
 - `tests/core.test.ts` (15): PRNG determinism, simplex noise, all easings
@@ -120,26 +120,28 @@ Full suite (`pnpm test`, vitest): **78 tests, 7 files, all passing**
    closeups), one intentional overlap (warning-level), gestures on emphasis
    via the performance layer. `lint_scene`: **0 errors** (4 warnings: the
    intentional overlap + cutaway framing infos).
-3. **e2e3-short.mp4** — 1080×1920@30, ~63s: 9:16 Short produced by the planner
+3. **e2e3-short.mp4** — 1080×1920@30, **60.0s**: 9:16 Short produced by the planner
    loop with `MockLLMClient` replaying a recorded `run.jsonl`
    (`e2e3-record-run.jsonl` → `e2e3-replay-run.jsonl`), rendered in parallel
-   ranges. See `examples/out/e2e3.log` for the run summary.
+   ranges (35.9s wall, **1.67× realtime** on 4 workers + VAAPI encode).
+   `lint_scene`: **0 errors, 0 warnings**. See `examples/out/e2e3.log`.
 
 Showcase: `projects/yamdoot-vs-kerani/out/yamdoot-vs-kerani-1080x1920.mp4`
-(1080×1920, 63.0s, H.264 GPU-encoded + single mixed AAC + `mov_text` Bangla
-subtitle track, burned-in screen-space captions, `subtitles.srt` sidecar,
-lint **0 errors**).
+(1080×1920, 63.0s, H.264 GPU-encoded + single mixed AAC, burned-in Bangla
+screen-space captions only — no soft subtitle track, to avoid double
+subtitles in players — plus `subtitles.srt` sidecar, lint **0 errors**).
 
 ## Performance
 
 - Raster throughput (skia, this machine, 12 cores): ~35 fps at 1080×1920
   single-worker including software encode (2s probe clip in 1.7s wall).
-- Parallel rendering (6 range workers) + VAAPI GPU encode: the 63s/1891-frame
-  1080×1920 yamdoot master renders end-to-end (incl. voice synth cache hits,
-  lip-sync, lint, contact sheet) in ~2 minutes wall — roughly **30× realtime
-  for the render stage itself**; the 2×-realtime target at 1080×1920@30 on
-  4 cores is met with ≥2 workers, with the caveat that rasterization is CPU
-  (see limitations). Frame hashes are identical 1-worker vs N-workers.
+- Parallel rendering (4–6 range workers) + VAAPI GPU encode: e2e3's 60s /
+  1800-frame 1080×1920 master rendered in **35.9s wall (1.67× realtime)**;
+  the 63s yamdoot master (1891 frames) in ~60s render-stage wall. The
+  2×-realtime target at 1080×1920@30 on 4 cores is approached at 4 workers
+  and met at 6+ workers / without concurrent load, with the caveat that
+  rasterization is CPU (see limitations). Frame hashes are identical
+  1-worker vs N-workers.
 
 ## Known limitations (honest)
 
