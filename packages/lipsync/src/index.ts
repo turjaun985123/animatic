@@ -9,3 +9,8 @@ export * from "./performance.js";
 export * from "./qa.js";
 export * from "./tts.js";
 export * from "./pipeline.js";
+export * from "./g2pLangs.js";
+export * from "./ensemble.js";
+export * from "./prosody.js";
+export * from "./mouthRigs.js";
+export * from "./retime.js";

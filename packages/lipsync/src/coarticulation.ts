@@ -7,6 +7,10 @@ export interface CoarticulationOptions {
   fps?: number; anticipationMs?: number; minHoldFrames?: number;
   articulationStrength?: number; // 0=mumble .. 1=normal .. >1 exaggerated cartoon
   overshoot?: number; speakerOffset?: number; visemeSet?: VisemeSetDef | string;
+  /** Emotion modulation of mouth art: angry/happy/sad/whisper/shout/neutral. */
+  emotion?: string;
+  /** Jaw smoothing one-pole alpha (0..1, default 0.7; lower = smoother/laggier). */
+  jawSmoothing?: number;
 }
 export interface CoarticulatedMouth {
   segments: VisemeSegment[];
@@ -78,7 +82,16 @@ export function coarticulate(alignment: Alignment, opts: CoarticulationOptions =
   const scaledArt = (v: string): MouthArt => {
     const a = visemeArt(v, set);
     const mix = (x: number, r: number) => Math.min(1, Math.max(0, r + (x - r) * strength));
-    return { jawOpen: mix(a.jawOpen, rest.jawOpen), lipWidth: mix(a.lipWidth, rest.lipWidth), lipRound: mix(a.lipRound, rest.lipRound), teethShow: mix(a.teethShow, rest.teethShow), tongueShow: a.tongueShow };
+    let art: MouthArt = { jawOpen: mix(a.jawOpen, rest.jawOpen), lipWidth: mix(a.lipWidth, rest.lipWidth), lipRound: mix(a.lipRound, rest.lipRound), teethShow: mix(a.teethShow, rest.teethShow), tongueShow: a.tongueShow };
+    if (opts.emotion) {
+      const mode = opts.emotion.toLowerCase();
+      if (mode === "angry") art = { ...art, lipWidth: art.lipWidth * 0.82, jawOpen: art.jawOpen * 0.92, teethShow: Math.min(1, art.teethShow + 0.2) };
+      else if (mode === "happy" || mode === "excited") art = { ...art, lipWidth: Math.min(1, art.lipWidth * 1.18 + 0.08) };
+      else if (mode === "sad") art = { ...art, jawOpen: art.jawOpen * 0.68, lipWidth: art.lipWidth * 0.92 };
+      else if (mode === "whisper") art = { ...art, jawOpen: art.jawOpen * 0.55 };
+      else if (mode === "shout" || mode === "fear") art = { ...art, jawOpen: Math.min(1, art.jawOpen * 1.25 + 0.1) };
+    }
+    return art;
   };
   const times: number[] = [], jaw: number[] = [], lipWidth: number[] = [], lipRound: number[] = [], teeth: number[] = [];
   const totalDur = alignment.duration + offset;
@@ -99,7 +112,7 @@ export function coarticulate(alignment: Alignment, opts: CoarticulationOptions =
       const over = overshootGain * Math.exp(-u * 3) * Math.sin(Math.min(1, u * 2.5) * Math.PI * 0.5);
       jawTarget = Math.min(1, jawTarget * (1 + over));
     }
-    const alphaJaw = 0.7, alphaOther = 0.72;
+    const alphaJaw = Math.min(1, Math.max(0.05, opts.jawSmoothing ?? 0.7)), alphaOther = 0.72;
     prevJaw += (jawTarget - prevJaw) * alphaJaw;
     prevW += (target.lipWidth - prevW) * alphaOther;
     prevR += (target.lipRound - prevR) * alphaOther;

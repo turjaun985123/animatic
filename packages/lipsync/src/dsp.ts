@@ -178,8 +178,8 @@ export function vadSegments(frames: AudioFrameFeatures[], opts: { hopSec?: numbe
   const rmsValues = frames.map((f) => f.rms);
   const noiseFloor = percentile(rmsValues, 20);
   const peak = percentile(rmsValues, 95);
-  const hi = Math.max(0.012, noiseFloor * 2.2, peak * 0.12);
-  const lo = Math.max(0.006, hi * 0.55);
+  const hi = Math.max(0.008, noiseFloor * 1.8, peak * 0.08);
+  const lo = Math.max(0.004, hi * 0.5);
   const flags: boolean[] = new Array(frames.length).fill(false);
   let speech = false;
   for (let i = 0; i < frames.length; i++) {

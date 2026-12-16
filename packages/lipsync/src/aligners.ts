@@ -4,7 +4,7 @@ import { g2p, phonemeClass, type PronunciationDictionary } from "./g2p.js";
 import { phonemeToViseme, representativePhoneme, type VisemeSetDef } from "./visemes.js";
 import { phonemeDurationWeight } from "./synth.js";
 
-export interface AlignedPhoneme { ph: string; start: number; end: number; wordIndex?: number; word?: string; visemeOverride?: string }
+export interface AlignedPhoneme { ph: string; start: number; end: number; wordIndex?: number; word?: string; visemeOverride?: string; confidence?: number }
 export interface AlignedWord { word: string; start: number; end: number }
 export interface Alignment { phonemes: AlignedPhoneme[]; words: AlignedWord[]; source: string; duration: number }
 export interface PhonemeAligner {
@@ -51,7 +51,7 @@ export class TranscriptAligner implements PhonemeAligner {
     g.phonemes.forEach((p, i) => {
       let w = phonemeDurationWeight(p.ph, p.stress as number);
       const next = g.phonemes[i + 1];
-      if (!next || next.wordIndex !== p.wordIndex) w *= 1.18; // word-final lengthening
+      if (!next || next.wordIndex !== p.wordIndex) w *= 1.08; // mild word-final lengthening
       units.push({ ph: p.ph, wordIndex: p.wordIndex, weight: w, isPause: false });
       if (!next || next.wordIndex !== p.wordIndex) {
         const pause = punctByWord.get(p.wordIndex);
@@ -60,33 +60,38 @@ export class TranscriptAligner implements PhonemeAligner {
     });
     const totalWeight = units.reduce((s, u) => s + u.weight, 0) || 1;
     const pauseWeight = units.filter((u) => u.isPause).reduce((s, u) => s + u.weight, 0);
-    const phonemeSpeechDur = Math.max(0.05, speechDur - (pauseWeight / totalWeight) * speechDur * 0.85);
+    void totalWeight;
+    // VAD speech duration already excludes pauses: phoneme time budget is
+    // exactly speechDur (subtracting phantom pause time caused linear drift).
+    const phonemeSpeechDur = Math.max(0.05, speechDur);
     const scale = phonemeSpeechDur / Math.max(1e-9, totalWeight - pauseWeight);
     // place units into speech segments sequentially; pauses consume gaps first
     const phonemes: AlignedPhoneme[] = [];
     let segIdx = 0;
     let cursor = segments[0]!.start;
     const advance = (dur: number) => {
+      // Clamp phoneme ends at segment boundaries: a phoneme never straddles a
+      // silence gap (the leftover is dropped, next phoneme starts in the
+      // next segment) — prevents one phoneme stretching across a pause.
       let remaining = dur;
       while (remaining > 0 && segIdx < segments.length) {
         const seg = segments[segIdx]!;
         const avail = seg.end - cursor;
         if (avail >= remaining) { cursor += remaining; remaining = 0; }
-        else { remaining -= avail; segIdx++; cursor = segments[segIdx]?.start ?? cursor; }
+        else if (avail > 0) { cursor = seg.end; remaining = 0; }
+        else { segIdx++; cursor = segments[segIdx]?.start ?? cursor; }
       }
       return cursor;
     };
     for (const u of units) {
       if (u.isPause) {
-        const pauseDur = Math.max(0.06, u.weight * scale * 0.85);
+        const pauseDur = Math.max(0.06, u.weight * scale);
         const start = cursor;
-        // pause ideally sits in the inter-segment gap
+        const seg = segments[segIdx];
+        const atSegmentEnd = seg !== undefined && cursor >= seg.end - 0.08;
         phonemes.push({ ph: "PAU", start, end: start + pauseDur, wordIndex: u.wordIndex });
-        if (segIdx + 1 < segments.length && segments[segIdx + 1]!.start > cursor) {
-          // jump to next speech segment start if pause reaches into it
-          if (cursor + pauseDur > segments[segIdx]!.end) { /* stay; advance() handles overflow */ }
-        }
-        advance(pauseDur);
+        if (!atSegmentEnd && seg !== undefined) advance(pauseDur); // merged short pause inside a segment
+        // else: pause fills the inter-segment gap (times fixed after placement)
         continue;
       }
       const dur = Math.min(0.4, Math.max(0.03, u.weight * scale));
@@ -94,7 +99,25 @@ export class TranscriptAligner implements PhonemeAligner {
       advance(dur);
       phonemes.push({ ph: u.ph, start, end: cursor, wordIndex: u.wordIndex, word: g.words[u.wordIndex]?.word });
     }
-    // word-boundary energy-dip refinement + local envelope DTW refinement
+    // End-anchor warp: stretch/shrink linearly so placement spans the full
+    // detected speech extent (removes linear scale drift; first start anchored).
+    {
+      const first = phonemes.find((p) => p.ph !== "PAU");
+      const last = [...phonemes].reverse().find((p) => p.ph !== "PAU");
+      const segStart = segments[0]?.start ?? 0;
+      const segEnd = segments[segments.length - 1]?.end ?? last?.end ?? 0;
+      if (first && last && last.end > first.start && segEnd > segStart) {
+        const f = (segEnd - segStart) / (last.end - first.start);
+        if (Math.abs(f - 1) > 0.005 && f > 0.7 && f < 1.4) {
+          for (const p of phonemes) { p.start = segStart + (p.start - first.start) * f; p.end = segStart + (p.end - first.start) * f; }
+        }
+      }
+    }
+    phonemes.forEach((p, i) => {
+      if (p.ph !== "PAU") return;
+      const prev = phonemes[i - 1], next = phonemes[i + 1];
+      if (prev && next) { p.start = prev.end; p.end = Math.max(prev.end + 0.02, next.start); }
+    });
     refineBoundaries(phonemes, features, vad.lo);
     // build words from phoneme spans (excluding pauses at edges trimmed below)
     const words: AlignedWord[] = [];
@@ -102,9 +125,15 @@ export class TranscriptAligner implements PhonemeAligner {
       const ps = phonemes.filter((p) => p.wordIndex === wi && p.ph !== "PAU");
       if (ps.length) words.push({ word: w.word, start: ps[0]!.start, end: ps[ps.length - 1]!.end });
     });
+    for (const p of phonemes) {
+      const insideSpeech = segments.some((sg) => p.start >= sg.start - 0.02 && p.end <= sg.end + 0.02);
+      const dur = p.end - p.start;
+      p.confidence = Math.max(0.3, Math.min(0.95, (insideSpeech ? 0.85 : 0.5) * (dur >= 0.025 ? 1 : 0.75)));
+    }
     return { phonemes, words, source: "transcript", duration: a.duration };
   }
 }
+
 function refineBoundaries(phonemes: AlignedPhoneme[], features: AudioFrameFeatures[], _lo: number): void {
   if (features.length === 0 || phonemes.length < 2) return;
   const rmsSmooth = smooth(features.map((f) => f.rms), 5);
@@ -117,12 +146,25 @@ function refineBoundaries(phonemes: AlignedPhoneme[], features: AudioFrameFeatur
     const cls = phonemeClass(ph);
     return cls === "vowel" ? 1 : cls === "stop" ? 0.25 : cls === "fricative" ? 0.6 : cls === "pause" ? 0 : 0.7;
   };
-  for (let pass = 0; pass < 2; pass++) {
+  const CENTROID_TABLE: Record<string, number> = {
+    AA: 1100, AE: 1600, AH: 1000, AO: 900, AW: 1100, AY: 1400, EH: 1400, ER: 1100, EY: 1300,
+    IH: 1400, IY: 1700, OW: 900, OY: 1200, UH: 1000, UW: 700,
+    S: 3800, SH: 2800, Z: 3400, ZH: 2600, F: 3000, V: 2800, TH: 3000, DH: 2600, HH: 2200,
+    CH: 2600, JH: 2400, P: 1200, B: 1100, T: 1600, D: 1400, K: 1500, G: 1400,
+    M: 900, N: 1100, NG: 1200, L: 1300, R: 1200, W: 800, Y: 1400,
+  };
+  const expectedCentroid = (ph: string): number => CENTROID_TABLE[ph.toUpperCase().replace(/\d/g, "")] ?? 1400;
+  const centroidAtTime = (t: number): number => {
+    let best = 1400, bd = Infinity;
+    for (const f of features) { const d = Math.abs(f.t - t); if (d < bd) { bd = d; best = f.centroid; } }
+    return best;
+  };
+  for (let pass = 0; pass < 3; pass++) {
     for (let i = 1; i < phonemes.length; i++) {
       const prev = phonemes[i - 1]!, cur = phonemes[i]!;
       if (cur.ph === "PAU" || prev.ph === "PAU") continue;
       const boundary = prev.end;
-      const window = Math.min(0.09, Math.min(prev.end - prev.start, cur.end - cur.start) * 0.45);
+      const window = Math.min(0.16, Math.min(prev.end - prev.start, cur.end - cur.start) * 0.6);
       if (window < 0.01) continue;
       // word boundaries prefer energy dips; within-word prefer envelope matching class levels (DTW-lite local search)
       const isWordBoundary = prev.wordIndex !== cur.wordIndex;
@@ -136,7 +178,9 @@ function refineBoundaries(phonemes: AlignedPhoneme[], features: AudioFrameFeatur
         else {
           const leftExp = expectedLevel(prev.ph), rightExp = expectedLevel(cur.ph);
           const rl = rmsAtTime(t - 0.03), rr = rmsAtTime(t + 0.03);
-          score = -(Math.abs(rl - leftExp * 0.35) + Math.abs(rr - rightExp * 0.35));
+          const cl = centroidAtTime(t - 0.03), cr = centroidAtTime(t + 0.03);
+          const centCost = Math.abs(cl - expectedCentroid(prev.ph)) / 4000 + Math.abs(cr - expectedCentroid(cur.ph)) / 4000;
+          score = -(Math.abs(rl - leftExp * 0.35) + Math.abs(rr - rightExp * 0.35)) - centCost * 0.6;
         }
         score -= Math.abs(t - boundary) * 2.2; // stay near model boundary
         if (score > bestScore) { bestScore = score; bestT = t; }
@@ -202,6 +246,7 @@ export class AcousticAligner implements PhonemeAligner {
     }
     const phonemes: AlignedPhoneme[] = merged.map((s) => ({
       ph: VIS_PH[s.vis] ?? "EH", start: s.start, end: s.end, visemeOverride: s.vis,
+      confidence: s.vis === "REST" ? 0.9 : 0.72,
     }));
     const words: AlignedWord[] = [];
     return { phonemes, words, source: "acoustic", duration: a.duration };

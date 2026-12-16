@@ -1,5 +1,13 @@
+import { getG2PProvider } from "./g2pLangs.js";
 export interface G2PPhoneme { ph: string; wordIndex: number; stress: 0 | 1 | 2 }
-export interface G2PWord { word: string; phonemes: string[]; startPh: number; punctuation: string }
+export interface G2PWord { word: string; phonemes: string[]; startPh: number; punctuation: string; lang: string }
+export interface G2POptions { lang?: string; dialect?: "standard" | "colloquial" }
+export function detectWordLanguage(word: string): string {
+  if (/[\u0980-\u09FF]/.test(word)) return "bn";
+  if (/[\u0900-\u097F]/.test(word)) return "hi";
+  if (/[\u0600-\u06FF]/.test(word)) return "ar";
+  return "en";
+}
 export interface G2PResult { phonemes: G2PPhoneme[]; words: G2PWord[] }
 export const ARPABET_PHONEMES = ["AA", "AE", "AH", "AO", "AW", "AY", "B", "CH", "D", "DH", "EH", "ER", "EY", "F", "G", "HH", "IH", "IY", "JH", "K", "L", "M", "N", "NG", "OW", "OY", "P", "R", "S", "SH", "T", "TH", "UH", "UW", "V", "W", "Y", "Z", "ZH"] as const;
 const VOWELS = new Set(["AA", "AE", "AH", "AO", "AW", "AY", "EH", "ER", "EY", "IH", "IY", "OW", "OY", "UH", "UW"]);
@@ -98,19 +106,21 @@ export function graphemeToPhonemes(word: string): string[] {
 }
 export const BANGLA_MAP: Record<string, string[]> = {
   "অ": ["AA"], "আ": ["AA"], "ই": ["IH"], "ঈ": ["IY"], "উ": ["UW"], "ঊ": ["UW"], "ঋ": ["R", "IH"], "এ": ["EY"], "ঐ": ["AY"], "ও": ["OW"], "ঔ": ["AW"],
-  "ক": ["K"], "খ": ["K", "AH"], "গ": ["G"], "ঘ": ["G", "AH"], "ঙ": ["NG"],
-  "চ": ["CH"], "ছ": ["CH"], "জ": ["JH"], "ঝ": ["JH"], "ঞ": ["NY"],
-  "ট": ["T"], "ঠ": ["TH"], "ড": ["D"], "ঢ": ["DH"], "ণ": ["N"],
-  "ত": ["T"], "থ": ["TH"], "দ": ["D"], "ধ": ["DH"], "ন": ["N"],
-  "প": ["P"], "ফ": ["F"], "ব": ["B"], "ভ": ["B", "AH"], "ম": ["M"],
+  "ক": ["K"], "খ": ["K", "HH"], "গ": ["G"], "ঘ": ["G", "HH"], "ঙ": ["NG"],
+  "চ": ["CH"], "ছ": ["CH", "HH"], "জ": ["JH"], "ঝ": ["JH"], "ঞ": ["NY"],
+  "ট": ["T"], "ঠ": ["T", "HH"], "ড": ["D"], "ঢ": ["D", "HH"], "ণ": ["N"],
+  "ত": ["T"], "থ": ["T", "HH"], "দ": ["D"], "ধ": ["D", "HH"], "ন": ["N"],
+  "প": ["P"], "ফ": ["F"], "ব": ["B"], "ভ": ["B", "HH"], "ম": ["M"],
   "য": ["Y"], "র": ["R"], "ল": ["L"], "শ": ["SH"], "ষ": ["SH"], "স": ["S"], "হ": ["HH"],
   "ড়": ["R"], "য়": ["Y"], "ৎ": ["T"],
+  "ং": ["NG"], "ঃ": ["HH"], "ঁ": ["NG"], "়": [],
 };
 const BANGLA_VOWEL_SIGNS: Record<string, string[]> = {
   "া": ["AA"], "ি": ["IH"], "ী": ["IY"], "ু": ["UW"], "ূ": ["UW"], "ৃ": ["R", "IH"], "ে": ["EY"], "ৈ": ["AY"], "ো": ["OW"], "ৌ": ["AW"],
 };
 const BANGLA_CONSONANTS = new Set(["ক", "খ", "গ", "ঘ", "ঙ", "চ", "ছ", "জ", "ঝ", "ঞ", "ট", "ঠ", "ড", "ঢ", "ণ", "ত", "থ", "দ", "ধ", "ন", "প", "ফ", "ব", "ভ", "ম", "য", "র", "ল", "শ", "ষ", "স", "হ", "ড়", "য়"]);
-export function banglaToPhonemes(text: string): string[] {
+export interface BanglaG2POptions { dialect?: "standard" | "colloquial" }
+export function banglaToPhonemes(text: string, opts: BanglaG2POptions = {}): string[] {
   const out: string[] = [];
   const chars = [...text];
   for (let i = 0; i < chars.length; i++) {
@@ -118,6 +128,19 @@ export function banglaToPhonemes(text: string): string[] {
     const vowelSign = BANGLA_VOWEL_SIGNS[ch];
     if (vowelSign) { out.push(...vowelSign); continue; }
     if (ch === "্" || ch === "‌" || ch === "‍") continue;
+    // Nukta combinations (decomposed য়/ড়/ঢ়): ড+় -> R, ঢ+় -> R+HH, য+় -> Y
+    if ((ch === "ড" || ch === "ঢ" || ch === "য") && chars[i + 1] === "়") {
+      const combined = ch === "ড" ? ["R"] : ch === "ঢ" ? ["R", "HH"] : ["Y"];
+      out.push(...combined);
+      const after = chars[i + 2];
+      const afterIsSign = after !== undefined && BANGLA_VOWEL_SIGNS[after] !== undefined;
+      const afterVirama = after === "্";
+      const afterIsIndepVowel = after !== undefined && BANGLA_MAP[after] !== undefined && !BANGLA_CONSONANTS.has(after);
+      const isFinal = i + 2 >= chars.length;
+      if (!afterIsSign && !afterVirama && !afterIsIndepVowel && !(ch === "য" && isFinal)) out.push("AH");
+      i++; // skip the nukta; loop increment moves to the following character
+      continue;
+    }
     const mapped = BANGLA_MAP[ch];
     if (mapped) {
       if (mapped[0] === "NY") out.push("N", "Y"); else out.push(...mapped);
@@ -125,7 +148,22 @@ export function banglaToPhonemes(text: string): string[] {
         const next = chars[i + 1];
         const nextIsVowelSign = next !== undefined && BANGLA_VOWEL_SIGNS[next] !== undefined;
         const nextIsVirama = next === "্";
-        if (!nextIsVowelSign && !nextIsVirama) out.push("AH");
+        const nextIsIndepVowel = next !== undefined && BANGLA_MAP[next] !== undefined && !BANGLA_CONSONANTS.has(next) && next !== "ং" && next !== "ঃ" && next !== "ঁ";
+        const isFinalGlide = ch === "য়" && i === chars.length - 1;
+        if (!nextIsVowelSign && !nextIsVirama && !nextIsIndepVowel && !isFinalGlide) {
+          // Medial inherent-vowel deletion (documented simplification of the
+          // Standard Colloquial rule): delete when an earlier vowel exists,
+          // the next consonant carries its own vowel sign, and this consonant
+          // is a single onset (not preceded by virama). Covers আমরা/তোমরা,
+          // রাজশাহী, সরকারি, আজকাল, খুলনা; retains অন্ধকার (cluster), কলম.
+          const hasVowel = out.some((p) => isVowelPhoneme(p));
+          const nextCh = chars[i + 1];
+          const nextNext = chars[i + 2];
+          const nextConsHasSign = nextCh !== undefined && BANGLA_CONSONANTS.has(nextCh) && nextNext === "া";
+          const precededByVirama = chars[i - 1] === "্";
+          const deleteInherent = hasVowel && nextConsHasSign && !precededByVirama;
+          if (!deleteInherent) out.push("AH");
+        }
       }
       continue;
     }
@@ -136,6 +174,12 @@ export function banglaToPhonemes(text: string): string[] {
       out.push(...graphemeToPhonemes(run));
       i = j - 1;
     }
+  }
+  if (opts.dialect === "colloquial") {
+    // Standard Colloquial Bengali: word-final inherent vowel deletes when the
+    // word already carries an earlier vowel nucleus (e.g. verb/noun endings).
+    const vowelIdx = out.map((p, i) => (isVowelPhoneme(p) ? i : -1)).filter((i) => i >= 0);
+    if (vowelIdx.length >= 2 && out[out.length - 1] === "AH") out.pop();
   }
   return out;
 }
@@ -159,21 +203,29 @@ export function parseDictionary(data: string): PronunciationDictionary {
   }
   return out;
 }
-export function g2p(transcript: string, dictionary?: PronunciationDictionary): G2PResult {
+export function g2p(transcript: string, dictionary?: PronunciationDictionary, opts: G2POptions = {}): G2PResult {
   const phonemes: G2PPhoneme[] = [];
   const words: G2PWord[] = [];
-  const tokens = transcript.match(/[\u0980-\u09FF]+|[A-Za-z']+|[^A-Za-z\s]/g) ?? [];
+  const tokens = transcript.match(/[\u0980-\u09FF]+|[\u0900-\u097F]+|[\u0600-\u06FF]+|[A-Za-z']+|[^A-Za-z\s]/g) ?? [];
   let wordIndex = 0;
   let pendingPunct = "";
   for (const tok of tokens) {
     if (/^[^A-Za-z\u0980-\u09FF\s]$/.test(tok)) { pendingPunct += tok; continue; }
     if (!/[A-Za-z\u0980-\u09FF]/.test(tok)) continue;
-    const isBn = containsBangla(tok);
+    const autoLang = detectWordLanguage(tok);
+    const isBn = autoLang === "bn";
+    const lang = autoLang !== "en" ? autoLang : (opts.lang ?? "en");
     let phs: string[];
-    const dictHit = !isBn ? dictionary?.[tok.toLowerCase()] : undefined;
+    const dictHit = autoLang === "en" && lang === "en" ? dictionary?.[tok.toLowerCase()] : undefined;
     if (dictHit) phs = [...dictHit];
-    else if (isBn) phs = banglaToPhonemes(tok);
-    else phs = graphemeToPhonemes(tok);
+    else if (isBn) phs = banglaToPhonemes(tok, { dialect: opts.dialect });
+    else if (autoLang !== "en") {
+      const provider = getG2PProvider(autoLang);
+      phs = provider ? provider.g2pWord(tok) : graphemeToPhonemes(tok);
+    } else if (lang !== "en") {
+      const provider = getG2PProvider(lang);
+      phs = provider ? provider.g2pWord(tok) : graphemeToPhonemes(tok);
+    } else phs = graphemeToPhonemes(tok);
     // stress: primary on first vowel nucleus
     let stressed = false;
     const startPh = phonemes.length;
@@ -182,7 +234,7 @@ export function g2p(transcript: string, dictionary?: PronunciationDictionary): G
       if (isVowelPhoneme(ph) && !stressed) { stress = 1; stressed = true; }
       phonemes.push({ ph, wordIndex, stress });
     }
-    words.push({ word: tok, phonemes: phs, startPh, punctuation: pendingPunct });
+    words.push({ word: tok, phonemes: phs, startPh, punctuation: pendingPunct, lang });
     pendingPunct = "";
     wordIndex++;
   }

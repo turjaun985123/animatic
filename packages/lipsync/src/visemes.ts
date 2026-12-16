@@ -76,6 +76,34 @@ export const IPA_TO_ARPA: Record<string, string> = {
   "w": "W", "j": "Y", "ʍ": "W",
   "aɪ": "AY", "aʊ": "AW", "ɔɪ": "OY", "eɪ": "EY", "oʊ": "OW",
 };
+const IPA_BILABIAL = new Set(["p", "b", "m", "ɸ", "β"]);
+const IPA_LABIODENTAL = new Set(["f", "v"]);
+const IPA_DENTAL = new Set(["θ", "ð"]);
+const IPA_ALVEOLAR_SIB = new Set(["s", "z"]);
+const IPA_ALVEOLAR = new Set(["t", "d", "n", "l", "r", "ɾ", "ɹ"]);
+const IPA_POSTALV = new Set(["ʃ", "ʒ", "tʃ", "dʒ", "ʂ", "ʐ"]);
+const IPA_VELAR = new Set(["k", "ɡ", "g", "ŋ", "x", "ɣ"]);
+const IPA_VOWEL_CLASS: Record<string, string> = {
+  i: "I", "ɪ": "I", "e": "E", "ɛ": "E", "æ": "AI", "a": "AI", "ɑ": "AI", "ɐ": "AI", "ə": "E", "ɜ": "R",
+  "ʊ": "U", "u": "U", "ʉ": "U", "o": "O", "ɔ": "O", "ɒ": "O", "y": "I", "ø": "E", "œ": "E",
+};
+/** Language-agnostic fallback: map IPA place/manner features to a viseme class. */
+export function ipaFeatureToViseme(ipa: string, set: VisemeSetDef): string {
+  const seg = ipa.trim();
+  const vowel = IPA_VOWEL_CLASS[seg];
+  if (vowel) return set.visemes.includes(vowel) ? vowel : (vowel === "I" ? "E" : vowel);
+  if (IPA_BILABIAL.has(seg)) return "MBP";
+  if (IPA_LABIODENTAL.has(seg)) return "FV";
+  if (IPA_DENTAL.has(seg)) return set.name === "vis15" ? "TH" : "FV";
+  if (IPA_ALVEOLAR_SIB.has(seg)) return set.name === "vis15" ? "SZ" : "DTS";
+  if (IPA_ALVEOLAR.has(seg)) return seg === "l" ? "L" : "DTS";
+  if (IPA_POSTALV.has(seg)) return set.name === "vis15" ? "E" : "E";
+  if (IPA_VELAR.has(seg)) return "E";
+  if (seg === "w") return set.name === "vis15" ? "W" : "U";
+  if (seg === "j" || seg === "ç" || seg === "ɲ") return set.name === "vis15" ? "I" : "E";
+  if (seg === "h" || seg === "ɦ" || seg === "ʔ") return "REST";
+  return "E";
+}
 export function ipaToViseme(ipa: string, set: VisemeSetDef): string {
   const key = ipa.trim();
   const direct = set.phonemeToViseme[key];
@@ -85,7 +113,7 @@ export function ipaToViseme(ipa: string, set: VisemeSetDef): string {
   // try longest-prefix diphthong/affricate match
   const keys = Object.keys(IPA_TO_ARPA).sort((a, b) => b.length - a.length);
   for (const k of keys) if (key.startsWith(k)) return phonemeToViseme(IPA_TO_ARPA[k]!, set);
-  return "E";
+  return ipaFeatureToViseme(key, set);
 }
 export function validateVisemeSet(set: VisemeSetDef): { ok: boolean; missing: string[]; problems: string[] } {
   const problems: string[] = []; const missing: string[] = [];

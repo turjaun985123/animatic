@@ -4,6 +4,7 @@ import { resample } from "./wav.js";
 import type { VisemeSegment } from "./coarticulation.js";
 import { visemeAt } from "./coarticulation.js";
 import { coarticulate, type CoarticulationOptions } from "./coarticulation.js";
+import { getVisemeSet as getVisemeSetDirect, phonemeToViseme as phonemeToVisemeDirect } from "./visemes.js";
 import type { Alignment } from "./aligners.js";
 
 export interface LipSyncQAReport {
@@ -112,3 +113,95 @@ export function autoTuneLipSync(audio: DecodedAudio, alignment: Alignment, base:
   return best!;
 }
 export type { CoarticulationOptions };
+
+export interface OnsetStats { medianMs: number; p90Ms: number; p99Ms: number; meanMs: number; count: number }
+function percentileOf(sorted: number[], q: number): number {
+  if (!sorted.length) return 0;
+  const idx = Math.min(sorted.length - 1, Math.max(0, Math.floor(q * sorted.length)));
+  return sorted[idx]!;
+}
+/** Per-phoneme onset error distribution vs ground-truth timings (matched by order, pauses excluded). */
+export function onsetErrorStats(ours: Array<{ ph: string; start: number }>, truth: Array<{ ph: string; start: number }>): OnsetStats {
+  const o = ours.filter((p) => p.ph !== "PAU" && p.ph !== "SIL" && p.ph !== "");
+  const t = truth.filter((p) => p.ph !== "PAU" && p.ph !== "SIL" && p.ph !== "");
+  const n = Math.min(o.length, t.length);
+  const errs: number[] = [];
+  for (let i = 0; i < n; i++) errs.push(Math.abs(o[i]!.start - t[i]!.start) * 1000);
+  errs.sort((a, b) => a - b);
+  return {
+    medianMs: percentileOf(errs, 0.5), p90Ms: percentileOf(errs, 0.9), p99Ms: percentileOf(errs, 0.99),
+    meanMs: errs.length ? errs.reduce((a, b) => a + b, 0) / errs.length : 0, count: n,
+  };
+}
+/** Closure accuracy: fraction of ground-truth M/B/P whose mouth is closed within ±1 frame of the phoneme midpoint. */
+export function closureAccuracy(segments: VisemeSegment[], truth: Array<{ ph: string; start: number; end: number }>, fps = 30): { accuracy: number; total: number; correct: number } {
+  const bilabials = truth.filter((p) => ["M", "B", "P"].includes(p.ph.toUpperCase().replace(/\d/g, "")));
+  if (!bilabials.length) return { accuracy: 1, total: 0, correct: 0 };
+  let correct = 0;
+  for (const p of bilabials) {
+    const mid = (p.start + p.end) / 2;
+    let closed = false;
+    for (const dt of [-1 / fps, 0, 1 / fps]) {
+      if (visemeAt(segments, mid + dt) === "MBP") { closed = true; break; }
+    }
+    if (closed) correct++;
+  }
+  return { accuracy: correct / bilabials.length, total: bilabials.length, correct };
+}
+/** Vowel-shape confusion: expected (truth phoneme → viseme) vs produced viseme at vowel midpoints. */
+export function vowelConfusion(segments: VisemeSegment[], truth: Array<{ ph: string; start: number; end: number }>, setName = "vis9"): { accuracy: number; total: number; matrix: Record<string, Record<string, number>> } {
+  const set = getVisemeSetDirect(setName);
+  const vowels = truth.filter((p) => ["AA", "AE", "AH", "AO", "AW", "AY", "EH", "ER", "EY", "IH", "IY", "OW", "OY", "UH", "UW"].includes(p.ph.toUpperCase().replace(/\d/g, "")));
+  const matrix: Record<string, Record<string, number>> = {};
+  let correct = 0;
+  for (const p of vowels) {
+    const expected = phonemeToVisemeDirect(p.ph, set);
+    const produced = visemeAt(segments, (p.start + p.end) / 2);
+    matrix[expected] = matrix[expected] ?? {};
+    matrix[expected]![produced] = (matrix[expected]![produced] ?? 0) + 1;
+    if (produced === expected) correct++;
+  }
+  return { accuracy: vowels.length ? correct / vowels.length : 1, total: vowels.length, matrix };
+}
+
+export interface AutoTuneV2Result { options: CoarticulationOptions; report: LipSyncQAReport; score: number; evaluations: number }
+/**
+ * Coordinate-descent auto-tuner v2 over anticipation, min-hold,
+ * articulation strength and jaw smoothing (vs the v1 exhaustive grid).
+ * Composite score rewards low offset error, low closed-on-speech and
+ * low flicker; optional ground-truth closures/onsets add hard terms.
+ */
+export function autoTuneLipSyncV2(audio: DecodedAudio, alignment: Alignment, base: CoarticulationOptions = {}, truth?: Array<{ ph: string; start: number; end: number }>): AutoTuneV2Result {
+  const scoreOf = (opts: CoarticulationOptions): { report: LipSyncQAReport; score: number } => {
+    const mouth = coarticulate(alignment, opts);
+    const report = lipSyncQA(audio, mouth.segments, { times: mouth.continuous.times, jaw: mouth.continuous.jaw }, { fps: opts.fps ?? 30 });
+    let score = scoreReport(report);
+    if (truth) {
+      const onset = onsetErrorStats(alignment.phonemes, truth);
+      const closure = closureAccuracy(mouth.segments, truth, opts.fps ?? 30);
+      score += Math.max(0, (onset.medianMs - 40) / 30) + Math.max(0, (0.95 - closure.accuracy) * 30);
+    }
+    return { report, score };
+  };
+  let current: CoarticulationOptions = { anticipationMs: 72, minHoldFrames: 2, articulationStrength: 1, jawSmoothing: 0.7, ...base };
+  let scored = scoreOf(current);
+  let evaluations = 1;
+  const grids: Array<{ key: "anticipationMs" | "minHoldFrames" | "articulationStrength" | "jawSmoothing"; values: number[] }> = [
+    { key: "anticipationMs", values: [40, 56, 72, 80] },
+    { key: "minHoldFrames", values: [1, 2, 3] },
+    { key: "articulationStrength", values: [0.7, 0.85, 1, 1.2] },
+    { key: "jawSmoothing", values: [0.4, 0.55, 0.7, 0.85] },
+  ];
+  for (let round = 0; round < 2; round++) {
+    for (const g of grids) {
+      for (const v of g.values) {
+        if (current[g.key] === v) continue;
+        const candidate: CoarticulationOptions = { ...current, [g.key]: v };
+        const s2 = scoreOf(candidate);
+        evaluations++;
+        if (s2.score < scored.score) { current = candidate; scored = s2; }
+      }
+    }
+  }
+  return { options: current, report: scored.report, score: scored.score, evaluations };
+}
