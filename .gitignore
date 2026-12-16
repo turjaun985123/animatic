@@ -10,3 +10,6 @@ examples/out/work/
 examples/out/*.log
 examples/out/*.jsonl
 examples/out/*.json
+coverage/
+examples/out_v2/
+eval/results/work/

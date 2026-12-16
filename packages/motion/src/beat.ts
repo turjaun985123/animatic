@@ -31,6 +31,7 @@ export function detectTempo(audio: DecodedAudio, opts: { minBpm?: number; maxBpm
   const minLag = Math.floor(60 / (maxBpm * hopSec));
   const maxLag = Math.min(flux.length - 1, Math.ceil(60 / (minBpm * hopSec)));
   let bestLag = minLag, bestScore = -Infinity;
+  const lagScores = new Map<number, number>();
   for (let lag = minLag; lag <= maxLag; lag++) {
     let score = 0, n = 0;
     for (let i = 0; i + lag < centered.length; i++) { score += centered[i]! * centered[i + lag]!; n++; }
@@ -44,7 +45,16 @@ export function detectTempo(audio: DecodedAudio, opts: { minBpm?: number; maxBpm
       for (let i = 0; i + hl < centered.length; i++) { s += centered[i]! * centered[i + hl]!; c++; }
       comb += (c ? s / c : 0) * (h === 2 ? 0.3 : 0.15);
     }
+    lagScores.set(lag, comb);
     if (comb > bestScore) { bestScore = comb; bestLag = lag; }
+  }
+  // Octave correction: prefer the shorter lag (double tempo) when comparable.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const half = Math.floor(bestLag / 2);
+    if (half < minLag) break;
+    const halfScore = lagScores.get(half) ?? -Infinity;
+    if (halfScore >= bestScore * 0.82) { bestLag = half; bestScore = halfScore; }
+    else break;
   }
   const period = bestLag * hopSec;
   const bpm = period > 0 ? 60 / period : 120;

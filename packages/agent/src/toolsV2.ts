@@ -301,6 +301,8 @@ export function registerV2Tools(executor: ToolExecutor): ToolExecutor {
       entry.audio = relAudio;
       entry.start = start;
       entry.end = start + audio.duration;
+      const maxDialogueEnd = Math.max(0, ...scene.dialogue.map((d) => d.end ?? d.start));
+      scene.duration = Math.max(scene.duration, maxDialogueEnd + 0.3);
       const at = scene.audioTracks.find((a) => a.src === entry.audio && a.start === oldStart);
       if (at) { at.src = relAudio; at.start = start; }
       else scene.audioTracks.push({ id: `audio-${entry.id}-dub`, src: relAudio, start });

@@ -7,5 +7,13 @@ export default defineConfig({
     "@animatic/lipsync": p("lipsync"), "@animatic/render": p("render"),
     "@animatic/agent": p("agent"), "@animatic/assets": p("assets"), "@animatic/bench": p("bench"), "@animatic/audio": p("audio"), "@animatic/physics": p("physics"), "@animatic/eval": p("eval"),
   }},
-  test: { include: ["tests/**/*.test.ts"], testTimeout: 180000, hookTimeout: 60000 },
+  test: {
+    include: ["tests/**/*.test.ts"], testTimeout: 180000, hookTimeout: 60000,
+    coverage: {
+      provider: "v8",
+      include: ["packages/core/src/**", "packages/rig/src/**", "packages/motion/src/**", "packages/lipsync/src/**", "packages/audio/src/**"],
+      reporter: ["text-summary", "json-summary"],
+      reportsDirectory: "coverage",
+    },
+  },
 });

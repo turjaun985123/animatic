@@ -1,7 +1,7 @@
 import { mouthGeometry } from "@animatic/assets";
 import { mixHex, type FrameCharacter, type FrameNode } from "@animatic/core";
 import type { SkiaCtx } from "./skiaTypes.js";
-import { limb, circle, ellipseAt, pathFromPoints } from "./drawHelpers.js";
+import { limb, circle, ellipseAt, pathFromPoints, beginLimbBatch, flushLimbBatch } from "./drawHelpers.js";
 
 export function drawMouth(ctx: SkiaCtx, fc: FrameCharacter, hasJawTrack: boolean): void {
   const head = fc.head;
@@ -137,6 +137,7 @@ export function drawCharacter(ctx: SkiaCtx, node: FrameNode, hasJawTrack: boolea
   const torsoW = (fc.params["torsoWidth"] as number) ?? fc.height * 0.2;
   ctx.save();
   ctx.globalAlpha = node.opacity;
+  beginLimbBatch();
   // ground + per-foot contact shadows (shrink/fade as the foot leaves the ground)
   const footBoneL = bones[fc.roles["foot_L"] ?? "foot_L"], footBoneR = bones[fc.roles["foot_R"] ?? "foot_R"];
   const feetY = Math.max(footBoneL?.origin.y ?? fc.root.y, footBoneR?.origin.y ?? fc.root.y);
@@ -180,6 +181,7 @@ export function drawCharacter(ctx: SkiaCtx, node: FrameNode, hasJawTrack: boolea
     const bodyC = fc.colors["body"] ?? shirt;
     legChain("L", bodyC, bodyC, limbW);
     legChain("R", bodyC, bodyC, limbW);
+    flushLimbBatch(ctx);
     // round body: ellipse hips -> head top
     const top = headB?.tip ?? fc.head.center;
     const center = { x: ((hips?.origin.x ?? top.x) + top.x) / 2 + fc.head.dir.x * -6, y: ((hips?.origin.y ?? top.y) + top.y) / 2 };
@@ -194,6 +196,8 @@ export function drawCharacter(ctx: SkiaCtx, node: FrameNode, hasJawTrack: boolea
     const legLen = (fc.params["legLen"] as number) ?? fc.height * 0.46;
     legChain("L", pants, pants, limbW);
     legChain("R", pants, pants, limbW);
+    flushLimbBatch(ctx); // legs under the robe skirt
+    beginLimbBatch();
     // robe / kurta skirt over the thighs (yamdoot's long cloak, haripada's kurta)
     if ((outfit === "robe" || outfit === "kurta") && hips && torsoB) {
       const tdir = { x: Math.cos(torsoB.rotWorld), y: Math.sin(torsoB.rotWorld) };
@@ -243,6 +247,7 @@ export function drawCharacter(ctx: SkiaCtx, node: FrameNode, hasJawTrack: boolea
         limb(ctx, fb.origin, fb.tip, Math.max(1.5, limbW * 0.34), skin, true);
       }
     }
+    flushLimbBatch(ctx);
     const R = fc.head.radius;
     const headC = fc.head.center;
     // hood behind head (yamdoot)
@@ -303,6 +308,7 @@ export function drawCharacter(ctx: SkiaCtx, node: FrameNode, hasJawTrack: boolea
     if (hips && torsoB) limb(ctx, hips.origin, torsoB.tip, limbW, line);
     limbChain("L", line, line, limbW);
     limbChain("R", line, line, limbW);
+    flushLimbBatch(ctx);
     circle(ctx, fc.head.center, fc.head.radius, "#ffffff", line, Math.max(2, limbW * 0.7));
     const hairBones = ["hair1", "hair2", "hair3"].map((n) => bones[n]).filter(Boolean);
     let prevPt = hairBones[0]?.origin;
@@ -310,5 +316,6 @@ export function drawCharacter(ctx: SkiaCtx, node: FrameNode, hasJawTrack: boolea
     drawFace(ctx, fc, hasJawTrack);
   }
   void seg;
+  flushLimbBatch(ctx);
   ctx.restore();
 }

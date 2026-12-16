@@ -38,6 +38,47 @@ export type ChannelMap = Map<string, TrackValue>;
 /** Action-unit-lite facial channels (v2): `<char>.<au>` scalar tracks. */
 export const AU_CHANNELS = ["browInner", "browOuter", "browLower", "lidOpen", "squint", "eyeWide", "cheekRaise", "noseWrinkle", "mouthCornerUp", "mouthCornerDown", "lipPress", "jawSide", "pupil"] as const;
 export type AuChannel = (typeof AU_CHANNELS)[number];
+interface CompiledEntry { track: Track; startT: number; endT: number; clipStart: number | null }
+const compiledCache = new WeakMap<object, { fp: number; entries: CompiledEntry[] }>();
+function compileTracks(scene: SceneDocument): CompiledEntry[] {
+  let fp = scene.tracks.length * 1000003 + scene.clips.length * 97 + scene.nodes.length;
+  for (const tr of scene.tracks) {
+    const keys = tr.keys as Array<{ t: number }>;
+    fp += keys.length * 131 + (keys.length ? Math.round((keys[0]!.t + keys[keys.length - 1]!.t) * 1000) : 0);
+  }
+  const cached = compiledCache.get(scene);
+  if (cached && cached.fp === fp) return cached.entries;
+  const clipById = new Map(scene.clips.map((c) => [c.id, c]));
+  const clipWindowStart = (clipId: string): number | null => {
+    let clip = clipById.get(clipId);
+    if (!clip) return null;
+    let start = clip.start;
+    const seen = new Set<string>();
+    while (clip.parentId && !seen.has(clip.id)) {
+      seen.add(clip.id);
+      const parent = clipById.get(clip.parentId);
+      if (!parent) break;
+      start += parent.start;
+      clip = parent;
+    }
+    return start;
+  };
+  const entries: CompiledEntry[] = [];
+  for (const raw of scene.tracks) {
+    const track = raw as unknown as Track;
+    if (!track.keys.length) continue;
+    const sorted = track.keys.some((k, i) => i > 0 && k.t < track.keys[i - 1]!.t) ? [...track.keys].sort((a, b) => a.t - b.t) : track.keys;
+    const compiled: Track = sorted === track.keys ? track : { ...track, keys: sorted };
+    entries.push({
+      track: compiled,
+      startT: sorted[0]!.t,
+      endT: sorted[sorted.length - 1]!.t,
+      clipStart: track.clipId ? clipWindowStart(track.clipId) : null,
+    });
+  }
+  compiledCache.set(scene, { fp, entries });
+  return entries;
+}
 export function sampleChannels(scene: SceneDocument, t: number, onlyNodeIds?: Set<string>): ChannelMap {
   // Channel resolution across overlapping tracks (sequential actions on one channel):
   //  1. tracks *within* their key window win (later in array wins; additive adds)
@@ -46,34 +87,25 @@ export function sampleChannels(scene: SceneDocument, t: number, onlyNodeIds?: Se
   // Loop/pingpong tracks stay "within" after their first key.
   interface Cand { track: Track; value: TrackValue; phase: 0 | 1 | 2; startT: number; order: number }
   const byTarget = new Map<string, Cand[]>();
-  const clipById = new Map(scene.clips.map((c) => [c.id, c]));
-  scene.tracks.forEach((raw, order) => {
-    const track = raw as unknown as Track;
-    if (!track.keys.length) return;
+  const entries = compileTracks(scene);
+  entries.forEach((entry, order) => {
+    const track = entry.track;
+    if (entry.clipStart !== null && track.clipId) {
+      // clip-bound track whose clip is missing/inactive window handled by lt below
+    }
     if (onlyNodeIds) {
       const dot = track.target.indexOf(".");
       const nodeId = dot >= 0 ? track.target.slice(0, dot) : track.target;
       if (!onlyNodeIds.has(nodeId)) return;
     }
-    let lt = t;
-    if (track.clipId) {
-      const clip = clipById.get(track.clipId);
-      if (!clip) return;
-      // clip windows: keys are clip-local
-      let start = clip.start;
-      let cur = clip;
-      const seen = new Set<string>();
-      while (cur.parentId && !seen.has(cur.id)) { seen.add(cur.id); const parent = clipById.get(cur.parentId); if (!parent) break; start += parent.start; cur = parent; }
-      lt = t - start;
-    }
-    const keys = track.keys;
-    const startT = keys[0]!.t, endT = keys[keys.length - 1]!.t;
+    const lt = entry.clipStart !== null ? t - entry.clipStart : t;
+    if (track.clipId && entry.clipStart === null) return;
     const value = evaluateTrack(track, lt);
     if (value === undefined) return;
-    let phase: 0 | 1 | 2 = lt < startT ? 0 : lt > endT ? 2 : 1;
+    let phase: 0 | 1 | 2 = lt < entry.startT ? 0 : lt > entry.endT ? 2 : 1;
     if (phase === 2 && (track.loop === "loop" || track.loop === "pingpong")) phase = 1;
     const arr = byTarget.get(track.target) ?? [];
-    arr.push({ track, value, phase, startT, order });
+    arr.push({ track, value, phase, startT: entry.startT, order });
     byTarget.set(track.target, arr);
   });
   const map: ChannelMap = new Map();
@@ -96,12 +128,10 @@ export function sampleChannels(scene: SceneDocument, t: number, onlyNodeIds?: Se
     } else {
       const ended = cands.filter((c) => c.phase === 2);
       if (ended.length) {
-        const last = ended[ended.length - 1]!;
-        resolved = last.value;
+        resolved = ended[ended.length - 1]!.value;
       } else {
-        const upcoming = cands.filter((c) => c.phase === 0).sort((a, b) => a.startT - b.startT || a.order - b.order);
+        const upcoming = cands.filter((c) => c.phase === 0).sort((x, y) => x.startT - y.startT || x.order - y.order);
         resolved = upcoming[0]?.value;
-        // additive upcoming tracks do not apply yet
       }
     }
     if (resolved !== undefined) map.set(target, resolved);

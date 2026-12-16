@@ -15,7 +15,7 @@ import { getActionSkill, getCharacterSkill } from "./skills.js";
 import type { ActionMeta } from "./perceive.js";
 
 export class ToolError extends Error {
-  constructor(public code: string, message: string, public hint: string) { super(message); this.name = "ToolError"; }
+  constructor(public code: string, message: string, public hint: string, public fixCall?: { tool: string; input: unknown }) { super(message); this.name = "ToolError"; }
 }
 export interface ProjectState {
   scene: SceneDocument;

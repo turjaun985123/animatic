@@ -27,4 +27,4 @@ jobs:
       - name: Regenerate schema docs (guard against stale SCHEMA.md)
         run: |
           pnpm gen:schema
-          git diff --exit-code docs/SCHEMA.md || (echo "SCHEMA.md is stale — run pnpm gen:schema and commit" && exit 1)
+          git diff --exit-code docs/SCHEMA.md docs/CAPABILITIES.md || (echo "Generated docs are stale — run pnpm gen:schema and commit" && exit 1)

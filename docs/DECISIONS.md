@@ -76,3 +76,21 @@ Ambiguities resolved in the simplest extensible way (per mission instructions).
     pipeline (adelay + amix + loudnorm + limiter). Mapping each line to its
     own MP4 audio track (the naive mux) breaks playback in players that only
     honor the first track — verified by ffprobe stream counts in tests.
+17. **Coverage tooling is dev-only** (`@vitest/coverage-v8@3`, pinned to the
+    vitest 3 line): measured line coverage 84.9% overall (audio 95.3, rig
+    93.2, core 88.9, lipsync 86.6, motion 78.2) vs the 90% gate — recorded as
+    PARTIAL, not hidden. No runtime dependency added.
+18. **Parallel segment cache + frame cache**: the parallel render stores each
+    finished range segment content-addressed under `cacheDir/segments`;
+    identical re-renders copy segments instead of re-rasterizing (measured
+    4.5x wall speedup on the 12s 1080x1920 cache demo, frame-identical).
+    Per-layer subtree caching remains future work.
+19. **Single-track loudness targets converge by measurement**: ffmpeg's
+    single-pass loudnorm undershoots (-15.7) when true-peak headroom blocks
+    linear gain, and its alimiter adds makeup gain per pass. Single-track
+    renders therefore pre-normalize via iterative measure->gain->softclip
+    renders to -14 LUFS (measured -14.03 on the dance acceptance clip).
+    Multi-track mixes keep the single-pass graph loudnorm.
+20. **ffmpeg exit handling**: exit promises are captured at spawn time and
+    stdout is drained, so a fast-failing ffmpeg (e.g. missing audio input)
+    surfaces as a thrown error with stderr instead of a silent hang/exit.

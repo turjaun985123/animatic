@@ -1,6 +1,6 @@
 import { spawn, execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { existsSync } from "node:fs";
@@ -136,6 +136,69 @@ function audioPath(p: string, baseDir?: string): string {
   if (p.startsWith("/") || p.startsWith("data:")) return p;
   return resolve(baseDir ?? process.cwd(), p);
 }
+/** Two-pass loudnorm: measure the source, then build a linear-mode filter targeting -14 LUFS. Falls back to single-pass on any analysis failure. */
+export async function loudnormFilterFor(file: string): Promise<string> {
+  const single = "loudnorm=I=-14:TP=-1:LRA=11";
+  try {
+    const exec = promisify(execFile);
+    const { stderr } = await exec("ffmpeg", ["-i", file, "-map", "0:a:0", "-af", "loudnorm=print_format=json", "-f", "null", "-"], { timeout: 180000, maxBuffer: 8 * 1024 * 1024 });
+    const m = [...stderr.matchAll(/\{[\s\S]*?"input_i"[\s\S]*?\}/g)].pop();
+    if (!m) return single;
+    const j = JSON.parse(m[0]) as Record<string, string>;
+    const num = (k: string) => { const v = Number(j[k]); return Number.isFinite(v) ? v.toFixed(2) : null; };
+    const parts = [num("input_i"), num("input_tp"), num("input_lra"), num("input_thresh"), num("target_offset")];
+    if (parts.some((v) => v === null)) return single;
+    return `loudnorm=I=-14:TP=-1:LRA=11:measured_I=${parts[0]}:measured_TP=${parts[1]}:measured_LRA=${parts[2]}:measured_thresh=${parts[3]}:offset=${parts[4]}:linear=true`;
+  } catch { return single; }
+}
+async function measureLoudnessFfmpeg(file: string): Promise<{ i: number; tp: number } | null> {
+  try {
+    const exec = promisify(execFile);
+    const { stderr } = await exec("ffmpeg", ["-i", file, "-map", "0:a:0", "-af", "loudnorm=print_format=json", "-f", "null", "-"], { timeout: 180000, maxBuffer: 8 * 1024 * 1024 });
+    const m = [...stderr.matchAll(/\{[\s\S]*?"input_i"[\s\S]*?\}/g)].pop();
+    if (!m) return null;
+    const j = JSON.parse(m[0]) as Record<string, string>;
+    const i = Number(j["input_i"]), tp = Number(j["input_tp"]);
+    return Number.isFinite(i) && Number.isFinite(tp) ? { i, tp } : null;
+  } catch { return null; }
+}
+/**
+ * Iteratively normalize a single audio file to -14 LUFS (measure -> gain ->
+ * true-peak limit, up to 3 rounds) into a temp WAV. ffmpeg's single-pass
+ * loudnorm undershoots when true-peak headroom blocks linear gain, so this
+ * converges by measurement instead. On failure returns the original file
+ * with ok=false (caller falls back to the single-pass -af filter).
+ */
+export async function normalizeToTargetLoudness(file: string, targetI = -14): Promise<{ path: string; ok: boolean; cleanup: () => Promise<void> }> {
+  const noop = async (): Promise<void> => { /* nothing */ };
+  let dir: string;
+  try {
+    const exec = promisify(execFile);
+    dir = await mkdtemp(join(tmpdir(), "animatic-loud-"));
+    const cleanup = async (): Promise<void> => { await rm(dir, { recursive: true, force: true }).catch(() => undefined); };
+    let cur = join(dir, "step0.wav");
+    await exec("ffmpeg", ["-y", "-i", file, "-af", "loudnorm=I=-14:TP=-1:LRA=11", "-ar", "48000", "-c:a", "pcm_s16le", cur], { timeout: 600000, maxBuffer: 8 * 1024 * 1024 });
+    for (let round = 1; round <= 4; round++) {
+      const meas = await measureLoudnessFfmpeg(cur);
+      if (!meas) { await cleanup(); return { path: file, ok: false, cleanup: noop }; }
+      const err = targetI - meas.i;
+      if (Math.abs(err) <= 0.3) return { path: cur, ok: true, cleanup };
+      // Pure gain moves integrated loudness ~1:1. Only when the predicted
+      // true-peak would exceed -1.2 dBTP do we add tanh soft-clipping (which
+      // trades some loudness for peak control; the next round's pure gain
+      // then closes the remaining gap). ffmpeg's alimiter is avoided: it
+      // adds makeup gain on every pass and ratchets loudness upward.
+      const gain = Math.max(-12, Math.min(12, err));
+      const af = meas.tp + gain > -1.2
+        ? `volume=${gain.toFixed(2)}dB,asoftclip=type=tanh:threshold=0.85`
+        : `volume=${gain.toFixed(2)}dB`;
+      const next = join(dir, `step${round}.wav`);
+      await exec("ffmpeg", ["-y", "-i", cur, "-af", af, "-ar", "48000", "-c:a", "pcm_s16le", next], { timeout: 600000, maxBuffer: 8 * 1024 * 1024 });
+      cur = next;
+    }
+    return { path: cur, ok: true, cleanup };
+  } catch { return { path: file, ok: false, cleanup: noop }; }
+}
 interface StreamFx { grade?: string; grain?: number; motionBlur?: number; postfx?: PostFxStep[]; lineBoil?: number; stepped?: number; cacheDir?: string; transparentBg?: boolean }
 function sceneStyleFx(scene: SceneDocument, opts: StreamFx): { grade?: string; grain?: number; postfx?: PostFxStep[]; lineBoil?: number; stepped?: number } {
   const style = scene.style as { grade?: string; grain?: number; postfx?: PostFxStep[]; lineBoil?: number; stepped?: number };
@@ -186,17 +249,28 @@ export async function streamFrames(scene: SceneDocument, startFrame: number, fra
     onProgress?.(f + 1);
   }
 }
+const ffmpegExitPromises = new WeakMap<object, Promise<number>>();
 function spawnFfmpeg(args: string[]): { proc: ReturnType<typeof spawn>; stderr: () => string } {
   const proc = spawn("ffmpeg", args, { stdio: ["pipe", "pipe", "pipe"] });
   let err = "";
   proc.stderr?.on("data", (d: Buffer) => { err += d.toString(); if (err.length > 20000) err = err.slice(-20000); });
+  proc.stdout?.resume();
+  // Capture the exit promise at spawn time so a fast-exiting ffmpeg can
+  // never emit 'close' before waitExit() attaches its listener.
+  const exited = new Promise<number>((res, rej) => {
+    proc.once("error", rej);
+    proc.once("close", (c) => res(c ?? -1));
+  });
+  exited.catch(() => { /* surfaced via waitExit */ });
+  ffmpegExitPromises.set(proc, exited);
   return { proc, stderr: () => err };
 }
 async function waitExit(proc: ReturnType<typeof spawn>, getErr: () => string): Promise<void> {
-  const code: number = await new Promise((res, rej) => {
+  const exited = ffmpegExitPromises.get(proc) ?? new Promise<number>((res, rej) => {
     proc.on("error", rej);
     proc.on("close", (c) => res(c ?? -1));
   });
+  const code = await exited;
   if (code !== 0) throw new Error(`ffmpeg exited with code ${code}: ${getErr().slice(-1500)}`);
 }
 export async function renderVideo(scene: SceneDocument, opts: RenderVideoOptions): Promise<RenderVideoResult> {
@@ -245,9 +319,17 @@ async function renderVideoSequential(scene: SceneDocument, opts: InternalOpts): 
   const enc = encoderArgsFor(opts.resolvedEncoder ?? "libx264", crf, encoderPreset, fps);
   const args: string[] = ["-y", ...enc.pre, "-f", "rawvideo", "-pix_fmt", "rgba", "-s", `${width}x${height}`, "-r", String(fps), "-i", "pipe:0"];
   const multiAudio = audioTracks.length > 1;
+  let singleNormPath: string | null = null;
+  let singleNormOk = false;
+  let normCleanup: (() => Promise<void>) | null = null;
+  if (!multiAudio && audioTracks.length === 1 && opts.loudnorm !== false) {
+    const n = await normalizeToTargetLoudness(audioPath(audioTracks[0]!.src, opts.baseDir));
+    normCleanup = n.cleanup; singleNormOk = n.ok;
+    if (n.ok) singleNormPath = n.path;
+  }
   const audioInputs: string[] = [];
   for (const a of audioTracks) {
-    const p = audioPath(a.src, opts.baseDir);
+    const p = singleNormPath ?? audioPath(a.src, opts.baseDir);
     if (!multiAudio && a.start && a.start > 0.001) args.push("-itsoffset", a.start.toFixed(3));
     args.push("-i", p);
     audioInputs.push(p);
@@ -262,40 +344,73 @@ async function renderVideoSequential(scene: SceneDocument, opts: InternalOpts): 
   }
   args.push(...enc.post, "-r", String(fps));
   if (audioTracks.length) args.push("-c:a", "aac", "-b:a", "160k");
-  if (audioTracks.length === 1 && opts.loudnorm !== false) args.push("-af", "loudnorm=I=-14:TP=-1:LRA=11");
+  if (audioTracks.length === 1 && opts.loudnorm !== false && !singleNormOk) args.push("-af", await loudnormFilterFor(audioInputs[0]!));
   args.push("-video_track_timescale", String(fps * 1000));
   args.push(opts.outputPath);
   const { proc, stderr } = spawnFfmpeg(args);
   const stdin = proc.stdin!;
   try {
-    await streamFrames(scene, 0, totalFrames, width, height, fps, async (buf) => {
-      if (!stdin.write(buf)) await new Promise<void>((r) => stdin.once("drain", () => r()));
-    }, (f) => opts.onProgress?.(f, totalFrames), { grade: opts.grade, grain: opts.grain, motionBlur: opts.motionBlur, postfx: opts.postfx, lineBoil: opts.lineBoil, stepped: opts.stepped, cacheDir: opts.cacheDir });
+    const writeAll = (buf: Buffer): Promise<void> => new Promise<void>((resolveP, rejectP) => {
+      const onErr = (e: Error) => { stdin.off("drain", onDrain); rejectP(e); };
+      const onDrain = () => { stdin.off("error", onErr); resolveP(); };
+      stdin.once("error", onErr);
+      if (stdin.write(buf, (e) => { if (e) { stdin.off("drain", onDrain); stdin.off("error", onErr); rejectP(e); } })) { stdin.off("error", onErr); resolveP(); }
+      else stdin.once("drain", onDrain);
+    });
+    await streamFrames(scene, 0, totalFrames, width, height, fps, writeAll, (f) => opts.onProgress?.(f, totalFrames), { grade: opts.grade, grain: opts.grain, motionBlur: opts.motionBlur, postfx: opts.postfx, lineBoil: opts.lineBoil, stepped: opts.stepped, cacheDir: opts.cacheDir });
     stdin.end();
     await waitExit(proc, stderr);
-  } catch (e) { try { proc.kill("SIGKILL"); } catch { /* noop */ } throw e; }
+  } catch (e) { try { proc.kill("SIGKILL"); } catch { /* noop */ } if (normCleanup) await normCleanup().catch(() => undefined); throw e; }
+  if (normCleanup) await normCleanup().catch(() => undefined);
   return { outputPath: opts.outputPath, frames: totalFrames, duration: totalFrames / fps, width, height, fps, encoder: opts.resolvedEncoder ?? "libx264", gpu: opts.resolvedGpu ?? false, warnings: opts.encoderWarning ? [opts.encoderWarning] : [] };
+}
+
+async function renderRangeCli(cliPath: string, range: { start: number; end: number }, segPath: string, opts: InternalOpts): Promise<void> {
+  const exec = promisify(execFile);
+  await exec(process.execPath, ["--import", "tsx", cliPath, JSON.stringify({
+    scenePath: opts.scenePath, outputPath: segPath, startFrame: range.start, frameCount: range.end - range.start,
+    width: opts.width, height: opts.height, fps: opts.fps, crf: opts.crf, encoderPreset: opts.encoderPreset,
+    encoder: opts.resolvedEncoder ?? "libx264",
+    grade: opts.grade, grain: opts.grain, motionBlur: opts.motionBlur, postfx: opts.postfx, lineBoil: opts.lineBoil, stepped: opts.stepped, cacheDir: opts.cacheDir,
+  })], { timeout: 3600000, maxBuffer: 64 * 1024 * 1024 });
 }
 async function renderVideoParallel(scene: SceneDocument, opts: InternalOpts & { totalFrames: number }): Promise<RenderVideoResult> {
   const workers = Math.min(opts.workers ?? 2, 8);
   const dir = await mkdtemp(join(tmpdir(), "animatic-render-"));
+  let normCleanup: (() => Promise<void>) | null = null;
+  let singleNormPath: string | null = null;
+  let singleNormOk = false;
   try {
     const ranges: Array<{ start: number; end: number }> = [];
     const per = Math.ceil(opts.totalFrames / workers);
     for (let i = 0; i < workers; i++) { const start = i * per; if (start >= opts.totalFrames) break; ranges.push({ start, end: Math.min(opts.totalFrames, start + per) }); }
     const cliPath = join(dirname(new URL(import.meta.url).pathname), "rangeCli.ts");
     const segmentPaths: string[] = [];
+    const segHash = opts.cacheDir ? sceneContentHash(scene) : "";
+    const segFx = fxCacheKey({ grade: opts.grade, grain: opts.grain, motionBlur: opts.motionBlur, postfx: opts.postfx, lineBoil: opts.lineBoil, stepped: opts.stepped });
     await Promise.all(ranges.map(async (range, idx) => {
       const segPath = join(dir, `seg${idx}.mp4`);
       segmentPaths[idx] = segPath;
-      const exec = promisify(execFile);
-      await exec(process.execPath, ["--import", "tsx", cliPath, JSON.stringify({
-        scenePath: opts.scenePath, outputPath: segPath, startFrame: range.start, frameCount: range.end - range.start,
-        width: opts.width, height: opts.height, fps: opts.fps, crf: opts.crf, encoderPreset: opts.encoderPreset,
-        encoder: opts.resolvedEncoder ?? "libx264",
-        grade: opts.grade, grain: opts.grain, motionBlur: opts.motionBlur, postfx: opts.postfx, lineBoil: opts.lineBoil, stepped: opts.stepped, cacheDir: opts.cacheDir,
-      })], { timeout: 3600000, maxBuffer: 64 * 1024 * 1024 });
+      if (opts.cacheDir) {
+        const segKey = frameCacheKey(segHash, range.start * 100000 + range.end, opts.width, opts.height, `${segFx}|${opts.resolvedEncoder ?? ""}|${opts.crf}|${opts.fps}`);
+        const cachedSeg = join(opts.cacheDir, "segments", `${segKey}.mp4`);
+        try {
+          const { copyFile } = await import("node:fs/promises");
+          await copyFile(cachedSeg, segPath);
+          return;
+        } catch { /* cache miss: render below, then store */ }
+        const renderSeg = async () => { await renderRangeCli(cliPath, range, segPath, opts); };
+        await renderSeg();
+        try {
+          const { copyFile } = await import("node:fs/promises");
+          await mkdir(join(opts.cacheDir, "segments"), { recursive: true });
+          await copyFile(segPath, cachedSeg);
+        } catch { /* cache write best-effort */ }
+        return;
+      }
+      await renderRangeCli(cliPath, range, segPath, opts);
     }));
+    if (process.env.ANIMATIC_DEBUG_RENDER) console.error("[animatic-render] segments ready, concat");
     // concat + audio mux in one pass (re-encode video to keep timestamps perfect)
     const listPath = join(dir, "list.txt");
     await writeFile(listPath, segmentPaths.map((p) => `file '${p}'`).join("\n"));
@@ -303,9 +418,14 @@ async function renderVideoParallel(scene: SceneDocument, opts: InternalOpts & { 
     const enc = encoderArgsFor(opts.resolvedEncoder ?? "libx264", opts.crf, opts.encoderPreset, opts.fps);
     const args: string[] = ["-y", ...enc.pre, "-f", "concat", "-safe", "0", "-i", listPath];
     const multiAudio = audioTracks.length > 1;
+    if (!multiAudio && audioTracks.length === 1 && opts.loudnorm !== false) {
+      const n = await normalizeToTargetLoudness(audioPath(audioTracks[0]!.src, opts.baseDir));
+      normCleanup = n.cleanup; singleNormOk = n.ok;
+      if (n.ok) singleNormPath = n.path;
+    }
     for (const a of audioTracks) {
       if (!multiAudio && a.start && a.start > 0.001) args.push("-itsoffset", a.start.toFixed(3));
-      args.push("-i", audioPath(a.src, opts.baseDir));
+      args.push("-i", singleNormPath ?? audioPath(a.src, opts.baseDir));
     }
     if (opts.subtitleTrack) args.push("-i", audioPath(opts.subtitleTrack, opts.baseDir));
     args.push("-map", "0:v");
@@ -317,12 +437,18 @@ async function renderVideoParallel(scene: SceneDocument, opts: InternalOpts & { 
     }
     args.push(...enc.post, "-r", String(opts.fps));
     if (audioTracks.length) args.push("-c:a", "aac", "-b:a", "160k");
+    if (audioTracks.length === 1 && opts.loudnorm !== false && !singleNormOk) args.push("-af", await loudnormFilterFor(audioPath(audioTracks[0]!.src, opts.baseDir)));
     args.push(opts.outputPath);
+    if (process.env.ANIMATIC_DEBUG_RENDER) console.error("[animatic-render] concat args:", args.join(" "));
     const { proc, stderr } = spawnFfmpeg(args);
+    proc.on("exit", (c, sig) => { if (process.env.ANIMATIC_DEBUG_RENDER) console.error("[animatic-render] ffmpeg exit", c, sig, stderr().slice(-300)); });
+    proc.on("error", (e) => { if (process.env.ANIMATIC_DEBUG_RENDER) console.error("[animatic-render] ffmpeg error", String(e)); });
     proc.stdin?.end();
+    if (process.env.ANIMATIC_DEBUG_RENDER) console.error("[animatic-render] concat spawned pid=", proc.pid);
     await waitExit(proc, stderr);
+    if (process.env.ANIMATIC_DEBUG_RENDER) console.error("[animatic-render] concat done");
     return { outputPath: opts.outputPath, frames: opts.totalFrames, duration: opts.totalFrames / opts.fps, width: opts.width, height: opts.height, fps: opts.fps, encoder: opts.resolvedEncoder ?? "libx264", gpu: opts.resolvedGpu ?? false, warnings: [...(opts.encoderWarning ? [opts.encoderWarning] : []), `parallel: ${ranges.length} ranges via child processes`] };
-  } finally { await rm(dir, { recursive: true, force: true }); }
+  } finally { await rm(dir, { recursive: true, force: true }); if (normCleanup) await normCleanup().catch(() => undefined); }
 }
 export function inferDuration(scene: SceneDocument): number {
   let end = scene.duration;

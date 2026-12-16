@@ -7,9 +7,35 @@ export function pathFromPoints(ctx: SkiaCtx, pts: Array<{ x: number; y: number }
   for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i]!.x, pts[i]!.y);
   if (close) ctx.closePath();
 }
+interface LimbSeg { ax: number; ay: number; bx: number; by: number; width: number; color: string }
+let limbBatch: LimbSeg[] | null = null;
+export function beginLimbBatch(): void { limbBatch = []; }
+export function flushLimbBatch(ctx: SkiaCtx): void {
+  if (!limbBatch || !limbBatch.length) { limbBatch = null; return; }
+  const groups = new Map<string, LimbSeg[]>();
+  for (const seg of limbBatch) {
+    const key = `${seg.color}|${seg.width}`;
+    const arr = groups.get(key) ?? [];
+    arr.push(seg);
+    groups.set(key, arr);
+  }
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
+  for (const segs of groups.values()) {
+    ctx.strokeStyle = segs[0]!.color;
+    ctx.lineWidth = segs[0]!.width;
+    ctx.beginPath();
+    for (const seg of segs) { ctx.moveTo(seg.ax, seg.ay); ctx.lineTo(seg.bx, seg.by); }
+    ctx.stroke();
+  }
+  limbBatch = null;
+}
 export function limb(ctx: SkiaCtx, a: { x: number; y: number }, b: { x: number; y: number }, width: number, color: string, shade = false): void {
-  ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = "round"; ctx.lineJoin = "round";
-  ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+  if (limbBatch && !shade) {
+    limbBatch.push({ ax: a.x, ay: a.y, bx: b.x, by: b.y, width, color });
+  } else {
+    ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = "round"; ctx.lineJoin = "round";
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+  }
   if (shade) {
     // soft underside shading: thinner darker line offset along the limb normal
     const dx = b.x - a.x, dy = b.y - a.y;

@@ -1,5 +1,5 @@
 import { registerRenderTools } from "./toolsRender.js";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile, rm } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { z } from "zod";
 import {
@@ -29,7 +29,14 @@ export interface ToolDef<I = unknown, O = unknown> {
   execute: (project: ProjectState, input: I) => Promise<O> | O;
 }
 export interface ToolResultOk<T = unknown> { ok: true; tool: string; result: T }
-export interface ToolErrorOut { ok: false; tool: string; error: { code: string; message: string; hint: string; details?: unknown } }
+export interface ToolErrorOut {
+  ok: false; tool: string;
+  error: {
+    code: string; message: string; hint: string; details?: unknown;
+    what: string; why: string; fix: string;
+    fixCall?: { tool: string; input: unknown };
+  };
+}
 export type ToolResult<T = unknown> = ToolResultOk<T> | ToolErrorOut;
 const Vec2In = z.object({ x: z.number(), y: z.number() });
 function freshProject(workDir = process.cwd()): ProjectState {
@@ -82,15 +89,15 @@ export class ToolExecutor {
   }
   async execute(name: string, input: unknown): Promise<ToolResult> {
     const def = this.tools.get(name);
-    if (!def) return { ok: false, tool: name, error: { code: "UNKNOWN_TOOL", message: `Unknown tool "${name}"`, hint: `Available tools: ${[...this.tools.keys()].join(", ")}` } };
+    if (!def) return { ok: false, tool: name, error: { code: "UNKNOWN_TOOL", message: `Unknown tool "${name}"`, hint: `Available tools: ${[...this.tools.keys()].join(", ")}`, what: `Tool "${name}" does not exist`, why: `No tool named "${name}" is registered`, fix: "Call list_capabilities to see valid tool names, then retry with a listed tool.", fixCall: { tool: "list_capabilities", input: {} } } };
     try {
       const parsed = def.inputSchema.parse(input ?? {});
       const result = await def.execute(this.project, parsed);
       return { ok: true, tool: name, result };
     } catch (e) {
-      if (e instanceof ToolError) return { ok: false, tool: name, error: { code: e.code, message: e.message, hint: e.hint } };
-      if (e instanceof z.ZodError) return { ok: false, tool: name, error: { code: "VALIDATION", message: `Invalid input for ${name}`, hint: "Fix fields per the tool schema (see list_capabilities).", details: e.issues.map((i) => `${i.path.join(".")}: ${i.message}`) } };
-      return { ok: false, tool: name, error: { code: "EXECUTION", message: e instanceof Error ? e.message : String(e), hint: "Check scene state with describe_scene, then retry with corrected inputs." } };
+      if (e instanceof ToolError) return { ok: false, tool: name, error: { code: e.code, message: e.message, hint: e.hint, what: `Tool "${name}" failed: ${e.code}`, why: e.message, fix: e.hint, ...(e.fixCall ? { fixCall: e.fixCall } : {}) } };
+      if (e instanceof z.ZodError) return { ok: false, tool: name, error: { code: "VALIDATION", message: `Invalid input for ${name}`, hint: "Fix fields per the tool schema (see list_capabilities).", what: `Input validation failed for "${name}"`, why: e.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; "), fix: `Retry ${name} with fields matching its schema from list_capabilities (details listed).`, fixCall: { tool: "list_capabilities", input: {} }, details: e.issues.map((i) => `${i.path.join(".")}: ${i.message}`) } };
+      return { ok: false, tool: name, error: { code: "EXECUTION", message: e instanceof Error ? e.message : String(e), hint: "Check scene state with describe_scene, then retry with corrected inputs.", what: `Tool "${name}" threw unexpectedly`, why: e instanceof Error ? e.message : String(e), fix: "Run describe_scene to inspect state, fix the cause, then retry the same call." } };
     }
   }
   private registerAll(): void {
@@ -360,6 +367,32 @@ export class ToolExecutor {
           skiaOk = png.length > 50; skiaInfo = `${png.length} byte PNG`;
         } catch (e) { skiaInfo = `ERROR: ${e instanceof Error ? e.message : String(e)}`; }
         checks["skia"] = skiaOk ? skiaInfo : skiaInfo;
+        checks["cpu"] = { cores: (await import("node:os")).cpus().length };
+        try {
+          const { rmdir } = await import("node:fs/promises");
+          void rmdir;
+          const { stdout } = await execFileAsync("fc-list", [], { timeout: 8000 }).catch(() => ({ stdout: "" }));
+          const hasBengali = /bengali/i.test(stdout);
+          checks["fonts"] = { fcList: stdout ? true : false, bengali: hasBengali, hint: hasBengali ? undefined : "Install Noto Sans Bengali for Bangla captions (apt install fonts-noto-core)" };
+        } catch { checks["fonts"] = { fcList: false, hint: "fc-list unavailable (non-Linux): ensure a Bengali-capable font is installed for Bangla text" }; }
+        try {
+          const cacheDir = join(P.workDir, ".animatic-cache");
+          await mkdir(cacheDir, { recursive: true });
+          const probe = join(cacheDir, ".doctor-probe");
+          await writeFile(probe, "ok");
+          await rm(probe, { force: true });
+          checks["cache"] = { dir: ".animatic-cache", writable: true };
+        } catch (e) { checks["cache"] = { writable: false, error: e instanceof Error ? e.message : String(e) }; }
+        try {
+          const { readdir, readFile: rf } = await import("node:fs/promises");
+          const pluginRoot = join(P.workDir, ".animatic-plugins");
+          const dirs = await readdir(pluginRoot).catch(() => [] as string[]);
+          let valid = 0;
+          for (const d of dirs) {
+            try { JSON.parse(await rf(join(pluginRoot, d, "plugin.json"), "utf8")); valid++; } catch { /* invalid plugin dir */ }
+          }
+          checks["plugins"] = { installed: valid, dir: ".animatic-plugins" };
+        } catch { checks["plugins"] = { installed: 0 }; }
         const hints: string[] = [];
         if (!ffmpegOk) hints.push("Install ffmpeg (the only external binary): apt install ffmpeg / brew install ffmpeg / winget install Gyan.FFmpeg");
         if (!gpu.encoder) hints.push(`No GPU encoder: ${gpu.reason}. Software libx264 will be used (same quality, slower encode).`);

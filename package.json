@@ -5,7 +5,9 @@
   "type": "module",
   "description": "Animatic — agentic 2D animation engine where everything is code",
   "packageManager": "pnpm@12.29.0",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
@@ -15,14 +17,15 @@
     "cli": "tsx packages/agent/src/cli.ts"
   },
   "devDependencies": {
-    "typescript": "^5.9.0",
-    "vitest": "^3.2.0",
+    "@types/node": "^22.0.0",
+    "@vitest/coverage-v8": "^3.2.7",
     "tsx": "^4.19.0",
-    "@types/node": "^22.0.0"
+    "typescript": "^5.9.0",
+    "vitest": "^3.2.0"
   },
   "dependencies": {
-    "zod": "^3.25.0",
+    "@modelcontextprotocol/sdk": "^1.17.0",
     "skia-canvas": "^4.0.2",
-    "@modelcontextprotocol/sdk": "^1.17.0"
+    "zod": "^3.25.0"
   }
 }
