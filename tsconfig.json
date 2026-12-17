@@ -31,7 +31,13 @@
       "@animatic/motion-nl": ["packages/motion-nl/src/index.ts"],
       "@animatic/acting": ["packages/acting/src/index.ts"],
       "@animatic/studio": ["packages/studio/src/index.ts"],
-      "@animatic/templates": ["packages/templates/src/index.ts"]
+      "@animatic/templates": ["packages/templates/src/index.ts"],
+      "@animatic/brand": ["packages/brand/src/index.ts"],
+      "@animatic/collab": ["packages/collab/src/index.ts"],
+      "@animatic/publish": ["packages/publish/src/index.ts"],
+      "@animatic/batch": ["packages/batch/src/index.ts"],
+      "@animatic/localize": ["packages/localize/src/index.ts"],
+      "@animatic/farm": ["packages/farm/src/index.ts"]
     }
   },
   "include": ["packages/**/src/**/*.ts", "tests/**/*.ts", "tools/**/*.ts", "examples/**/*.ts", "projects/**/*.ts", "vitest.config.ts"],
