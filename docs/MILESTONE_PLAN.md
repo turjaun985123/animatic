@@ -61,3 +61,24 @@ Neural-adapter determinism (pin/cache artifacts), feature sprawl (package
 boundaries + QA detectors per feature — every generator ships a lint/QA
 path), studio state divergence (patch-client only), licensing (ledger +
 consent gates), perf regressions (bench budget in CI).
+
+## v3 → v5 (ANIMATIC_V3_TO_V5_SPEC, added post-v2.5)
+
+Order per spec P1: 3.1 autorig → 3.4 lipsync v3 (parallel) → 3.2 motion-nl →
+3.3 acting → 3.5 studio → 3.6 templates → 3.7 pipeline (v3.5) → v4 platform →
+v5 autonomous studio. Invariants I1–I12 govern all work; learned outputs are
+pinned artifacts (I4) with code fallbacks (I3).
+
+Status tracker (updated per commit):
+- [x] 3.1 autorig: raster segmentation (foreground/components/Moore contour/
+  symmetry), part labeling, skeleton fitting (biped/chibi/blob templates),
+  flat-SVG ingest, RD001–RD013 doctor codes; 50/50 procedural raster +
+  10/10 flat-SVG fixtures pass Rig Doctor; motion QA walk/wave/jump/sit clean.
+- [ ] 3.4 lipsync v3: 12 language packs, AlignerAdapter contract + artifact store/replay, ensemble disagreement, per-character calibration, streaming latency histogram.
+- [ ] 3.2 motion-nl: verb registry ≥150, rule+LLM parsers, compiler, retrieval, explain; 100-prompt suite.
+- [ ] 3.3 acting: Face v3 (24+ AUs, 16+ emotions, blends, thought beats, tells, lognormal blinks), Hand v3 grips + speech-act gestures, acting critic + repair.
+- [ ] 3.5 studio: transaction-log server (patch client only), panels, round-trip + latency tests.
+- [ ] 3.6 templates: 12 templates + presets, randomized fill-tests, auto-fit.
+- [ ] 3.7 pipeline (v3.5): batch (resumable journal), localize (6 langs), brand linter, publish (profiles/metadata/thumbnail picker/dry-run), collab (semantic merge/comments/gates), farm (hash-verified ranges).
+- [ ] v4 platform: .apkg signing/certify, WASM runtime parity, provenance/license/consent/safety lint v2, enterprise roles/audit/air-gap, intelligence (failure mining, preferences, critic ensemble, long-form), ASF standard + conformance.
+- [ ] v5 autonomous: showrunner season, mocap cleanup, learned-component artifact contract replays, skillsmith promotion ladder, world25, interactive narrative + playthrough fuzzer, voice direction ADR, craft autopilot idempotent polish, governance/SBOM.

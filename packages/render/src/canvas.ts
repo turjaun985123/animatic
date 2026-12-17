@@ -208,5 +208,17 @@ function drawShapePath(ctx: SkiaCtx, node: FrameNode): void {
   }
 }
 export function canvasToPng(canvas: Canvas): Buffer { return canvas.toBufferSync("png") as Buffer; }
+/** Decode an image file/buffer to raw RGBA pixels (for auto-rig ingest). */
+export async function decodeImageToPixels(src: Buffer | string): Promise<{ width: number; height: number; data: Uint8ClampedArray }> {
+  const img = new Image() as unknown as { src: string | Buffer; width: number; height: number };
+  img.src = src;
+  const w = Math.max(1, Math.round(img.width));
+  const h = Math.max(1, Math.round(img.height));
+  const canvas = new Canvas(w, h);
+  const ctx = canvas.getContext("2d") as unknown as { drawImage(img: unknown, x: number, y: number): void; getImageData(x: number, y: number, w: number, h: number): { data: Uint8ClampedArray } };
+  ctx.drawImage(img, 0, 0);
+  const id = ctx.getImageData(0, 0, w, h);
+  return { width: w, height: h, data: new Uint8ClampedArray(id.data) };
+}
 export function canvasToRaw(canvas: Canvas): Buffer { return canvas.toBufferSync("raw") as Buffer; }
 export { Canvas, Image };

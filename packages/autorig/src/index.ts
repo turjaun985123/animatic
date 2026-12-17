@@ -59,6 +59,35 @@ export function doctorRig(character: CharacterDef): RigDoctorReport {
     if (previous && role !== "spine" && role !== "chest" && role !== "neck") issues.push({ code: "RIG_ROLE_COLLISION", severity: "warning", message: `Roles "${previous}" and "${role}" both map to "${name}".`, fix: `Map each distinct role to its own bone; keep aliases only for roles intentionally sharing a bone.` });
     else seenRoles.set(name, role);
   }
+  // --- Spec RD checks (v3): coded, fixable, additive to the RIG_* checks above ---
+  for (const role of REQUIRED_ROLES) {
+    const name = character.roles[role];
+    if (!name || !byName.has(name)) issues.push({ code: "RD001", severity: "error", message: `RD001 missing_role: required role "${role}" is not mapped to an existing bone.`, fix: `Map roles.${role} to an existing bone, or add the missing bone under its parent ${DEFAULT_PARENT[role] ?? "root"}.` });
+  }
+  {
+    const byBone = new Map<string, string[]>();
+    for (const [role, name] of Object.entries(character.roles)) {
+      if (["spine", "chest", "neck"].includes(role)) continue; // intentional aliases
+      const arr = byBone.get(name) ?? []; arr.push(role); byBone.set(name, arr);
+    }
+    for (const [name, sharing] of byBone) {
+      if (sharing.length > 1) issues.push({ code: "RD002", severity: "error", message: `RD002 duplicate_role: bone "${name}" serves roles ${sharing.join(", ")}.`, fix: `Give each role its own bone (aliases spine/chest/neck may share intentionally).` });
+    }
+  }
+  for (const bone of bones) {
+    if (bone.name !== "root" && bone.length === 0) issues.push({ code: "RD005", severity: "warning", message: `RD005 bone_length_zero: bone "${bone.name}" has zero length.`, fix: `Set a positive length for "${bone.name}" (distance to its child joint).` });
+    if (bone.length > character.height * 1.2) issues.push({ code: "RD006", severity: "warning", message: `RD006 bone_length_outlier: bone "${bone.name}" length ${bone.length.toFixed(1)} exceeds height*1.2.`, fix: `Shorten "${bone.name}" or increase character height so proportions stay plausible.` });
+    if (bone.parent) {
+      const parent = byName.get(bone.parent);
+      if (parent && parent.length > 0 && Math.hypot(bone.x, bone.y) > parent.length * 2.2) {
+        issues.push({ code: "RD003", severity: "warning", message: `RD003 pivot_far_from_joint: bone "${bone.name}" origin is far from parent "${bone.parent}".`, fix: `Move "${bone.name}" pivot onto the parent segment (offset local position by parent length along its direction).` });
+      }
+    }
+  }
+  if (!["vis9", "vis15"].includes(character.mouthSet)) issues.push({ code: "RD008", severity: "warning", message: `RD008 mouth_slot_missing_viseme: mouthSet "${character.mouthSet}" is not a known viseme set (vis9/vis15).`, fix: `Set mouthSet to "vis9" or "vis15" so all mouth slots have viseme art.` });
+  if (!character.eyeStyle) issues.push({ code: "RD009", severity: "warning", message: `RD009 eye_slot_missing_state: eyeStyle is empty.`, fix: `Set eyeStyle (e.g. "oval" or "dot") so eye slots render all states.` });
+  const limits = (character.params as Record<string, unknown>)["limits"] as Record<string, unknown> | undefined;
+  if (!limits || !("forearm_L" in limits) || !("shin_L" in limits)) issues.push({ code: "RD013", severity: "warning", message: `RD013 angle_limits_missing: elbow/knee joint limits are not defined in params.limits.`, fix: `Add limits for forearm_L/R and shin_L/R (radians) to prevent hyperextension.` });
   return { ok: !issues.some((issue) => issue.severity === "error"), issues };
 }
 
@@ -278,3 +307,6 @@ export function characterDnaFingerprint(dna: CharacterDNA): string {
   const input = serializeCharacterDNA(dna);
   return `sha256:${createHash("sha256").update(input, "utf8").digest("hex")}`;
 }
+
+export { foregroundMask, connectedComponents, traceContour, simplifyPolygon, symmetryAxis, segmentImage, type PixelImage, type Region, type SegmentationResult } from "./raster.js";
+export { autoRigImage, autoRigFlatSvg, type AutorigReport, type PartLabel } from "./fit.js";
