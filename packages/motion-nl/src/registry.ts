@@ -41,6 +41,8 @@ const LOCOMOTION: VerbDef[] = defs("locomotion", [
   ["pace", "loco:sneak", 0.3, 3.0],
   ["charge", "loco:run", 1.0, 1.4, { styles: ["charge"] }],
   ["retreat", "loco:walk", 0.45, 2.0, { params: ["direction"] }],
+  ["enter", "loco:walk", 0.45, 2.0, { params: ["target"] }],
+  ["trip", "loco:walk", 0.6, 1.2, { styles: ["stumble"], note: "trip-and-stumble forward step" }],
 ]);
 const LOCOMOTION_VARIANTS: VerbDef[] = [];
 for (const base of ["walk", "run", "sneak", "march", "hop", "retreat", "tiptoe", "hurry", "stroll"]) {
@@ -62,6 +64,7 @@ const POSTURE: VerbDef[] = defs("posture", [
   ["bow", "action:nod", 0.3, 1.2, { styles: ["bow"] }],
   ["stretch", "action:stand", 0.3, 1.8],
   ["turn around", "action:turnInPlace", 0.4, 1.0],
+  ["recover", "action:stand", 0.5, 1.2, { note: "regain balance and stand" }],
 ]);
 const GESTURE: VerbDef[] = defs("gesture", [
   ["wave", "action:wave", 0.4, 1.4],
@@ -81,6 +84,7 @@ const GESTURE: VerbDef[] = defs("gesture", [
   ["hold up fingers", "action:point", 0.4, 1.2],
   ["count on fingers", "action:point", 0.35, 2.0],
   ["offer hand", "action:point", 0.35, 1.2, { styles: ["offer"] }],
+  ["present", "action:point", 0.55, 1.4, { params: ["target"], styles: ["present"] }],
   ["dismiss", "action:wave", 0.5, 1.0, { styles: ["dismiss"] }],
 ]);
 const OBJECT: VerbDef[] = defs("object", [

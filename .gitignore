@@ -17,3 +17,4 @@ examples/gallery/clips/
 projects/yamdoot-vs-kerani/.env
 # Local secrets written by `elevenlabs onboard`
 /.env
+examples/out_v3/
