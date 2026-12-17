@@ -29,7 +29,8 @@
       "@animatic/eval": ["packages/eval/src/index.ts"],
       "@animatic/autorig": ["packages/autorig/src/index.ts"],
       "@animatic/motion-nl": ["packages/motion-nl/src/index.ts"],
-      "@animatic/acting": ["packages/acting/src/index.ts"]
+      "@animatic/acting": ["packages/acting/src/index.ts"],
+      "@animatic/studio": ["packages/studio/src/index.ts"]
     }
   },
   "include": ["packages/**/src/**/*.ts", "tests/**/*.ts", "tools/**/*.ts", "examples/**/*.ts", "projects/**/*.ts", "vitest.config.ts"],
