@@ -14,3 +14,6 @@ export * from "./ensemble.js";
 export * from "./prosody.js";
 export * from "./mouthRigs.js";
 export * from "./retime.js";
+export * from "./langpacks.js";
+export * from "./artifacts.js";
+export * from "./calibrate.js";

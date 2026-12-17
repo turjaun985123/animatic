@@ -205,3 +205,22 @@ export function autoTuneLipSyncV2(audio: DecodedAudio, alignment: Alignment, bas
   }
   return { options: current, report: scored.report, score: scored.score, evaluations };
 }
+
+/**
+ * Ensemble disagreement: fraction of phonemes (matched by index) whose
+ * start times differ by > thresholdMs. Spec: flag when >80ms differs on
+ * >15% of phonemes (prefer the more conservative result in fusion).
+ */
+export interface DisagreementReport { compared: number; diffCount: number; fractionDiff: number; flagged: boolean; maxDiffMs: number }
+export function alignerDisagreement(a: Alignment, b: Alignment, thresholdMs = 80): DisagreementReport {
+  const n = Math.min(a.phonemes.length, b.phonemes.length);
+  let diff = 0;
+  let maxMs = 0;
+  for (let i = 0; i < n; i++) {
+    const d = Math.abs(a.phonemes[i]!.start - b.phonemes[i]!.start) * 1000;
+    if (d > maxMs) maxMs = d;
+    if (d > thresholdMs) diff++;
+  }
+  const fractionDiff = n ? diff / n : 0;
+  return { compared: n, diffCount: diff, fractionDiff, flagged: fractionDiff > 0.15, maxDiffMs: maxMs };
+}

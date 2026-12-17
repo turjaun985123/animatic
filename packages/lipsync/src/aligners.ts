@@ -3,6 +3,7 @@ import { resample, type DecodedAudio } from "./wav.js";
 import { g2p, phonemeClass, type PronunciationDictionary } from "./g2p.js";
 import { phonemeToViseme, representativePhoneme, type VisemeSetDef } from "./visemes.js";
 import { phonemeDurationWeight } from "./synth.js";
+import { getPack } from "./langpacks.js";
 
 export interface AlignedPhoneme { ph: string; start: number; end: number; wordIndex?: number; word?: string; visemeOverride?: string; confidence?: number }
 export interface AlignedWord { word: string; start: number; end: number }
@@ -11,7 +12,7 @@ export interface PhonemeAligner {
   name: string;
   align(audio: DecodedAudio, transcript?: string): Alignment | Promise<Alignment>;
 }
-export interface AlignerContext { dictionary?: PronunciationDictionary; features?: AudioFrameFeatures[] }
+export interface AlignerContext { dictionary?: PronunciationDictionary; features?: AudioFrameFeatures[]; lang?: string }
 function ensureSr(audio: DecodedAudio): DecodedAudio {
   if (audio.sampleRate === 22050) return audio;
   return { samples: resample(audio.samples, audio.sampleRate, 22050), sampleRate: 22050, channelCount: 1, duration: audio.duration * 22050 / audio.sampleRate };
@@ -33,7 +34,8 @@ export class TranscriptAligner implements PhonemeAligner {
   align(audio: DecodedAudio, transcript?: string): Alignment {
     if (!transcript || !transcript.trim()) throw new Error("TranscriptAligner requires a transcript. Use AcousticAligner for transcript-free lipsync, or pass text to addDialogue.");
     const { audio: a, features, vad } = speechFeatures(audio, this.ctx);
-    const g = g2p(transcript, this.ctx.dictionary);
+    const pack = this.ctx.lang ? getPack(this.ctx.lang) : undefined;
+    const g = pack && !this.ctx.dictionary ? pack.phonemize(transcript) : g2p(transcript, this.ctx.dictionary, { lang: this.ctx.lang });
     const segments = vad.segments.length ? vad.segments : [{ start: 0, end: a.duration }];
     const speechDur = segments.reduce((sum, s) => sum + (s.end - s.start), 0);
     // Build unit list incl. punctuation pauses from the transcript text.
@@ -41,7 +43,7 @@ export class TranscriptAligner implements PhonemeAligner {
     const units: Unit[] = [];
     const punctByWord = new Map<number, number>();
     {
-      const wordMatches = [...transcript.matchAll(/[\u0980-\u09FF]+|[A-Za-z']+/g)];
+      const wordMatches = [...transcript.matchAll(/[\p{L}][\p{L}\p{M}'’]*/gu)];
       wordMatches.forEach((m, wi) => {
         const rest = transcript.slice(m.index! + m[0].length, m.index! + m[0].length + 3);
         const pm = rest.match(/^\s*([,.!?;:])/);

@@ -1,5 +1,6 @@
 import { Mulberry32 } from "@animatic/core";
 import { g2p, phonemeClass, type G2PResult } from "./g2p.js";
+import { getPack } from "./langpacks.js";
 import type { DecodedAudio } from "./wav.js";
 
 export interface SynthPhonemeTiming { ph: string; start: number; end: number; wordIndex: number }
@@ -81,13 +82,14 @@ function targetFor(phRaw: string, role: "plain" | "closure" | "burst"): SynthTar
   return PLAIN[ph] ?? { f: [500, 1500, 2500], g: [0.9, 0.55, 0.28], v: 0.7, nz: 0.05, nf: 2000 };
 }
 
-export interface FormantSynthOptions { sampleRate?: number; seed?: number | string; basePitch?: number; secondsPerUnit?: number; pitchVariation?: number }
+export interface FormantSynthOptions { sampleRate?: number; seed?: number | string; basePitch?: number; secondsPerUnit?: number; pitchVariation?: number; lang?: string }
 export function formantSynthesize(text: string, opts: FormantSynthOptions = {}): SynthResult {
   const sr = opts.sampleRate ?? 22050;
   const rand = new Mulberry32(opts.seed ?? 1234);
   const basePitch = opts.basePitch ?? 120;
-  const unitSec = opts.secondsPerUnit ?? 0.145;
-  const g = g2p(text);
+  const pack = opts.lang ? getPack(opts.lang) : undefined;
+  const unitSec = (opts.secondsPerUnit ?? 0.145) * (pack?.durationScale ?? 1);
+  const g = pack ? pack.phonemize(text) : g2p(text);
   interface Seg { ph: string; dur: number; wordIndex: number }
   const segs: Seg[] = [];
   const sentencePauses = new Map<number, number>();

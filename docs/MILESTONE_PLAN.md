@@ -74,7 +74,7 @@ Status tracker (updated per commit):
   symmetry), part labeling, skeleton fitting (biped/chibi/blob templates),
   flat-SVG ingest, RD001–RD013 doctor codes; 50/50 procedural raster +
   10/10 flat-SVG fixtures pass Rig Doctor; motion QA walk/wave/jump/sit clean.
-- [ ] 3.4 lipsync v3: 12 language packs, AlignerAdapter contract + artifact store/replay, ensemble disagreement, per-character calibration, streaming latency histogram.
+- [x] 3.4 lipsync v3: 12 language packs (bn/en/hi/ur/ar/es/fr/pt/id/tr/ja/zh; new ur/pt/id/tr/ja/zh G2P), corpus medians bn=28 en=42 hi=29 ur=29 ar=35 es=43 fr=28 pt=46 id=38 tr=39 ja=40 zh=22 ms (synth-consistency), AlignerAdapter + content-hashed ArtifactStore + replay-without-adapter, alignerDisagreement flag, calibrateCharacter (0.52→0.14 composite), StreamingLipSync p95 177ms.
 - [ ] 3.2 motion-nl: verb registry ≥150, rule+LLM parsers, compiler, retrieval, explain; 100-prompt suite.
 - [ ] 3.3 acting: Face v3 (24+ AUs, 16+ emotions, blends, thought beats, tells, lognormal blinks), Hand v3 grips + speech-act gestures, acting critic + repair.
 - [ ] 3.5 studio: transaction-log server (patch client only), panels, round-trip + latency tests.

@@ -125,11 +125,109 @@ export function arabicToPhonemes(text: string): string[] {
   }
   return out;
 }
+// ---------- Urdu (Arabic script, Indic phonology) ----------
+const UR_MAP: Record<string, string[]> = {
+  "ا": ["AH"], "آ": ["AA"], "ب": ["B"], "پ": ["P"], "ت": ["T"], "ٹ": ["T"], "ث": ["S"],
+  "ج": ["JH"], "چ": ["CH"], "ح": ["HH"], "خ": ["K", "HH"], "د": ["D"], "ڈ": ["D"], "ر": ["R"], "ڑ": ["R"],
+  "ز": ["Z"], "ژ": ["ZH"], "س": ["S"], "ش": ["SH"], "ص": ["S"], "ض": ["Z"], "ط": ["T"], "ظ": ["Z"],
+  "ع": ["HH"], "غ": ["G"], "ف": ["F"], "ق": ["K"], "ک": ["K"], "گ": ["G"], "ل": ["L"], "م": ["M"],
+  "ن": ["N"], "ں": ["N"], "ہ": ["HH"], "ھ": ["HH"], "و": ["UW"], "ی": ["IY"], "ے": ["EY"], "ء": [],
+  "ّ": [], "ٔ": [], "ٰ": ["AA"],
+};
+export function urduToPhonemes(word: string): string[] {
+  const out: string[] = [];
+  let prevWasConsonant = false;
+  for (const ch of [...word]) {
+    const phs = UR_MAP[ch];
+    if (!phs) continue;
+    // Urdu schwa insertion between consonants (अबجد written form omits short vowels)
+    if (prevWasConsonant && phs.length && !isVowelPhoneme(phs[0]!) && out.length && !isVowelPhoneme(out[out.length - 1]!)) out.push("AH");
+    out.push(...phs);
+    prevWasConsonant = phs.length > 0 && !isVowelPhoneme(phs[phs.length - 1]!);
+  }
+  return out.length ? out : graphemeToPhonemes(word);
+}
+// ---------- Portuguese (basic phonetic rules) ----------
+export function portugueseToPhonemes(wordRaw: string): string[] {
+  const w = wordRaw.toLowerCase();
+  const out: string[] = [];
+  const vowel = (ch: string): string | undefined => ({ a: "AH", "á": "AA", "â": "AA", "ã": "AA", e: "EH", "é": "EY", "ê": "EH", i: "IY", o: "OW", "ó": "AO", "ô": "OW", u: "UW" })[ch];
+  for (let i = 0; i < w.length; i++) {
+    const ch = w[i]!;
+    const two = w.slice(i, i + 2), three = w.slice(i, i + 3);
+    if (three === "ção" || three === "são") { out.push("S", "AW"); i += 3; continue; }
+    if (two === "ão") { out.push("AW"); i++; continue; }
+    if (two === "lh") { out.push("L", "IY"); i++; continue; }
+    if (two === "nh") { out.push("N", "Y"); i++; continue; }
+    if (two === "ch") { out.push("SH"); i++; continue; }
+    if (two === "rr") { out.push("R"); i++; continue; }
+    if (two === "qu") { out.push("K"); i++; continue; }
+    if (two === "gu") { out.push("G"); i++; continue; }
+    const v = vowel(ch);
+    if (v) { out.push(v === "EH" && i === w.length - 1 ? "IH" : v); continue; }
+    if (ch === "b") out.push("B");
+    else if (ch === "c") out.push(w[i + 1] === "e" || w[i + 1] === "i" || w[i + 1] === "y" ? "S" : "K");
+    else if (ch === "ç") out.push("S");
+    else if (ch === "d") out.push("D");
+    else if (ch === "f") out.push("F");
+    else if (ch === "g") out.push(w[i + 1] === "e" || w[i + 1] === "i" ? "ZH" : "G");
+    else if (ch === "h") { /* silent */ }
+    else if (ch === "j") out.push("ZH");
+    else if (ch === "k") out.push("K");
+    else if (ch === "l") out.push("L");
+    else if (ch === "m") out.push("M");
+    else if (ch === "n") out.push("N");
+    else if (ch === "p") out.push("P");
+    else if (ch === "r") out.push(i === 0 ? "HH" : "R");
+    else if (ch === "s") out.push("S");
+    else if (ch === "t") out.push("T");
+    else if (ch === "v") out.push("V");
+    else if (ch === "w") out.push("W");
+    else if (ch === "x") out.push("SH");
+    else if (ch === "y") out.push("Y");
+    else if (ch === "z") out.push("Z");
+  }
+  return out.length ? out : graphemeToPhonemes(wordRaw);
+}
+// ---------- Indonesian (near-phonetic) ----------
+export function indonesianToPhonemes(wordRaw: string): string[] {
+  const w = wordRaw.toLowerCase();
+  const out: string[] = [];
+  for (let i = 0; i < w.length; i++) {
+    const two = w.slice(i, i + 2);
+    if (two === "ng") { out.push("NG"); i++; continue; }
+    if (two === "ny") { out.push("N", "Y"); i++; continue; }
+    if (two === "kh") { out.push("K", "HH"); i++; continue; }
+    if (two === "sy") { out.push("SH"); i++; continue; }
+    const ch = w[i]!;
+    const v = ({ a: "AA", e: "EH", i: "IY", o: "OW", u: "UW" })[ch];
+    if (v) { out.push(v); continue; }
+    const c = ({ b: "B", c: "CH", d: "D", f: "F", g: "G", h: "HH", j: "JH", k: "K", l: "L", m: "M", n: "N", p: "P", r: "R", s: "S", t: "T", v: "V", w: "W", y: "Y", z: "Z" })[ch];
+    if (c) out.push(c);
+  }
+  return out.length ? out : graphemeToPhonemes(wordRaw);
+}
+// ---------- Turkish (phonetic, vowel-harmony agnostic) ----------
+export function turkishToPhonemes(wordRaw: string): string[] {
+  const w = wordRaw.toLowerCase();
+  const out: string[] = [];
+  for (const ch of [...w]) {
+    const v = ({ a: "AA", e: "EH", "ı": "IH", i: "IY", o: "OW", "ö": "AO", u: "UW", "ü": "UW" })[ch];
+    if (v) { out.push(v); continue; }
+    const c = ({ b: "B", c: "JH", "ç": "CH", d: "D", f: "F", g: "G", "ğ": "", h: "HH", j: "ZH", k: "K", l: "L", m: "M", n: "N", p: "P", r: "R", s: "S", "ş": "SH", t: "T", v: "V", y: "Y", z: "Z" })[ch];
+    if (c) out.push(c);
+  }
+  return out.length ? out : graphemeToPhonemes(wordRaw);
+}
 export function registerBuiltInG2PProviders(): void {
   registerG2PProvider({ lang: "hi", label: "Hindi (Devanagari)", g2pWord: hindiToPhonemes });
   registerG2PProvider({ lang: "es", label: "Spanish", g2pWord: spanishToPhonemes });
   registerG2PProvider({ lang: "fr", label: "French (basic)", g2pWord: frenchToPhonemes });
   registerG2PProvider({ lang: "ar", label: "Arabic", g2pWord: arabicToPhonemes });
+  registerG2PProvider({ lang: "ur", label: "Urdu (Arabic script)", g2pWord: urduToPhonemes });
+  registerG2PProvider({ lang: "pt", label: "Portuguese (basic)", g2pWord: portugueseToPhonemes });
+  registerG2PProvider({ lang: "id", label: "Indonesian", g2pWord: indonesianToPhonemes });
+  registerG2PProvider({ lang: "tr", label: "Turkish", g2pWord: turkishToPhonemes });
 }
 registerBuiltInG2PProviders();
 /** Per-word language-aware G2P using registered providers (en/bn handled by caller core). */
