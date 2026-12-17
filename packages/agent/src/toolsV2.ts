@@ -17,6 +17,7 @@ import { findNodePath } from "./perceive.js";
 import type { ToolExecutor, ToolDef } from "./tools.js";
 import { registerV2ToolsB } from "./toolsV3.js";
 import { parseMotionText, compilePlan, explainPlan, MotionParseError } from "@animatic/motion-nl";
+import { fillTemplate, TemplateFillError } from "@animatic/templates";
 import { lintScene } from "./qa.js";
 
 function shiftTracksBy(tracks: Track[], dt: number): Track[] {
@@ -456,6 +457,32 @@ export function registerV2Tools(executor: ToolExecutor): ToolExecutor {
         applied = true;
       }
       return { plan, beats: compiled.beats, duration: compiled.duration, lintErrors, applied, explanation: explainPlan(compiled) };
+    },
+  });
+  add({
+    name: "fill_template",
+    description: "Instantiate a template (explainer, product-demo, story-short, news-bite, quiz, tutorial, comedy-skit, lyric-video, testimonial, countdown-list, before-after, announcement) with slot data. Validates slots, auto-fits duration, lints prospectively; optionally replaces the project scene.",
+    inputSchema: z.object({
+      template: z.string(),
+      data: z.record(z.unknown()).optional(),
+      apply: z.boolean().optional(),
+    }),
+    execute: async (_p, input) => {
+      let filled;
+      try {
+        filled = await fillTemplate(input.template, input.data ?? {}, { audioDir: join(P.workDir, "template-audio"), fps: P.scene.settings.fps, seed: 7 });
+      } catch (e) {
+        if (e instanceof TemplateFillError) throw new ToolError("TEMPLATE_FILL_INVALID", e.message, "Fix slot data per the template slot list (see list_capabilities templates) and retry.");
+        throw e;
+      }
+      const lintErrors = lintScene(filled.scene).filter((i) => i.severity === "error");
+      let applied = false;
+      if (input.apply) {
+        snapshot(P);
+        P.scene = filled.scene;
+        applied = true;
+      }
+      return { templateId: filled.templateId, duration: filled.scene.duration, adjustments: filled.adjustments, lintErrors, applied };
     },
   });
   registerV2ToolsB(executor);

@@ -25,8 +25,8 @@ export class SceneBuilder {
   shape(id: string, shape: Extract<SceneNode, { type: "shape" }>["shape"], transform: Partial<Transform> = {}): this {
     return this.addNode({ id, type: "shape", shape, transform: normalizeTransform(transform) } as SceneNode);
   }
-  text(id: string, text: string, transform: Partial<Transform> = {}, extra: { fontSize?: number; fill?: string; align?: "left" | "center" | "right" } = {}): this {
-    return this.addNode({ id, type: "text", text, fontSize: extra.fontSize ?? 24, fill: extra.fill ?? "#000000", align: extra.align ?? "left", transform: normalizeTransform(transform) } as SceneNode);
+  text(id: string, text: string, transform: Partial<Transform> = {}, extra: { fontSize?: number; fill?: string; align?: "left" | "center" | "right"; weight?: string; fontFamily?: string; screenSpace?: boolean } = {}): this {
+    return this.addNode({ id, type: "text", text, fontSize: extra.fontSize ?? 24, fill: extra.fill ?? "#000000", align: extra.align ?? "left", ...(extra.weight ? { weight: extra.weight } : {}), ...(extra.fontFamily ? { fontFamily: extra.fontFamily } : {}), ...(extra.screenSpace ? { screenSpace: true } : {}), transform: normalizeTransform(transform) } as SceneNode);
   }
   character(id: string, def: CharacterDef, transform: Partial<Transform> = {}): this {
     return this.addNode({ id, type: "character", character: def, transform: normalizeTransform(transform) } as SceneNode);
