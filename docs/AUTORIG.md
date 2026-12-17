@@ -14,8 +14,11 @@
   parent references, cycles, one root, and required humanoid role coverage.
   Issues include stable codes and a concrete fix.
 - Character DNA helpers: validate, stably serialize, parse, and fingerprint a
-  character plus personality, voice profile, and metadata. The FNV-1a value is
-  a cache fingerprint, not a cryptographic signature.
+  character plus personality, voice profile, and metadata. Fingerprints are
+  SHA-256 over canonical serialized DNA.
+- `benchmarkAutoRig(fixtures)`: runs an SVG fixture pack through intake and
+  Rig Doctor without manual correction and reports pass rate and failure
+  details.
 - `characterSheetSvg(character)`: renders a deterministic contact sheet with
   all twelve built-in expression examples and all viseme poses for the
   character's vis9 or vis15 mouth set. Pass
@@ -29,7 +32,9 @@ contours, or accept flat raster characters. It uses named groups, authored
 transforms, and conventional role-parent rules so the generated skeleton is
 explainable and repeatable. Those segmentation capabilities remain open v3.0
 A2 work. Neural segmentation is not required by the core and will remain an
-optional adapter if added.
+optional adapter if added. The checked-in 50-item benchmark currently uses
+synthetic scaled variants of one named-layer figure; it is a stability check,
+not evidence of arbitrary-art segmentation quality.
 
 ## Example
 

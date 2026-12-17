@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CharacterDefSchema, type CharacterDef } from "@animatic/core";
-import { autoRigSvg, characterDnaFingerprint, characterSheetSvg, createCharacterDNA, doctorRig, parseCharacterDNA, serializeCharacterDNA } from "@animatic/autorig";
+import { autoRigSvg, benchmarkAutoRig, characterDnaFingerprint, characterSheetSvg, createCharacterDNA, doctorRig, parseCharacterDNA, serializeCharacterDNA } from "@animatic/autorig";
 
 const completeSvg = `<svg xmlns="http://www.w3.org/2000/svg">
   <g id="root" data-role="root" data-length="0" transform="translate(100 200)"/>
@@ -53,6 +53,7 @@ describe("v3 auto-rig foundations", () => {
     const encoded = serializeCharacterDNA(dna);
     expect(serializeCharacterDNA(parseCharacterDNA(encoded))).toBe(encoded);
     expect(characterDnaFingerprint(dna)).toBe(characterDnaFingerprint(parseCharacterDNA(encoded)));
+    expect(characterDnaFingerprint(dna)).toMatch(/^sha256:[0-9a-f]{64}$/);
   });
 
   it("infers standard humanoid parents from SVG role names", () => {
@@ -96,5 +97,20 @@ describe("v3 auto-rig foundations", () => {
 
   it("rejects cyclic named-bone hierarchies before emitting a rig", () => {
     expect(() => autoRigSvg(`<svg><g id="root" data-parent="head"/><g id="head" data-parent="root"/></svg>`)).toThrow(/cycles/i);
+  });
+
+  it("benchmarks a fixed 50-character named-layer fixture pack without manual edits", () => {
+    const fixtures = Array.from({ length: 50 }, (_, i) => {
+      const scale = 0.75 + i * 0.01;
+      const svg = completeSvg
+        .replace(/translate\((-?[\d.]+)\s+(-?[\d.]+)\)/g, (_all, x: string, y: string) => `translate(${Number(x) * scale} ${Number(y) * scale})`)
+        .replace(/data-length="([\d.]+)"/g, (_all, length: string) => `data-length="${Number(length) * scale}"`);
+      return { id: `character-${String(i + 1).padStart(2, "0")}`, svg };
+    });
+    const report = benchmarkAutoRig(fixtures);
+    expect(report.total).toBe(50);
+    expect(report.passed).toBe(50);
+    expect(report.successRate).toBe(1);
+    expect(report.failures).toEqual([]);
   });
 });

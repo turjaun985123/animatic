@@ -1,5 +1,6 @@
 import { CharacterDefSchema, createScene, discreteTrack, scalarTrack, type CharacterDef, type BoneDef } from "@animatic/core";
 import { frameToSvg } from "@animatic/render";
+import { createHash } from "node:crypto";
 import { z } from "zod";
 
 export interface RigDoctorIssue {
@@ -224,6 +225,33 @@ export function characterSheetSvg(character: CharacterDef, options: CharacterShe
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${embedded.join("")}</svg>`;
 }
 
+export interface AutoRigBenchmarkFixture { id: string; svg: string }
+export interface AutoRigBenchmarkFailure { id: string; message: string; issues?: RigDoctorIssue[] }
+export interface AutoRigBenchmarkReport {
+  total: number;
+  passed: number;
+  failed: number;
+  successRate: number;
+  failures: AutoRigBenchmarkFailure[];
+}
+/** Run a fixed fixture pack through intake and Rig Doctor, with no manual edits. */
+export function benchmarkAutoRig(fixtures: AutoRigBenchmarkFixture[]): AutoRigBenchmarkReport {
+  const failures: AutoRigBenchmarkFailure[] = [];
+  let passed = 0;
+  for (const fixture of fixtures) {
+    try {
+      const result = autoRigSvg(fixture.svg);
+      const report = doctorRig(result.character);
+      if (report.ok) passed++;
+      else failures.push({ id: fixture.id, message: "Rig Doctor rejected generated character.", issues: report.issues });
+    } catch (error) {
+      failures.push({ id: fixture.id, message: error instanceof Error ? error.message : String(error) });
+    }
+  }
+  const total = fixtures.length;
+  return { total, passed, failed: total - passed, successRate: total ? passed / total : 1, failures };
+}
+
 export const CharacterDNASchema = z.object({
   schemaVersion: z.literal(1),
   character: CharacterDefSchema,
@@ -245,10 +273,8 @@ function stable(value: unknown): string {
 }
 export function serializeCharacterDNA(dna: CharacterDNA): string { return stable(CharacterDNASchema.parse(dna)); }
 export function parseCharacterDNA(json: string): CharacterDNA { return CharacterDNASchema.parse(JSON.parse(json)); }
-/** Stable non-cryptographic fingerprint for cache keys; not a signature. */
+/** Stable cryptographic fingerprint for DNA integrity and cache keys. */
 export function characterDnaFingerprint(dna: CharacterDNA): string {
   const input = serializeCharacterDNA(dna);
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < input.length; i++) { hash ^= input.charCodeAt(i); hash = Math.imul(hash, 0x01000193); }
-  return `fnv1a32:${(hash >>> 0).toString(16).padStart(8, "0")}`;
+  return `sha256:${createHash("sha256").update(input, "utf8").digest("hex")}`;
 }
