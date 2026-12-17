@@ -34,7 +34,10 @@ plus 1024 generated syllable-combination words at 100%.
   robot-like but intelligible; used in the shipped yamdoot short).
 - ElevenLabs Bangla: adapter implemented (`ELEVENLABS_API_KEY` + per-character
   voice IDs in `voices.json` / env). Without a key the engine falls back to
-  formant synth — never silently calling a network service.
+  formant synth — never silently calling a network service. For the yamdoot
+  project, put the key in `projects/yamdoot-vs-kerani/.env` (gitignored;
+  see `.env.example`), run `list-voices.ts` to pick Bangla voices, fill
+  `voices.json`, then build with `--eleven`.
 - Code-switching: lines can mix Bengali and Latin script; G2P routes per word
   by Unicode block.
 

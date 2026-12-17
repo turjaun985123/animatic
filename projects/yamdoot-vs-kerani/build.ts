@@ -29,7 +29,7 @@ import {
 } from "@animatic/lipsync";
 import { makeBackground } from "@animatic/assets";
 import { addRoomDressing } from "./dressing.js";
-import { getLineAudio } from "./voice.js";
+import { getLineAudio, loadProjectEnv } from "./voice.js";
 import { renderVideo, contactSheet } from "@animatic/render";
 import { lintScene, emotionTracks } from "@animatic/agent";
 
@@ -59,12 +59,15 @@ function mergeOutputs(outputs: MotionOutput[], dt = 0): Track[] {
 interface ScheduledLine { line: ScriptLine; who: string; start: number; end: number; audio: DecodedAudio; file?: string }
 
 async function main(): Promise<void> {
+  const envLoaded = await loadProjectEnv(here);
+  if (envLoaded.length) console.log(`[yamdoot] loaded env keys from .env: ${envLoaded.join(", ")}`);
   const script = JSON.parse(await readFile(join(here, "script.json"), "utf8")) as Script;
   const voices = JSON.parse(await readFile(join(here, "voices.json"), "utf8")) as VoicesConfig;
   const hasKey = !!process.env["ELEVENLABS_API_KEY"];
   const useEleven = forceEleven || (!forceSynth && hasKey && Object.values(voices.characters).some((c) => c.voiceId || (c.env && process.env[c.env])));
   if (forceEleven && !hasKey) throw new Error("--eleven requires ELEVENLABS_API_KEY env var. Unset it (or pass --synth) for local fallback.");
   console.log(`[yamdoot] voice mode: ${useEleven ? "ElevenLabs" : "local Bangla formant synth (fallback)"}`);
+  if (!useEleven && hasKey) console.log("[yamdoot] NOTE: an ElevenLabs key was found but no voice IDs are configured (voices.json / ELEVENLABS_VOICE_*), so local synth is being used. Run list-voices.ts to pick Bangla voices, fill voices.json, then rebuild with --eleven.");
 
   // --- Pass 1: voice + timing (scale synth pace to land ~54s of speech) ---
   const gap = 0.28;
