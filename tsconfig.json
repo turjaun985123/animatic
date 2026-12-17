@@ -27,7 +27,8 @@
       "@animatic/audio": ["packages/audio/src/index.ts"],
       "@animatic/physics": ["packages/physics/src/index.ts"],
       "@animatic/eval": ["packages/eval/src/index.ts"],
-      "@animatic/autorig": ["packages/autorig/src/index.ts"]
+      "@animatic/autorig": ["packages/autorig/src/index.ts"],
+      "@animatic/motion-nl": ["packages/motion-nl/src/index.ts"]
     }
   },
   "include": ["packages/**/src/**/*.ts", "tests/**/*.ts", "tools/**/*.ts", "examples/**/*.ts", "projects/**/*.ts", "vitest.config.ts"],

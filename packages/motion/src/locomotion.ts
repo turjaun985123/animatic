@@ -142,7 +142,10 @@ export function locomotion(charId: string, rig: Rig, opts: LocomotionOptions): M
       ankle.y = groundAt(ankle.x) - fc.lift + (kind === "hop" ? hopY : 0);
       if (blendB < 1) {
         const endStandX = (dist < totalDist / 2 ? start.x : start.x + dir * totalDist) + sideSign * hipHalf;
-        const liftBump = Math.sin(Math.PI * clampNum(blendB, 0, 1)) * Math.min(20, Math.abs(ankle.x - endStandX) * 0.45);
+        // sqrt-sin bump with a 6px floor: the foot leaves the ground quickly
+        // as the blend starts so the stand->cycle transit happens airborne
+        // (no planted-slide in the seam tails where smoothstep is slow).
+        const liftBump = Math.sqrt(Math.sin(Math.PI * clampNum(blendB, 0, 1))) * Math.min(20, Math.max(6, Math.abs(ankle.x - endStandX) * 0.45));
         ankle = { x: endStandX + (ankle.x - endStandX) * blendB, y: ankle.y - liftBump };
       }
       const ik = solveTwoBoneIK(hipJoint, thighL, shinL, ankle, pole);
@@ -211,8 +214,8 @@ export function turnInPlace(charId: string, rig: Rig, opts: GenOptions & { durat
   return bakeCharacterMotion(charId, rig, duration, (t) => {
     const u = smoothstep(0, duration, t);
     const stepPh = (t / duration) * steps;
-    const liftL = Math.max(0, Math.sin(stepPh * Math.PI * 2)) * deg(16);
-    const liftR = Math.max(0, Math.sin(stepPh * Math.PI * 2 + Math.PI)) * deg(16);
+    const liftL = Math.max(0, Math.sin(stepPh * Math.PI * 2)) * deg(30);
+    const liftR = Math.max(0, Math.sin(stepPh * Math.PI * 2 + Math.PI)) * deg(30);
     return {
       root: { x: start.x, y: start.y, rot: 0, scaleX: target > 0 ? 1 : 1 - 2 * u },
       bones: {

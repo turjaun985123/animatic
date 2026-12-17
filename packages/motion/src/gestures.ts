@@ -1,5 +1,5 @@
-import { deg, clampNum, SimplexNoise, smoothstep, wrapAngle, type Vec2 } from "@animatic/core";
-import { roleBone, solveTwoBoneIK, type Rig, type Pose } from "@animatic/rig";
+import { deg, clampNum, SimplexNoise, smoothstep, wrapAngle, normalizeTransform, transformToMat, type Vec2 } from "@animatic/core";
+import { roleBone, solveFK, solveTwoBoneIK, type Rig, type Pose } from "@animatic/rig";
 import { bakeCharacterMotion, samplePoseKeys, styleParams, resolveIntensity, personalityFx, type CharSample, type GenOptions, type MotionOutput, type PoseKeyFrame } from "./types.js";
 import { turnInPlace } from "./locomotion.js";
 
@@ -226,8 +226,28 @@ export function stand(charId: string, rig: Rig, opts: ActionOptions = {}): Motio
 }
 export function pickUp(charId: string, rig: Rig, opts: ActionOptions = {}): MotionOutput {
   const start = opts.start ?? { x: 0, y: 0 };
+  // Leg compensation (IK-exact at the bend apex): solve both legs so the
+  // ankles stay at their standing world positions while hips/torso bend and
+  // the root drops — planted feet cannot slide during the bend.
+  const drop = rig.def.height * 0.05;
+  const bendCore: Pose = { [roleBone(rig, "hips")]: { rot: deg(18) }, [roleBone(rig, "torso")]: { rot: deg(38) }, [roleBone(rig, "head")]: { rot: deg(12) } };
+  const restRot = new Map(rig.def.rig.bones.map((b) => [b.name, b.rot ?? 0]));
+  const restSolved = solveFK(rig, {}, transformToMat(normalizeTransform({ x: start.x, y: start.y, rot: 0 })));
+  const bendSolved = solveFK(rig, bendCore, transformToMat(normalizeTransform({ x: start.x, y: start.y + drop, rot: 0 })));
+  const hipsW = bendSolved[roleBone(rig, "hips")]!.rotWorld;
+  const legComp: Pose = {};
+  for (const side of ["L", "R"] as const) {
+    const thighName = roleBone(rig, `thigh_${side}`), shinName = roleBone(rig, `shin_${side}`), footName = roleBone(rig, `foot_${side}`);
+    const hipJoint = bendSolved[thighName]!.origin;
+    const ankleTarget = restSolved[footName]!.origin;
+    const ik = solveTwoBoneIK(hipJoint, bendSolved[thighName]!.length, bendSolved[shinName]!.length, ankleTarget, Math.atan2(0.45, 1));
+    legComp[thighName] = { rot: wrapAngle(wrapAngle(ik.aAngle - hipsW) - (restRot.get(thighName) ?? 0)) };
+    legComp[shinName] = { rot: wrapAngle(wrapAngle(ik.bAngle - ik.aAngle) - (restRot.get(shinName) ?? 0)) };
+    legComp[footName] = { rot: wrapAngle(restSolved[footName]!.rotWorld - ik.bAngle - (restRot.get(footName) ?? 0)) };
+  }
   const bend: Pose = mergePose(
-    { [roleBone(rig, "hips")]: { rot: deg(18) }, [roleBone(rig, "torso")]: { rot: deg(38) }, [roleBone(rig, "head")]: { rot: deg(12) } },
+    bendCore,
+    legComp,
     armOffsets(rig, "R", { upperWorldDeg: 105, foreWorldDeg: 95 }, -90 + 56),
   );
   const carry = mergePose(armOffsets(rig, "R", { upperWorldDeg: 65, foreWorldDeg: 120 }), armOffsets(rig, "L", { upperWorldDeg: 65, foreWorldDeg: 120 }));

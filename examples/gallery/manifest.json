@@ -11,15 +11,15 @@
     {
       "id": "loco-walk",
       "hashes": [
-        "1cd33516989615af0c249e9d730cb12a6adee29c217de9c87881deb0f7d51306",
-        "f1e312d7be244fda326a29f369c0e5499c2759fe7b2d1fca25ae7ef3ce93e034",
-        "8adb00d5fd42398aaac7701e53e29dbf56777f5ed594c008913f533501962bb2"
+        "a065357a41ba3850cd0d8be159df09c6df573b2b00960aa76f11faa0bda665dc",
+        "ff5aa68119f78837dfd37eb7ea65e5cf786091e502398c1e5f6d7b03ae3b7db3",
+        "8c6327563312300ba727957f3208b83cd77964bc4066d318f2ae976667131bd6"
       ]
     },
     {
       "id": "loco-run",
       "hashes": [
-        "27bf869160b6f20dddd4cff6b22b7ab143a493ead0c4100d33b301e7036177f7",
+        "3f7869c94fa74a5df78218806b9d43702ddf65230767cc91db81c47a2d52df9b",
         "b663bfb49694813f0dac2dd5d1743ed50ca37b2f5a63ef42f3b07ca396f0466d",
         "b663bfb49694813f0dac2dd5d1743ed50ca37b2f5a63ef42f3b07ca396f0466d"
       ]
@@ -27,7 +27,7 @@
     {
       "id": "loco-sneak",
       "hashes": [
-        "82f2bd3ac37ac1a1c0a9c6e4b2238ff2fa7fb6cf532eb793acace03881b141c3",
+        "32bb2d5637cf8d61f9ad7c27f1fe58bbb2f3fa87e8c4e7cd6065544bef0c6c0a",
         "13fc5e1aec430f551ef5982c6792a5a9f55757ddb9ee8c050f960c569332e28e",
         "c92402f0adfe14d400c25d302469f1863829136e8439e62f5a9af9193e0aed00"
       ]
@@ -35,8 +35,8 @@
     {
       "id": "loco-hop",
       "hashes": [
-        "ffe6f157ef21f5899a0b6523c786bf35024109521d822d716cc50e865962ea68",
-        "ae6ae2c1c67c3c34de480cef0d6e33ac2343804c84c31096bd41898cf4b2f418",
+        "f99a2a0b30e0b4a3f4108c441263051778bed3cf95508a495606f7f4b501d80f",
+        "ebc9cb946e4054a1d43def1bee211ea141da447fa2f47826e4308d481aec0c5d",
         "a803ff43a27e1e208faebade99410ccc82fce21a625fc64c4ae8c4acc555f276"
       ]
     },

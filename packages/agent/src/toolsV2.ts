@@ -16,6 +16,8 @@ import { snapshot, characterNode, characterRootAt, ToolError, cloneScene } from 
 import { findNodePath } from "./perceive.js";
 import type { ToolExecutor, ToolDef } from "./tools.js";
 import { registerV2ToolsB } from "./toolsV3.js";
+import { parseMotionText, compilePlan, explainPlan, MotionParseError } from "@animatic/motion-nl";
+import { lintScene } from "./qa.js";
 
 function shiftTracksBy(tracks: Track[], dt: number): Track[] {
   return tracks.map((tr) => ({ ...tr, keys: (tr.keys as Array<{ t: number; v: unknown }>).map((k) => ({ ...k, t: k.t + dt })) } as unknown as Track));
@@ -405,6 +407,55 @@ export function registerV2Tools(executor: ToolExecutor): ToolExecutor {
       scene.tracks.push(...(shifted as unknown as SceneDocument["tracks"]));
       scene.duration = Math.max(scene.duration, at + out.duration);
       return { character: input.character, at, duration: out.duration, tracks: shifted.length };
+    },
+  });
+  add({
+    name: "plan_motion",
+    description: "Natural-language motion: parse text into a validated MotionPlan, compile with deterministic generators, lint-check prospectively, and optionally apply tracks to the scene. Actors default to scene characters.",
+    inputSchema: z.object({
+      text: z.string().min(1),
+      actors: z.array(z.string()).optional(),
+      apply: z.boolean().optional(),
+      groundY: z.number().optional(),
+      sceneWidth: z.number().optional(),
+    }),
+    execute: (_p, input) => {
+      const scene = P.scene;
+      const collect = (nodes: SceneDocument["nodes"], out: string[] = []): string[] => {
+        for (const n of nodes) {
+          if (n.type === "character") out.push(n.id);
+          if (n.type === "group") collect(n.children, out);
+        }
+        return out;
+      };
+      const actors = input.actors?.length ? input.actors : collect(scene.nodes);
+      if (!actors.length) throw new ToolError("NO_ACTORS", "No actors supplied and the scene has no characters.", "Add a character first (add_character) or pass actors explicitly.");
+      let plan;
+      try { plan = parseMotionText(input.text, { actors }); }
+      catch (e) {
+        if (e instanceof MotionParseError) throw new ToolError("MOTION_PARSE_INVALID", `${e.what}: ${e.why}`, e.fix);
+        throw e;
+      }
+      const rigs: Record<string, { rig: ReturnType<typeof createRig> }> = {};
+      for (const a of actors) {
+        try { rigs[a] = { rig: createRig(characterNode(scene, a).character) }; }
+        catch { throw new ToolError("ACTOR_NOT_FOUND", `Actor "${a}" is not a character in the scene.`, `Add ${a} with add_character, or pass only existing character ids as actors.`); }
+      }
+      const groundY = input.groundY ?? (() => { try { return characterRootAt(scene, actors[0]!, 0).y; } catch { return scene.settings.height * 0.8; } })();
+      const compiled = compilePlan(plan, { rigs, groundY, fps: scene.settings.fps, sceneWidth: input.sceneWidth ?? scene.settings.width });
+      // Prospective lint on a clone with tracks applied (auto-repair surface).
+      const prospective = cloneScene(scene);
+      prospective.tracks.push(...(compiled.tracks as unknown as SceneDocument["tracks"]));
+      prospective.duration = Math.max(prospective.duration, compiled.duration + 0.3);
+      const lintErrors = lintScene(prospective).filter((i) => i.severity === "error");
+      let applied = false;
+      if (input.apply) {
+        snapshot(P);
+        scene.tracks.push(...(compiled.tracks as unknown as SceneDocument["tracks"]));
+        scene.duration = Math.max(scene.duration, compiled.duration + 0.3);
+        applied = true;
+      }
+      return { plan, beats: compiled.beats, duration: compiled.duration, lintErrors, applied, explanation: explainPlan(compiled) };
     },
   });
   registerV2ToolsB(executor);
