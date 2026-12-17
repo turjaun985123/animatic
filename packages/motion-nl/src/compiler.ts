@@ -23,7 +23,7 @@ export interface CompileOptions {
   targets?: Record<string, { x: number; y: number }>;
 }
 export interface CompiledBeat { id: string; actor: string; verb: string; generator: string; start: number; end: number; explanation: string }
-export interface CompiledPlan { tracks: Track[]; markers: Array<{ id: string; t: number; label: string }>; beats: CompiledBeat[]; duration: number }
+export interface CompiledPlan { tracks: Track[]; markers: Array<{ id: string; t: number; label: string }>; beats: CompiledBeat[]; duration: number; endPositions: Record<string, { x: number; y: number }> }
 
 const STYLE_OK = new Set(["snappy", "floaty", "heavy", "bouncy", "noir", "anime", "rubberhose", "paper", "claymation", "handheld"]);
 const LOCO_SPEED: Record<string, number> = { walk: 110, run: 260, sneak: 55, hop: 140 };
@@ -143,7 +143,7 @@ export function compilePlan(plan: MotionPlan, opts: CompileOptions): CompiledPla
       const kind = gen.slice(5);
       const fn = kind === "run" ? runCycle : kind === "sneak" ? sneakCycle : kind === "hop" ? hopCycle : walkCycle;
       const dir = targetPos ? (targetPos.x >= startPos.x ? 1 : -1) as 1 | -1 : 1;
-      const dist = durWanted ? Math.max(30, (LOCO_SPEED[kind] ?? 110) * durWanted) : targetPos ? Math.max(40, Math.min(320, Math.abs(targetPos.x - startPos.x))) : 140;
+      const dist = durWanted ? Math.max(30, (LOCO_SPEED[kind] ?? 110) * durWanted) : targetPos ? Math.max(12, Math.min(320, Math.abs(targetPos.x - startPos.x))) : 110;
       const out = fn(beat.actor, rig, { distance: dist, start: startPos, direction: dir, ...(genOpts.style ? { style: genOpts.style } : {}) } as never);
       actorPos.set(beat.actor, { x: startPos.x + dir * dist, y: startPos.y });
       notes.push(`locomotion ${kind} distance=${Math.round(dist)} dir=${dir}`);
@@ -218,7 +218,9 @@ export function compilePlan(plan: MotionPlan, opts: CompileOptions): CompiledPla
   for (const beat of plan.beats) resolveBeat(beat);
   const duration = compiled.reduce((m, b) => Math.max(m, b.end), 0);
   compiled.sort((a, b) => a.start - b.start || a.id.localeCompare(b.id));
-  return { tracks, markers, beats: compiled, duration };
+  const endPositions: Record<string, { x: number; y: number }> = {};
+  for (const a of plan.actors) endPositions[a] = actorPos.get(a) ?? actorStart(a);
+  return { tracks, markers, beats: compiled, duration, endPositions };
 }
 
 /** Text breakdown of why each beat got its generator/params (agent debugging). */

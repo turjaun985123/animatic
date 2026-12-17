@@ -86,7 +86,7 @@ export function parseMotionText(input: string, opts: ParseOptions): MotionPlan {
   interface Clause { text: string; connector: Connector["kind"] }
   const clauses: Clause[] = [];
   let rest = text;
-  const splitRe = /\s*(?:[.;]\s*|\bthen\b\s*|,\s*(?:and\s+)?then\s+|\bafterwards?\b\s*|\bafter that\b\s*|,\s*and\s+|\bwhile\b\s*|\bat the same time\b\s*,?\s*|\bsimultaneously\b\s*,?\s*|\bfinally\b\s*,?\s*|\bnext\b\s*,?\s*)/i;
+  const splitRe = /\s*(?:[.;]\s*|\bthen\b\s*|,\s*|\bafterwards?\b\s*|\bafter that\b\s*|\bwhile\b\s*|\bat the same time\b\s*,?\s*|\bsimultaneously\b\s*,?\s*|\bfinally\b\s*,?\s*|\bnext\b\s*,?\s*)/i;
   const parts = rest.split(splitRe).filter((p) => p && p.trim().length > 1);
   // Re-derive connectors between parts by scanning the original text order.
   const connKinds: Connector["kind"][] = ["first"];
@@ -153,7 +153,7 @@ export function parseMotionText(input: string, opts: ParseOptions): MotionPlan {
     if (emotion) manner.emotion = emotion;
     // target: "to/at/toward(s) <thing>", actor names, or markers
     let target: MotionBeat["target"];
-    const targetMatch = clause.text.match(/\b(?:to|at|towards?|toward)\s+(?:the\s+|a\s+)?([A-Za-z][\w -]{0,24}?)(?:\s+(?:then|and|while|for|with)\b|[.,;]|$)/i);
+    const targetMatch = clause.text.match(/\b(?:to|at|towards?|toward|on)\s+(?:the\s+|a\s+)?([A-Za-z][\w -]{0,24}?)(?:\s+(?:then|and|while|for|with)\b|[.,;]|$)/i);
     if (targetMatch) {
       const raw = targetMatch[1]!.trim();
       const actorHit = actors.find((n) => n.toLowerCase() === raw.toLowerCase());

@@ -55,7 +55,12 @@ export async function runFarm(scene: SceneDocument, opts: FarmOptions): Promise<
   const totalFrames = Math.max(1, Math.ceil(duration * fps - 1e-9));
   const workers = Math.max(1, Math.min(16, opts.workers ?? 8));
   const ranges: Array<{ index: number; start: number; end: number }> = [];
-  const per = Math.ceil(totalFrames / workers);
+  // Align range boundaries to the encoder GOP (fps*2 in encoderArgsFor) so
+  // segment-local GOP structure matches a single-worker encode exactly —
+  // otherwise P-frame references differ across encode sessions and decoded
+  // pixels drift despite identical source frames.
+  const gop = Math.max(1, fps * 2);
+  const per = Math.max(gop, Math.round(Math.ceil(totalFrames / workers) / gop) * gop);
   for (let i = 0; i < workers; i++) {
     const start = i * per;
     if (start >= totalFrames) break;

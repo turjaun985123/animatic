@@ -1,5 +1,42 @@
 # Changelog
 
+## v3.0 "Studio" + v3.5 pipeline
+
+- **3.1 Autorig completion**: raster segmentation (foreground alpha/border,
+  connected components, Moore contours, symmetry, RAG), rule labeling,
+  biped/chibi/blob template fitting with artwork palette+proportions,
+  flat-SVG ingest, RD001-RD013 doctor codes; 50/50 raster + 10/10 flat-SVG
+  fixtures pass Rig Doctor, motion QA clean on fitted rigs.
+- **3.4 Lip-sync v3**: 12 language packs (new Urdu/Portuguese/Indonesian/
+  Turkish/Japanese/Mandarin G2P), corpus medians 22-46ms/pack (synth GT),
+  AlignerAdapter + content-hashed artifact store with replay-without-adapter,
+  ensemble disagreement flagging, per-character calibration, streaming
+  latency p95 177ms. Closure accuracy 0.53 vs 95% spec — carried limitation.
+- **3.2 Motion-NL**: 158-verb registry, manner adverbs, deterministic +
+  zod-validated LLM parsers, timing-graph compiler (position/facing chaining,
+  foot-slide auto-repair), retrieval ranker, explainPlan, `plan_motion` tool.
+  100-prompt suite: parse 100%, clean compile 94%.
+- **3.3 Acting**: core AU set 13->25, 16 emotions + VAD blends + subtext
+  tells + thought beats, lognormal blink model (KS p=0.31), prop grips +
+  speech-act gestures, 8-metric acting critic + repair (+19 pts on flawed set).
+- **3.5 Studio**: transaction-log server (version vectors, 409 conflicts,
+  SSE, panels API), offline page; 200-op round-trip identical JSON + hash;
+  frame p95 8.1ms @540p.
+- **3.6 Templates**: 12 templates with typed slots/auto-fit, 4 presets,
+  golden hashes, `fill_template` tool; 60/60 randomized fills lint-clean.
+- **3.7 Pipeline**: batch (journaled resume + verifier; scaled 24-row test),
+  localize (bn->6 languages, reading-speed reflow, loudness match),
+  brand linter BR001-BR006 + series registry, publish (profiles/metadata/
+  thumbnail picker/dry-run uploads/A-B variants), collab (canonical
+  serialization + semantic merge + comments + gates), farm (GOP-aligned
+  range cache, retries/quarantine, stream-copy stitch frame-identical).
+- Generator fixes: locomotion seam lift, pickUp IK-exact leg compensation,
+  turnInPlace step lift, canvas transparentBg occlusion bug (alpha exports
+  were silently opaque). Goldens/gallery regenerated for visual fixes.
+- E2E v3 clips in examples/out_v3/ (1-2,4 full; 3 and 5 scaled, documented).
+  Full suite: 234 tests passing. Details: docs/V3_REPORT.md,
+  docs/KNOWN_LIMITATIONS_V3.md.
+
 ## Post-v2.5 — Voice intelligibility fix (yamdoot rebuild)
 
 - **Formant synth rewritten** (`packages/lipsync/src/synth.ts`): Klatt-style
