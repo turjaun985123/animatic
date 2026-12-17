@@ -30,6 +30,6 @@
       "@animatic/autorig": ["packages/autorig/src/index.ts"]
     }
   },
-  "include": ["packages/**/src/**/*.ts", "tests/**/*.ts", "tools/**/*.ts", "examples/**/*.ts", "vitest.config.ts"],
+  "include": ["packages/**/src/**/*.ts", "tests/**/*.ts", "tools/**/*.ts", "examples/**/*.ts", "projects/**/*.ts", "vitest.config.ts"],
   "exclude": ["node_modules", "dist"]
 }

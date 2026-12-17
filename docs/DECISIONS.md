@@ -94,3 +94,11 @@ Ambiguities resolved in the simplest extensible way (per mission instructions).
 20. **ffmpeg exit handling**: exit promises are captured at spawn time and
     stdout is drained, so a fast-failing ffmpeg (e.g. missing audio input)
     surfaces as a thrown error with stderr instead of a silent hang/exit.
+21. **Local TTS intelligibility over gated-buzz convenience**: the formant
+    synth was rewritten as a Klatt-style parallel-resonator synth with
+    continuous phase and interpolated formant/amplitude trajectories. The
+    old synth's per-phoneme gating had accidentally flattered the aligner
+    (artificial boundary notches); the corpus was re-measured honestly
+    against continuous speech (median onset 63ms -> 42ms after VAD fixes,
+    closure 0.70 -> 0.53). VAD thresholds are now peak-relative-capped so
+    dense loud speech cannot fragment segments to vowel cores.

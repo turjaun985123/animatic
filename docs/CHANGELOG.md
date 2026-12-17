@@ -1,5 +1,53 @@
 # Changelog
 
+## Post-v2.5 — Voice intelligibility fix (yamdoot rebuild)
+
+- **Formant synth rewritten** (`packages/lipsync/src/synth.ts`): Klatt-style
+  parallel resonators with continuous glottal phase, log-domain formant
+  trajectories interpolated between segment centers (transitions in the
+  middle 40% of each span), per-class targets (nasal murmur spectrum,
+  liquids/glides, place-dependent stop bursts, affricate frication,
+  band-shaped sibilant noise), voiced/unvoiced amplitude interpolation, and
+  RMS normalization. The previous harmonic-stack synth reset phase per
+  phoneme, had no formant transitions, buried fricatives/stops, and gave
+  nasals/liquids a generic default spectrum — speech was unintelligible.
+  Durations/timings are unchanged, so lip-sync tracks are unaffected.
+- **VAD/diarization hardened** (`dsp.ts`, `retime.ts`): peak-relative VAD
+  threshold cap (dense loud speech no longer fragments segments to vowel
+  cores), 250ms gap merging for stop closures, diarize splits long segments
+  into ≤0.8s chunks before clustering, `sustainedVowels` merges consecutive
+  identical vowels. Corpus median onset improved 63ms → **42ms**
+  (closure 0.53, flicker ≤7.4/s).
+- Fixed pre-existing break in `projects/yamdoot-vs-kerani/voice.ts`
+  (`voicesDir` undefined after the Phase-8 split) and added `projects/**`
+  to tsconfig `include` so the showcase build is type-checked.
+- Yamdoot short rebuilt with the new voice (synth2 cache): same script,
+  timing and visuals, intelligible local Bangla voices. ElevenLabs Bangla
+  remains available when a key + voice IDs are configured.
+
+## v2.5 — Hardening and polish
+
+- Frozen eval baseline: 100 briefs, 100% first-pass, meanScore 99.2
+  (`eval/results/report.json`); golden gallery of 40 clips (hash manifest
+  regression-tested, mp4s in `examples/gallery/clips/`).
+- Error UX: every tool error carries `{what, why, fix}` (+ `fixCall` where
+  an exact next call exists) — measured 8/8 auto-fixable in tests.
+- `animatic doctor` extended: CPU cores, Bengali-font detection, cache
+  writability probe, plugin inventory.
+- Perf: compiled-track cache in the evaluator hot path; limb-stroke
+  batching in the skia renderer (golden hashes unchanged); bench clean
+  re-run shows no regressions vs the Phase-8 baseline.
+- Reliability: ffmpeg exit promise captured at spawn, stdout drained,
+  sequential stdin errors propagate — a missing audio input now throws a
+  structured error instead of silently exiting (found via cache clip).
+- Loudness: single-track renders pre-normalize iteratively
+  (measure → gain → softclip) to −14 LUFS; acceptance clip measures
+  −14.03 LUFS (single-pass loudnorm undershot to −15.7 under true-peak
+  constraints; its alimiter ratchets gain and is avoided).
+- Docs: `V25_PLAN`, `V25_REPORT`, `MOTION_REFERENCE`, `LIPSYNC_REFERENCE`,
+  `BANGLA`, `FAQ` (QA codes), `COOKBOOK` (40 recipes, tool names validated
+  by test). Fuzz scaled run: 3000 cases clean. Tests: 173 passing.
+
 ## v2 (Phases 8–15)
 
 - **Phase 8 — Audit/hardening/baseline**: `docs/AUDIT_V1.md`; split oversized

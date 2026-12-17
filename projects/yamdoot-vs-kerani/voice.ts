@@ -1,5 +1,8 @@
 import { mkdir, access } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const voicesDir = join(dirname(fileURLToPath(import.meta.url)), "out", "voices");
 import { hashSeed } from "@animatic/core";
 import { formantSynthesize, ElevenLabsTTSAdapter, decodeAudioFile, writeWavFile, type DecodedAudio } from "@animatic/lipsync";
 
@@ -8,7 +11,7 @@ export interface VoicesConfigLike { modelId: string; outputFormat: string; langu
 async function exists(p: string): Promise<boolean> { try { await access(p); return true; } catch { return false; } }
 export async function getLineAudio(line: ScriptLineLike, who: string, script: { characters: Record<string, { pitch: number }> }, voices: VoicesConfigLike, useEleven: boolean, synthUnit: number): Promise<{ audio: DecodedAudio; source: string; file: string }> {
   const text = line.text!;
-  const cacheKey = useEleven ? `el-${who}` : `synth-${who}-${synthUnit.toFixed(3)}`;
+  const cacheKey = useEleven ? `el-${who}` : `synth2-${who}-${synthUnit.toFixed(3)}`; // synth2 = Klatt parallel formant synth (v2 cache)
   const cacheFile = join(voicesDir, `${cacheKey}-${hashSeed(text).toString(36)}.wav`);
   if (await exists(cacheFile)) return { audio: await decodeAudioFile(cacheFile), source: "cache", file: cacheFile };
   await mkdir(voicesDir, { recursive: true });

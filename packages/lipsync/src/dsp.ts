@@ -178,8 +178,15 @@ export function vadSegments(frames: AudioFrameFeatures[], opts: { hopSec?: numbe
   const rmsValues = frames.map((f) => f.rms);
   const noiseFloor = percentile(rmsValues, 20);
   const peak = percentile(rmsValues, 95);
-  const hi = Math.max(0.008, noiseFloor * 1.8, peak * 0.08);
-  const lo = Math.max(0.004, hi * 0.5);
+  // Cap the noise-floor term by a peak-relative bound: on dense, loud speech
+  // (few near-silent frames) p20 is itself speech-level, and uncapped
+  // noiseFloor*1.8 pushes hi above most consonant frames, fragmenting
+  // segments to vowel cores and understating speech duration downstream.
+  const hi = Math.max(0.008, Math.min(noiseFloor * 1.8, peak * 0.3), peak * 0.06);
+  // Wide hysteresis: stop closures (60-120ms of near-silence) and quiet
+  // fricatives must not split segments — the merge-passes below handle gaps,
+  // and a higher lo threshold reopens segments mid-word on continuous speech.
+  const lo = Math.max(0.004, hi * 0.38);
   const flags: boolean[] = new Array(frames.length).fill(false);
   let speech = false;
   for (let i = 0; i < frames.length; i++) {
@@ -188,7 +195,8 @@ export function vadSegments(frames: AudioFrameFeatures[], opts: { hopSec?: numbe
     else if (speech && r < lo) speech = false;
     flags[i] = speech;
   }
-  // merge gaps < 120ms, drop segments < 80ms
+  // Merge gaps < 250ms (stop closures and short inter-word dips), drop segments < 80ms.
+  // Sentence pauses (≥400ms in the duration model) still split segments.
   const segs: SpeechSegment[] = [];
   let i = 0;
   while (i < frames.length) {
@@ -200,7 +208,7 @@ export function vadSegments(frames: AudioFrameFeatures[], opts: { hopSec?: numbe
   const merged: SpeechSegment[] = [];
   for (const s of segs) {
     const last = merged[merged.length - 1];
-    if (last && s.start - last.end < 0.12) last.end = s.end;
+    if (last && s.start - last.end < 0.25) last.end = s.end;
     else merged.push({ ...s });
   }
   return { segments: merged.filter((s) => s.end - s.start >= 0.08), hi, lo, speechFlag: flags };

@@ -54,15 +54,24 @@ export function diarize(audioInput: DecodedAudio, opts: { speakers?: number; see
   const features = analyzeAudio(audioInput);
   const vad = vadSegments(features);
   const segs: SegmentFeature[] = [];
+  // Split long VAD segments into <=0.8s chunks before clustering: with
+  // continuous speech a whole multi-speaker recording can be one VAD
+  // segment, and per-segment features would average all speakers together.
   for (const seg of vad.segments) {
-    const inSeg = features.filter((f) => f.t >= seg.start && f.t < seg.end);
-    if (!inSeg.length) continue;
-    const voiced = inSeg.filter((f) => f.pitchVoiced);
-    const meanPitch = voiced.length ? voiced.reduce((a, f) => a + f.pitch, 0) / voiced.length : 0;
-    const mfccMean = [0, 1, 2].map((c) => inSeg.reduce((a, f) => a + (f.mfcc[c] ?? 0), 0) / inSeg.length);
-    const centroid = inSeg.reduce((a, f) => a + f.centroid, 0) / inSeg.length;
-    const vec = [Math.log(Math.max(20, meanPitch)) * 2, ...mfccMean.map((v) => v * 0.15), centroid / 2000];
-    segs.push({ start: seg.start, end: seg.end, vec });
+    const dur = seg.end - seg.start;
+    const nChunks = Math.max(1, Math.ceil(dur / 0.8));
+    for (let ci = 0; ci < nChunks; ci++) {
+      const cStart = seg.start + (dur * ci) / nChunks;
+      const cEnd = seg.start + (dur * (ci + 1)) / nChunks;
+      const inSeg = features.filter((f) => f.t >= cStart && f.t < cEnd);
+      if (!inSeg.length) continue;
+      const voiced = inSeg.filter((f) => f.pitchVoiced);
+      const meanPitch = voiced.length ? voiced.reduce((a, f) => a + f.pitch, 0) / voiced.length : 0;
+      const mfccMean = [0, 1, 2].map((c) => inSeg.reduce((a, f) => a + (f.mfcc[c] ?? 0), 0) / inSeg.length);
+      const centroid = inSeg.reduce((a, f) => a + f.centroid, 0) / inSeg.length;
+      const vec = [Math.log(Math.max(20, meanPitch)) * 2, ...mfccMean.map((v) => v * 0.15), centroid / 2000];
+      segs.push({ start: cStart, end: cEnd, vec });
+    }
   }
   if (!segs.length || k === 1) return vad.segments.map((s) => ({ start: s.start, end: s.end, speaker: 0 }));
   // deterministic farthest-point init

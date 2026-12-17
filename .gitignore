@@ -13,3 +13,4 @@ examples/out/*.json
 coverage/
 examples/out_v2/
 eval/results/work/
+examples/gallery/clips/

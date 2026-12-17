@@ -134,9 +134,9 @@ async function main(): Promise<void> {
   addRoomDressing(builder, W, H);
   builder.camera("camera", { x: 540, y: 1120, rot: 0 }, 1.15);
   builder.addNode({ id: "overlay", type: "overlay" } as never);
-  builder.character("yamdoot", yamdootDef, { x: starts.yamdoot.x, y: GROUND_Y });
-  builder.character("haripada", haripadaDef, { x: starts.haripada.x, y: GROUND_Y });
-  builder.character("yamraj", yamrajDef, { x: starts.yamraj.x, y: GROUND_Y });
+  builder.character("yamdoot", yamdootDef, { x: starts.yamdoot!.x, y: GROUND_Y });
+  builder.character("haripada", haripadaDef, { x: starts.haripada!.x, y: GROUND_Y });
+  builder.character("yamraj", yamrajDef, { x: starts.yamraj!.x, y: GROUND_Y });
   // props (positions driven by follow tracks below)
   builder.group("glasses", { x: 0, y: 0 }, [
     { id: "glassL", type: "shape", shape: { kind: "ellipse", points: [], rx: 27, ry: 21, stroke: "#111827", strokeWidth: 4 }, transform: { x: -21, y: 0 } } as never,

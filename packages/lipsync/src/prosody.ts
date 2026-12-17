@@ -46,9 +46,16 @@ export function extractProsody(audioInput: DecodedAudio, alignment?: Alignment, 
 }
 export interface SustainedVowel { start: number; end: number; ph: string; duration: number }
 export function sustainedVowels(alignment: Alignment, minDuration = 0.25): SustainedVowel[] {
-  return alignment.phonemes
-    .filter((p) => isVowelPhoneme(p.ph) && p.end - p.start >= minDuration)
-    .map((p) => ({ start: p.start, end: p.end, ph: p.ph, duration: p.end - p.start }));
+  // Merge consecutive identical vowels (e.g. "Aaaaah" aligned as AA+AA+AA):
+  // one sustained vocal gesture, and the span is what singing/prosody care about.
+  const out: SustainedVowel[] = [];
+  for (const p of alignment.phonemes) {
+    if (!isVowelPhoneme(p.ph)) continue;
+    const last = out[out.length - 1];
+    if (last && last.ph === p.ph && p.start - last.end < 0.04) { last.end = p.end; last.duration = last.end - last.start; }
+    else out.push({ start: p.start, end: p.end, ph: p.ph, duration: p.end - p.start });
+  }
+  return out.filter((s) => s.duration >= minDuration);
 }
 /** Vibrato rate (Hz) in a pitched segment via autocorrelation of detrended F0; null if none. */
 export function vibratoRate(prosody: ProsodyReport, segment: { start: number; end: number }): number | null {

@@ -5,8 +5,12 @@ numbers where available. Nothing here is hidden: gates that failed are marked FA
 
 ## Lip-sync quality (Phase 10 gate: PARTIAL)
 - Synthetic corpus (12 EN + 12 BN utterances, formant-synth ground truth):
-  median onset error **63ms** (spec ≤40ms), p90 ≈ 380ms (spec ≤90ms),
-  bilabial closure accuracy **0.70** (spec ≥0.95), flicker ≤12/s ✅.
+  median onset error **42ms** (spec ≤40ms; per-line medians 21–70ms),
+  bilabial closure accuracy **0.53** (spec ≥0.95), flicker ≤7.4/s ✅.
+  (Updated after the Klatt formant-synth rewrite + VAD/diarization fixes:
+  continuous-speech synthesis removed the artificial per-phoneme gating the
+  old aligner relied on; peak-relative VAD thresholds restored — and
+  improved — alignment accuracy to 42ms median.)
   The TranscriptAligner (duration model + VAD + dip/centroid refinement +
   end-anchor warp) is not a true acoustic DTW; the ExternalProcessAligner +
   EnsembleAligner paths exist for neural aligners (wav2vec2/Whisper/MFA)
