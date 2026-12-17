@@ -33,16 +33,16 @@ export function renderFrameToCanvas(fs: FrameState, opts: RenderCanvasOptions = 
   const canvas = new Canvas(outW, outH);
   const ctx = canvas.getContext("2d") as unknown as SkiaCtx;
   boilCtx = { amount: opts.lineBoil ?? 0, frame: opts.frameIndex ?? Math.round(fs.t * fs.fps) };
-  // background
-  if (opts.transparentBg) {
-    // leave fully transparent (alpha export: WebM/APNG/cache layers)
-  } else if (fs.background.gradientTo) {
-    const grad = ctx.createLinearGradient(0, 0, 0, outH);
-    grad.addColorStop(0, colorToCss(fs.background.color));
-    grad.addColorStop(1, colorToCss(fs.background.gradientTo));
-    ctx.fillStyle = grad;
-  } else ctx.fillStyle = colorToCss(fs.background.color);
-  ctx.fillRect(0, 0, outW, outH);
+  // background (skipped entirely for transparent alpha output)
+  if (!opts.transparentBg) {
+    if (fs.background.gradientTo) {
+      const grad = ctx.createLinearGradient(0, 0, 0, outH);
+      grad.addColorStop(0, colorToCss(fs.background.color));
+      grad.addColorStop(1, colorToCss(fs.background.gradientTo));
+      ctx.fillStyle = grad;
+    } else ctx.fillStyle = colorToCss(fs.background.color);
+    ctx.fillRect(0, 0, outW, outH);
+  }
   ctx.save();
   // output scale * view
   const sx = outW / fs.width, sy = outH / fs.height;

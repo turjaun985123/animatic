@@ -36,7 +36,11 @@ export interface FrameState {
 }
 export type ChannelMap = Map<string, TrackValue>;
 /** Action-unit-lite facial channels (v2): `<char>.<au>` scalar tracks. */
-export const AU_CHANNELS = ["browInner", "browOuter", "browLower", "lidOpen", "squint", "eyeWide", "cheekRaise", "noseWrinkle", "mouthCornerUp", "mouthCornerDown", "lipPress", "jawSide", "pupil"] as const;
+export const AU_CHANNELS = [
+  "browInner", "browOuter", "browLower", "browAngle", "lidOpen", "lidTighten", "lowerLidRaise", "squint", "eyeWide",
+  "cheekRaise", "noseWrinkle", "upperLipRaise", "mouthCornerUp", "mouthCornerDown", "lipCornerPull", "lipCornerDepress",
+  "dimple", "lipPress", "lipStretch", "lipPucker", "jawSide", "jawDrop", "tongueShow", "chinRaise", "pupil",
+] as const;
 export type AuChannel = (typeof AU_CHANNELS)[number];
 interface CompiledEntry { track: Track; startT: number; endT: number; clipStart: number | null }
 const compiledCache = new WeakMap<object, { fp: number; entries: CompiledEntry[] }>();
