@@ -11,26 +11,55 @@ of `(scene, t)`. Time is an input, never a side effect.
 | `core` | math (Vec2/Mat3/Transform/Color/Rect), seeded PRNG, simplex noise, easing + analytic springs, time model, tracks/keyframes, timeline/clips/markers, scene graph + scene JSON + zod schemas + migrations, RFC 6902 patch, typed builder DSL, pure `FrameState` evaluator |
 | `rig` | skeletal rigs, FK, 2-bone IK, FABRIK, look-at/aim, angle limits, spring bones (deterministic from t=0), pose library/blending, part slots, procedural characters (stickman/blob/humanoid) |
 | `motion` | Movement Core: locomotion (no foot slide), gestures/actions, idle life, animation-principles post-processors, motion state machine, steering/navigation, prop physics-lite, camera direction, transitions, retargeting by named bone roles |
-| `lipsync` | Lip-Sync Core: WAV I/O + ffmpeg fallback, hand-written DSP (FFT, mel/MFCC-lite, YIN pitch, VAD), G2P (English rules + dictionary + Bangla fallback), three aligners behind `PhonemeAligner`, 9/15 viseme sets, coarticulation polish, speech-performance layer, multi-speaker, TTS adapters, formant synth, lip-sync QA + auto-tune |
-| `render` | skia-canvas backend, SVG backend, streaming ffmpeg pipeline (raw RGBA → stdin, audio mux), Shorts/YouTube presets, parallel range rendering, contact sheets / previews |
-| `agent` | tool API (zod in/out, structured errors with fix hints), MCP server, CLI, planner loop with `LLMClient`, text-native perception (`describe_frame/timeline`), QA critic with suggested patches, skill registry, replayable `run.jsonl` logs |
-| `assets` | built-in characters, mouth art sets, props, backgrounds |
+| `motion-nl` | natural-language motion: 158-verb registry, parser, timing-graph compiler, deterministic retrieval over motion corpus |
+| `lipsync` | Lip-Sync Core: WAV I/O + ffmpeg fallback, hand-written DSP (FFT, mel/MFCC-lite, YIN pitch, VAD), G2P (12 language packs), aligner-adapter contract with pinned artifacts, 9/15 viseme sets, coarticulation, speech-performance layer, multi-speaker, TTS adapters, formant synth, lip-sync QA + auto-tune |
+| `audio` | procedural seeded music, SFX/foley synthesis, BS.1770 loudness + normalization/ducking, captions (SRT/VTT/ASS) |
+| `physics` | deterministic rigid bodies + verlet ragdoll |
+| `render` | skia-canvas backend, SVG backend, streaming ffmpeg pipeline (raw RGBA → stdin, audio mux), GPU-encode probing with software fallback, Shorts/YouTube presets, parallel range rendering, contact sheets / previews, frame hashing |
+| `assets` | built-in characters (incl. Bangladeshi presets), mouth art sets, props, backgrounds, style packs, SVG/Lottie importers |
+| `autorig` | raster/flat-SVG auto-rigging, Rig Doctor (RD001–RD013), character sheets, rig DNA format |
+| `acting` | face v3 (25 AUs, 16 emotions, VAD blends), blink model, hand grips, 8-metric acting critic + transactional repair |
+| `templates` | 13 templates (12 spec + `bangladesh-starter`), 4 presets, typed slot validation (`TemplateFillError`), captions, duration auto-fit, golden hashes |
+| `studio` | transaction-log editing server, panels API, offline single-file preview UI |
+| `brand` | brand kit schema + lint (BR001–BR006) + series registry |
+| `collab` | canonical serialization, semantic three-way merge, comment patches, approval gates |
+| `publish` | 9 export profiles, metadata, thumbnail picker, A/B variants, dry-run upload adapters |
+| `batch` | journaled resumable batch runner + independent manifest verifier |
+| `localize` | unattended localization: translate/TTS/realign/reflow/loudness/QA across validated language packs |
+| `farm` | GOP-aligned range cache, parallel workers, retries/quarantine, hash-identical stream-copy stitch |
+| `eval` | brief-driven eval harness + run comparison |
+| `bench` | micro benchmarks + baseline comparison |
+| `agent` | zod-validated tool API, unified executor (`createFullExecutor` / `registerAllTools`), v3 pipeline tools, MCP server, CLI, HTTP API, planner loop with `LLMClient`, text-native perception (`describe_frame`/`describe_timeline`), QA critic with suggested patches, skill registry, replayable `run.jsonl` logs |
+
+## Unified tool surface
+
+Every front end — CLI, REST/HTTP API, MCP stdio server, planner loop and the
+generated schema/capabilities docs — goes through one place:
+`packages/agent/src/executor.ts` (`createFullExecutor` / `registerAllTools`).
+It registers the base tools, planner tools, v2 tools, audio tools and the 12
+v3 pipeline tools (`packages/agent/src/toolsPipeline.ts`), exposing 74 tools
+total. `registerV2Tools(createExecutor(...))` remains at 56 tools for existing
+v2 callers.
 
 ## Data flow
 
 ```mermaid
 flowchart LR
   Brief["Text brief / tool calls"] --> Planner["agent/planner.ts<br/>LLMClient + local planner"]
-  Planner --> Tools["agent/tools.ts<br/>zod-validated tool API"]
+  Planner --> Exec["agent/executor.ts<br/>createFullExecutor (74 tools)"]
+  Exec --> Tools["agent/tools.ts<br/>zod-validated tool API"]
+  Exec --> Pipe["agent/toolsPipeline.ts<br/>v3 craft + pipeline tools"]
   Tools --> Scene["Scene JSON (core/schemas)<br/>+ RFC6902 patches"]
+  Pipe --> Scene
   Scene --> Eval["core FrameState evaluator<br/>renderFrame(scene, t) pure"]
-  Motion["motion generators<br/>→ tracks"] --> Scene
+  Motion["motion / motion-nl generators<br/>→ tracks"] --> Scene
   Lip["lipsync pipeline<br/>audio → phonemes → visemes → mouth tracks"] --> Scene
   Eval --> Canvas["render/canvas.ts (skia)"]
   Eval --> SVG["render/svg.ts"]
-  Canvas --> FF["render/ffmpeg.ts<br/>stdin RGBA → libx264 + AAC mux"]
+  Canvas --> FF["render/ffmpeg.ts<br/>stdin RGBA → H.264 + AAC mux"]
   SVG --> FF
   Tools --> QA["agent/qa.ts critic<br/>lint_scene with patches"]
+  Pipeline["templates / brand / acting critic / collab"] --> QA
   QA -. patches .-> Tools
   Eval --> Desc["describe_frame / describe_timeline (text)"]
   Desc --> Planner

@@ -105,7 +105,6 @@ export function steerAvoid(state: SteeringAgentState, obstacles: Obstacle[], p: 
       const away = norm(sub(state.pos, o));
       const strength = (o.r + 20 - Math.min(dPos, dAhead)) / Math.max(1, o.r);
       force = add(force, mul(away, p.maxForce * clampNum(strength, 0.2, 2)));
-      force = add(force, mul(perp(velDir), p.maxForce * 0.4 * (away.x * velDir.y - away.y * velDir.x >= 0 ? 1 : -1) * 0));
     }
   }
   return limit(force, p.maxForce * 1.5);

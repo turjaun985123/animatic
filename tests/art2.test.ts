@@ -1,14 +1,14 @@
 import { describe, it, expect } from "vitest";
-import { mkdtemp, writeFile, readFile, stat, readdir } from "node:fs/promises";
+import { mkdtemp, readFile, stat, readdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { SceneBuilder, renderFrame, parseScene, type SceneNode } from "@animatic/core";
+import { SceneBuilder, renderFrame } from "@animatic/core";
 import { buildStickman, buildHumanoid, createRig, solveFK, paintWeights, deformLBS, deformFFD } from "@animatic/rig";
 import { importSvgLayered, importSpine, importLottie, importPngSequence, makeParallaxBackground, applyStylePackToScene, listStylePacks } from "@animatic/assets";
 import { exportGif, exportWebM, exportApng, exportPngSequence, exportSpriteSheet, exportLottie, exportAnimatedSvg, particleEmitter, applyPostFx, parseCubeLut, renderFrameToCanvas, canvasToRaw } from "@animatic/render";
-import { kineticText, textOnPathNode, parallaxFollowTracks } from "@animatic/motion";
+import { parallaxFollowTracks } from "@animatic/motion";
 import { gridPositions, stackPositions, distributePositions } from "@animatic/core";
 
 const execAsync = promisify(execFile);

@@ -22,7 +22,7 @@ function timed(charId: string, rig: Rig, keys: PoseKeyFrame[], duration: number,
   const start = opts.start ?? { x: 0, y: 0 };
   return bakeCharacterMotion(charId, rig, dur, (t) => {
     let s = samplePoseKeys(scaled, t, sp.ease, resolveIntensity(opts) * personalityFx(opts).gestureMul);
-    if (!s.root?.x && !s.root?.y) s = { ...s, root: { x: start.x, y: start.y, ...(s.root ?? {}) } };
+    if (!s.root?.x && !s.root?.y) s = { ...s, root: { x: start.x, y: start.y, ...s.root } };
     else s = { ...s, root: { x: s.root.x ?? start.x, y: s.root.y ?? start.y, ...s.root } };
     if (sampleFn) s = sampleFn(t, s);
     return s;
@@ -135,7 +135,7 @@ export function jump(charId: string, rig: Rig, opts: ActionOptions = {}): Motion
   return bakeCharacterMotion(charId, rig, dur, (t) => {
     const base = samplePoseKeys(scaled, t, typeof sp.ease === "string" ? sp.ease : "cubicInOut", resolveIntensity(opts));
     const launch = 0.16 * dur, land = 0.82 * dur;
-    const root = { x: start.x, y: start.y, ...(base.root ?? {}) };
+    const root = { x: start.x, y: start.y, ...base.root };
     if (t > launch && t < land) {
       const u = (t - launch) / (land - launch);
       root.y = start.y - height * 4 * u * (1 - u);
@@ -168,9 +168,7 @@ function sitStandSample(rig: Rig, start: Vec2, seatHeight: number, downU: number
   const rest = new Map(rig.def.rig.bones.map((b) => [b.name, b.rot ?? 0]));
   // Feet stay planted at their standing spots; hips descend to seat height and
   // knees bend via IK (no foot slide during sit-down / stand-up).
-  const hipHeight = Math.max(legLen * 0.16, legLen - seatHeight * downU - (legLen - legLen) * 0);
   const hipH = downU <= 0 ? legLen : Math.max(legLen * 0.16, legLen - seatHeight * downU);
-  void hipHeight;
   const rootY = start.y + (legLen - hipH);
   const hipsOff = deg(7) * downU;
   const torsoOff = deg(11) * downU;

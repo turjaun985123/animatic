@@ -70,9 +70,8 @@
   with network/exec denial + timeout — all verified by tests, pack/install,
   CLI `plugin init|test|pack|install`); REST/JSON-RPC API with job queue +
   optional bearer auth (`animatic api`); Python thin client
-  (`python/animatic`, py_compile + live API test); Dockerfile +
-  docker-compose (not built here — no Docker daemon in env). WASM build
-  not produced (documented).
+  (`python/animatic`, py_compile + live API test). WASM build not produced
+  (documented).
 
 ## Test results
 
@@ -112,7 +111,7 @@
 ## Known limitations
 
 See `docs/KNOWN_LIMITATIONS_V2.md` (lip-sync thresholds, coverage, mutation
-testing, GPU raster, WASM, Docker build, sandbox strength, per-layer cache,
+testing, GPU raster, WASM, sandbox strength, per-layer cache,
 BVH subset, vision critic live model).
 
 ## Next 10 recommended improvements (for v3)
@@ -130,4 +129,4 @@ BVH subset, vision critic live model).
 8. Mutation-testing CI job (Stryker) on easing/IK/DSP/aligners.
 9. WASM core build for browser live preview parity (frame-state equality tests).
 10. Render-farm hardening: shared segment cache over HTTP, lease-based
-    range assignment through the job API, Docker image built in CI.
+    range assignment through the job API.

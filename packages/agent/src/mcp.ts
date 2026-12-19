@@ -1,10 +1,9 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
-import { createExecutor, type ToolExecutor } from "./tools.js";
-import { registerPlannerTools } from "./planner.js";
-import { registerV2Tools } from "./toolsV2.js";
-import { registerAudioTools } from "./audioTools.js";
+import type { ToolExecutor } from "./tools.js";
+import { createExecutor } from "./tools.js";
+import { registerAllTools } from "./executor.js";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -16,10 +15,8 @@ const EMBEDDED_GUIDE = [
   "Verify with describe_frame(t)/describe_timeline (text-native), fix with apply_patch from lint_scene suggestedPatch entries.",
 ].join("\n");
 export function buildMcpServer(executor: ToolExecutor): McpServer {
-  registerPlannerTools(executor);
-  registerV2Tools(executor);
-  registerAudioTools(executor);
-  const server = new McpServer({ name: "animatic", version: "1.0.0" });
+  registerAllTools(executor);
+  const server = new McpServer({ name: "animatic", version: "3.0.0" });
   server.resource("agent-guide", "animatic://guide", async (uri) => {
     let text = EMBEDDED_GUIDE;
     try { text = readFileSync(join(process.cwd(), "docs", "AGENT_GUIDE.md"), "utf8"); } catch { /* embedded fallback */ }
@@ -44,8 +41,7 @@ export function buildMcpServer(executor: ToolExecutor): McpServer {
   return server;
 }
 export async function startMcpServer(workDir?: string): Promise<void> {
-  const executor = createExecutor(workDir);
-  const server = buildMcpServer(executor);
+  const server = buildMcpServer(createExecutor(workDir));
   const transport = new StdioServerTransport();
   await server.connect(transport);
 }

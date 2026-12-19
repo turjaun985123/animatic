@@ -104,7 +104,7 @@ export async function localizeScene(sceneIn: SceneDocument, opts: LocalizeOption
     let lipMedianSum = 0;
     let lipCount = 0;
     let loudDeltaSum = 0;
-    for (const line of [...scene.dialogue]) {
+    for (const line of scene.dialogue) {
       const translated = translator ? await translator.translate(line.text ?? "", from, lang) : (line.text ?? "");
       const pitch = pitchFor(sceneIn, line.character);
       const audio = await tts.synthesize(translated, lang, pitch);

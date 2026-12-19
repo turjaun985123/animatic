@@ -5,7 +5,7 @@
  * environment or ./ .env (gitignored) via loadProjectEnv. Never prints the key.
  * Usage: npx tsx projects/yamdoot-vs-kerani/list-voices.ts
  */
-import { dirname, join } from "node:path";
+import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadProjectEnv } from "./voice.js";
 

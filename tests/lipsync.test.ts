@@ -6,7 +6,7 @@ import {
   VISEME_9, VISEME_15, validateVisemeSet, phonemeToViseme, ipaToViseme,
   formantSynthesize,
   TranscriptAligner, AcousticAligner, parseRhubarb, parseWhisper, parseTextGrid, parseTtsVisemeEvents,
-  coarticulate, mouthTracks, visemeAt,
+  coarticulate, visemeAt,
   lipSyncFromAudio, lipSyncQA, autoTuneLipSync, detectPerformance,
   ElevenLabsTTSAdapter,
 } from "@animatic/lipsync";
@@ -211,7 +211,7 @@ describe("elevenlabs adapter", () => {
     let seenUrl = "", seenKey = "", seenBody = "";
     const fetchFn = (async (url: string, init?: RequestInit) => {
       seenUrl = String(url);
-      seenKey = (init?.headers as Record<string, string>)["xi-api-key"]!;
+      seenKey = String((init?.headers as Record<string, string> | undefined)?.["xi-api-key"] ?? "");
       seenBody = String(init?.body ?? "");
       return new Response(pcm, { status: 200, headers: { "content-type": "audio/pcm" } });
     }) as unknown as typeof fetch;
@@ -219,7 +219,7 @@ describe("elevenlabs adapter", () => {
     const r = await adapter.synthesize("হরিপদ মজুমদার!");
     expect(seenUrl).toContain("voiceYam");
     expect(seenKey).toBe("test-key");
-    expect(JSON.parse(seenBody).model_id).toBe("eleven_multilingual_v2");
+    expect(JSON.parse(seenBody).model_id).toBe("eleven_v3");
     expect(r.audio.sampleRate).toBe(44100);
     expect(r.audio.duration).toBeCloseTo(1, 2);
   });

@@ -1,6 +1,7 @@
 #!/usr/bin/env tsx
 /**
- * Generates docs/SCHEMA.md from the zod schemas (scene schema + agent tools).
+ * Generates docs/SCHEMA.md from the zod schemas (scene schema + agent tools)
+ * and docs/CAPABILITIES.md from `list_capabilities`.
  * Run: pnpm gen:schema  (or npx tsx tools/gen-schema.ts)
  */
 import { writeFile } from "node:fs/promises";
@@ -11,68 +12,37 @@ import {
   SceneSchema, TrackSchema, CharacterDefSchema, TransformSchema, EasingSpecSchema,
   MarkerSchema, ClipSchema, DialogueSchema, AudioTrackSchema, CURRENT_SCENE_VERSION,
 } from "@animatic/core";
-import { createExecutor, registerPlannerTools, registerV2Tools, registerAudioTools } from "@animatic/agent";
+import { createFullExecutor } from "@animatic/agent";
 
-type AnySchema = { _def: { typeName: string; [k: string]: unknown }; description?: string };
-function jsonSchema(schema: unknown, depth = 0): Record<string, unknown> {
-  if (depth > 6 || !schema || typeof schema !== "object") return {};
-  const s = schema as AnySchema;
-  const def = (s._def ?? {}) as Record<string, unknown>;
-  const typeName = String(def["typeName"] ?? "");
-  const desc = (s as { description?: string }).description;
-  const withDesc = (o: Record<string, unknown>) => (desc ? { ...o, description: desc } : o);
-  switch (typeName) {
-    case "ZodString": return withDesc({ type: "string" });
-    case "ZodNumber": return withDesc({ type: "number" });
-    case "ZodBoolean": return withDesc({ type: "boolean" });
-    case "ZodUnknown": case "ZodAny": return withDesc({});
-    case "ZodLiteral": return withDesc({ const: (def["value"] as unknown) ?? null });
-    case "ZodEnum": return withDesc({ type: "string", enum: def["values"] as string[] });
-    case "ZodNativeEnum": return withDesc({ enum: Object.values((def["values"] as Record<string, unknown>) ?? {}).filter((v) => typeof v !== "number") });
-    case "ZodArray": return withDesc({ type: "array", items: jsonSchema(def["type"], depth + 1) });
-    case "ZodOptional": case "ZodNullable": case "ZodDefault": case "ZodCatch": return jsonSchema(def["innerType"], depth + 1);
-    case "ZodEffects": return jsonSchema(def["schema"], depth + 1);
-    case "ZodLazy": {
-      try { const getter = def["getter"] as () => unknown; return jsonSchema(getter(), depth + 1); }
-      catch { return withDesc({}); }
-    }
-    case "ZodUnion": {
-      const opts = (def["options"] as unknown[]) ?? [];
-      return withDesc({ anyOf: opts.map((o) => jsonSchema(o, depth + 1)) });
-    }
-    case "ZodDiscriminatedUnion": {
-      const opts = (def["options"] as Map<string, unknown> | unknown[]) ?? [];
-      const list = opts instanceof Map ? [...opts.values()] : (opts as unknown[]);
-      return withDesc({ anyOf: list.map((o) => jsonSchema(o, depth + 1)) });
-    }
-    case "ZodRecord": return withDesc({ type: "object", additionalProperties: jsonSchema(def["valueType"], depth + 1) });
-    case "ZodTuple": return withDesc({ type: "array", items: { anyOf: ((def["items"] as unknown[]) ?? []).map((i) => jsonSchema(i, depth + 1)) } });
-    case "ZodObject": {
-      const shape = (def["shape"] as () => Record<string, unknown>)?.() ?? (def["shape"] as Record<string, unknown>) ?? {};
-      const properties: Record<string, unknown> = {};
-      const required: string[] = [];
-      for (const [key, val] of Object.entries(shape)) {
-        properties[key] = jsonSchema(val, depth + 1);
-        const inner = (val as AnySchema)._def?.typeName;
-        if (!["ZodOptional", "ZodDefault", "ZodCatch"].includes(String(inner))) required.push(key);
-      }
-      return withDesc({ type: "object", properties, ...(required.length ? { required } : {}), additionalProperties: false });
-    }
-    default: return withDesc({});
-  }
+/** Convert any zod (v4) schema to JSON Schema using the built-in converter. */
+function jsonSchema(schema: unknown): Record<string, unknown> {
+  return z.toJSONSchema(schema as z.ZodTypeAny, { unrepresentable: "any", io: "input" }) as Record<string, unknown>;
+}
+function typeLabel(v: unknown): string {
+  if (!v || typeof v !== "object") return "any";
+  const s = v as { type?: unknown; enum?: unknown[]; const?: unknown; anyOf?: unknown[]; oneOf?: unknown[]; $ref?: string };
+  if (Array.isArray(s.type)) return s.type.map(String).join(" | ");
+  if (typeof s.type === "string") return s.type;
+  if (Array.isArray(s.enum)) return "enum";
+  if (s.anyOf || s.oneOf) return "union";
+  if (s.$ref) return String(s.$ref).replace(/^#\/\$defs\//, "");
+  if (s.const !== undefined) return `const ${JSON.stringify(s.const)}`;
+  return "any";
 }
 function mdTable(name: string, schema: z.ZodTypeAny): string {
-  const js = jsonSchema(schema) as { properties?: Record<string, unknown>; required?: string[]; type?: string };
+  const js = jsonSchema(schema);
+  const props = js["properties"] as Record<string, unknown> | undefined;
+  const required = new Set(Array.isArray(js["required"]) ? (js["required"] as string[]) : []);
   const lines = [`### \`${name}\``, ""];
-  if (js.properties) {
+  if (props) {
     lines.push("| Field | Type | Required |", "|---|---|---|");
-    for (const [k, v] of Object.entries(js.properties)) {
-      const t = (v as { type?: string; enum?: string[]; anyOf?: unknown[] }).type ?? ((v as { enum?: string[] }).enum ? "enum" : "any");
-      lines.push(`| ${k} | ${t} | ${js.required?.includes(k) ? "yes" : "no"} |`);
+    for (const [k, v] of Object.entries(props)) {
+      lines.push(`| ${k} | ${typeLabel(v)} | ${required.has(k) ? "yes" : "no"} |`);
     }
-  } else lines.push(`Type: ${js.type ?? "any"}`);
+  } else lines.push(`Type: ${typeLabel(js)}`);
   lines.push("");
-  lines.push("```json", JSON.stringify(js, null, 2).slice(0, 6000), "```", "");
+  const { $schema: _schema, ...body } = js;
+  lines.push("```json", JSON.stringify(body, null, 2).slice(0, 6000), "```", "");
   return lines.join("\n");
 }
 async function main(): Promise<void> {
@@ -96,7 +66,7 @@ async function main(): Promise<void> {
     "## Agent tools (MCP stdio server exposes the same schemas)",
     "",
   ];
-  const exec = registerAudioTools(registerV2Tools(registerPlannerTools(createExecutor(process.cwd()))));
+  const exec = createFullExecutor(process.cwd());
   for (const def of exec.tools.values()) {
     parts.push(mdTable(def.name, def.inputSchema as z.ZodTypeAny));
   }

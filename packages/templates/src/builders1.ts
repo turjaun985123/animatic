@@ -5,7 +5,7 @@
  */
 import { SceneBuilder, type Track } from "@animatic/core";
 import { generateAction } from "@animatic/motion";
-import { DialogueSeq, addBurnedCaptions, characterDefOf, characterRig, voicePitch, shiftTracks, type CharacterSlotValue, type TemplateContext, type TemplateDef } from "./core.js";
+import { DialogueSeq, addBurnedCaptions, characterDefOf, characterRig, voicePitch, shiftTracks, type CharacterSlotValue, type TemplateDef } from "./core.js";
 
 const HOST: CharacterSlotValue = { id: "host", kind: "humanoid", height: 300, pitch: 118, x: 0, y: 0 };
 function spec(data: Record<string, unknown>, key: string, fallback: CharacterSlotValue): CharacterSlotValue {
@@ -32,7 +32,7 @@ export const explainer: TemplateDef = {
   width: 1280, height: 720, fps: 30,
   slots: [
     { name: "title", type: "text", required: true },
-    { name: "lines", type: "list", required: true, description: "narration lines" },
+    { name: "lines", type: "list", required: true, item: "string", description: "narration lines" },
     { name: "host", type: "character", default: HOST },
     { name: "voice", type: "voice", default: "narrator" },
     { name: "bgColor", type: "color", default: "#0f2a4a" },
@@ -65,7 +65,7 @@ export const productDemo: TemplateDef = {
   width: 1280, height: 720, fps: 30,
   slots: [
     { name: "product", type: "text", required: true },
-    { name: "features", type: "list", required: true },
+    { name: "features", type: "list", required: true, item: "string" },
     { name: "price", type: "text", default: "" },
     { name: "host", type: "character", default: HOST },
     { name: "voice", type: "voice", default: "bright" },
@@ -100,7 +100,7 @@ export const storyShort: TemplateDef = {
   id: "story-short", name: "Story Short", description: "Vertical two-character dialogue story with captions (default cast overridable).",
   width: 1080, height: 1920, fps: 30,
   slots: [
-    { name: "lines", type: "list", required: true, description: "[{who,text}] or strings alternating" },
+    { name: "lines", type: "list", required: true, item: "dialogue", description: "[{who,text}] or strings alternating" },
     { name: "cast", type: "character", default: { id: "hero", kind: "humanoid", height: 340, pitch: 118 } },
     { name: "duration", type: "duration" },
   ],
@@ -164,7 +164,7 @@ export const quiz: TemplateDef = {
   width: 1080, height: 1920, fps: 30,
   slots: [
     { name: "question", type: "text", required: true },
-    { name: "options", type: "list", required: true, description: "two answer strings" },
+    { name: "options", type: "list", required: true, item: "string", description: "two answer strings" },
     { name: "answer", type: "text", required: true },
     { name: "host", type: "character", default: { id: "host", kind: "humanoid", height: 320, pitch: 140 } },
     { name: "voice", type: "voice", default: "bright" },
@@ -202,7 +202,7 @@ export const tutorial: TemplateDef = {
   width: 1280, height: 720, fps: 30,
   slots: [
     { name: "title", type: "text", required: true },
-    { name: "steps", type: "list", required: true },
+    { name: "steps", type: "list", required: true, item: "string" },
     { name: "host", type: "character", default: HOST },
     { name: "voice", type: "voice", default: "narrator" },
   ],

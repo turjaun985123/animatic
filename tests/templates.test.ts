@@ -43,6 +43,35 @@ describe("templates (spec 3.6)", () => {
     expect(errors.length).toBeGreaterThan(0);
     expect(errors.join(" ")).toContain("title");
   });
+  it("list/character slot validation rejects bad presets, dialogue lines and speakers with TEMPLATE_FILL_INVALID", async () => {
+    const t = getTemplate("bangladesh-starter")!;
+    const badPreset = structuredClone(t.sampleData) as Record<string, unknown>;
+    badPreset["cast"] = [{ id: "x", preset: "bogus" }];
+    await expect(fillTemplate("bangladesh-starter", badPreset)).rejects.toMatchObject({ name: "TemplateFillError", code: "TEMPLATE_FILL_INVALID", errors: [expect.stringContaining("bogus")] });
+    const badLine = structuredClone(t.sampleData) as Record<string, unknown>;
+    badLine["lines"] = [{}];
+    await expect(fillTemplate("bangladesh-starter", badLine)).rejects.toMatchObject({ code: "TEMPLATE_FILL_INVALID", errors: [expect.stringContaining("text")] });
+    const badSpeaker = structuredClone(t.sampleData) as Record<string, unknown>;
+    badSpeaker["lines"] = [{ who: "nobody", text: "hi" }];
+    await expect(fillTemplate("bangladesh-starter", badSpeaker)).rejects.toMatchObject({ code: "TEMPLATE_FILL_INVALID", errors: [expect.stringContaining("nobody")] });
+    const dupCast = structuredClone(t.sampleData) as Record<string, unknown>;
+    dupCast["cast"] = [{ id: "same", preset: "ayesha" }, { id: "same", preset: "rafi" }];
+    await expect(fillTemplate("bangladesh-starter", dupCast)).rejects.toMatchObject({ code: "TEMPLATE_FILL_INVALID", errors: [expect.stringContaining("repeats character id")] });
+    const badKind = structuredClone(t.sampleData) as Record<string, unknown>;
+    badKind["cast"] = [{ id: "x", kind: "robot" }];
+    await expect(fillTemplate("bangladesh-starter", badKind)).rejects.toMatchObject({ code: "TEMPLATE_FILL_INVALID", errors: [expect.stringContaining("kind")] });
+    const badDuration = structuredClone(getTemplate("explainer")!.sampleData) as Record<string, unknown>;
+    badDuration["duration"] = -2;
+    await expect(fillTemplate("explainer", badDuration)).rejects.toMatchObject({ code: "TEMPLATE_FILL_INVALID" });
+    // dialogue list items accept strings and {who?, text} for story/comedy templates
+    expect(validateSlotData(getTemplate("story-short")!, { ...structuredClone(getTemplate("story-short")!.sampleData), lines: ["narration", { who: "hero", text: "line" }] }).errors).toEqual([]);
+    expect(validateSlotData(getTemplate("story-short")!, { ...structuredClone(getTemplate("story-short")!.sampleData), lines: [42] }).errors.length).toBeGreaterThan(0);
+  });
+  it("buildBangladeshiCharacter rejects unknown presets with a clear error", async () => {
+    const { buildBangladeshiCharacter, CharacterPresetError } = await import("@animatic/assets");
+    expect(() => buildBangladeshiCharacter("bogus" as never)).toThrow(CharacterPresetError);
+    expect(() => buildBangladeshiCharacter("bogus" as never)).toThrow(/Unknown Bangladeshi character preset/);
+  });
   it("sample fills: lint zero errors + golden hash match (all 13)", { timeout: 900000 }, async () => {
     const audioDir = await mkdtemp(join(tmpdir(), "animatic-tpl-"));
     for (const t of TEMPLATES) {

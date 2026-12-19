@@ -1,11 +1,11 @@
-import { describe, it, expect, beforeEach } from "vitest";
-import { mkdtemp, writeFile, stat } from "node:fs/promises";
+import { describe, it, expect } from "vitest";
+import { mkdtemp, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawn } from "node:child_process";
 import { createExecutor } from "@animatic/agent";
-import { PlannerLoop, HeuristicLLMClient, MockLLMClient, storyboardFromBrief, type Storyboard } from "@animatic/agent";
-import { registerSkill, clearSkills, listSkills, registerPlannerTools } from "@animatic/agent";
+import { PlannerLoop, HeuristicLLMClient, MockLLMClient, storyboardFromBrief } from "@animatic/agent";
+import { registerSkill, clearSkills, listSkills, registerPlannerTools, registerV2Tools } from "@animatic/agent";
 import { scalarTrack } from "@animatic/core";
 import { buildCharacter } from "@animatic/rig";
 
@@ -63,6 +63,15 @@ describe("tool API flow", () => {
       expect(caps.tools.map((t) => t.name)).toContain("add_dialogue");
     }
   });
+  it("low-fps dialogue extends scene duration to cover frame-quantized lip tracks", async () => {
+    const lowFps = registerV2Tools(createExecutor(await tmpWork()));
+    await lowFps.execute("create_project", { width: 640, height: 360, fps: 10 });
+    await lowFps.execute("add_character", { id: "hero", kind: "stickman", x: 200, y: 300 });
+    await lowFps.execute("add_dialogue", { character: "hero", text: "Low frame-rate dialogue should stay lint clean.", at: 0.5 });
+    const lowLint = await lowFps.execute("lint_scene", {});
+    expect(lowLint.ok).toBe(true);
+    if (lowLint.ok) expect((lowLint.result as { issues: Array<{ code: string; severity: string }> }).issues.filter((i) => i.severity === "error")).toEqual([]);
+  });
   it("structured errors with hints", async () => {
     const exec = createExecutor(await tmpWork());
     const bad = await exec.execute("add_character", {});
@@ -99,7 +108,7 @@ describe("tool API flow", () => {
   it("skill registry: custom action + character discovered via capabilities", async () => {
     clearSkills();
     registerSkill({ name: "bow", description: "Test bow action", kind: "action" }, {
-      action: (charId, rig, opts) => {
+      action: (charId, rig, _opts) => {
         const head = rig.roles["head"] ?? "head";
         return { duration: 0.8, events: [], tracks: [scalarTrack(`${charId}.${head}.rot`, [{ t: 0, v: 0 }, { t: 0.4, v: 0.5 }, { t: 0.8, v: 0 }]) as never] };
       },

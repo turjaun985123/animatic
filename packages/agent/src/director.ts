@@ -11,7 +11,7 @@ export const CreativeBibleSchema = z.object({
   stylePack: z.string().default("flat"),
   characters: z.array(z.object({
     id: z.string(), name: z.string(), kind: z.enum(["stickman", "blob", "humanoid"]),
-    personality: z.string().optional(), voicePitch: z.number().optional(), colors: z.record(z.string()).optional(),
+    personality: z.string().optional(), voicePitch: z.number().optional(), colors: z.record(z.string(), z.string()).optional(),
   })),
   world: z.object({ locations: z.array(z.string()).default([]), props: z.array(z.string()).default([]) }),
 });

@@ -286,7 +286,7 @@ export const CharacterDNASchema = z.object({
   character: CharacterDefSchema,
   personality: z.array(z.string()).default([]),
   voiceProfile: z.object({ language: z.string().optional(), accent: z.string().optional(), style: z.string().optional() }).default({}),
-  metadata: z.record(z.string()).default({}),
+  metadata: z.record(z.string(), z.string()).default({}),
 });
 export type CharacterDNA = z.infer<typeof CharacterDNASchema>;
 export function createCharacterDNA(character: CharacterDef, fields: Partial<Omit<CharacterDNA, "schemaVersion" | "character">> = {}): CharacterDNA {

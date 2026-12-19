@@ -54,7 +54,7 @@ export class HttpTTSAdapter implements TTSAdapter {
     const fetchFn = this.opts.fetchFn ?? fetch;
     const res = await fetchFn(this.opts.url, {
       method: "POST",
-      headers: { "Content-Type": "application/json", ...(this.opts.headers ?? {}) },
+      headers: { "Content-Type": "application/json", ...this.opts.headers },
       body: JSON.stringify({ text, voice: voice ?? null }),
     });
     if (!res.ok) throw new Error(`HTTP TTS failed: ${res.status} ${res.statusText}`);
@@ -84,7 +84,7 @@ export interface ElevenLabsOptions {
   languageCode?: string;
 }
 /**
- * ElevenLabs TTS adapter (multilingual v2 by default — supports Bengali).
+ * ElevenLabs TTS adapter (eleven_v3 by default — supports Bengali).
  * API key comes from options or ELEVENLABS_API_KEY env (never hardcode keys).
  * Returns decoded mono audio ready for the lip-sync pipeline; word/viseme
  * events are not provided by ElevenLabs, so alignment uses the transcript.
@@ -108,7 +108,7 @@ export class ElevenLabsTTSAdapter implements TTSAdapter {
       headers: { "xi-api-key": this.apiKey(), "Content-Type": "application/json", Accept: "audio/mpeg" },
       body: JSON.stringify({
         text,
-        model_id: this.opts.modelId ?? "eleven_multilingual_v2",
+        model_id: this.opts.modelId ?? "eleven_v3",
         ...(this.opts.languageCode ? { language_code: this.opts.languageCode } : {}),
         voice_settings: {
           stability: this.opts.stability ?? 0.55,

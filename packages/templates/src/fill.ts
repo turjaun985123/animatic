@@ -31,8 +31,14 @@ export async function fillTemplate(templateId: string, data: TemplateData, ctx: 
   if (!template) throw new TemplateFillError([`unknown template "${templateId}". Available: ${TEMPLATES.map((t) => t.id).join(", ")}`]);
   const { errors, values } = validateSlotData(template, data);
   if (errors.length) throw new TemplateFillError(errors);
-  const { scene, adjustments } = await template.build(values, ctx);
-  return { scene, adjustments, templateId };
+  let built: { scene: SceneDocument; adjustments: string[] };
+  try {
+    built = await template.build(values, ctx);
+  } catch (e) {
+    if (e instanceof TemplateFillError) throw e;
+    throw new TemplateFillError([e instanceof Error ? e.message : String(e)]);
+  }
+  return { scene: built.scene, adjustments: built.adjustments, templateId };
 }
 /** Golden mid-frame hash per template (sample data, no audio dir). Regenerate on builder changes. */
 export const GOLDEN_HASHES: Record<string, string> = {

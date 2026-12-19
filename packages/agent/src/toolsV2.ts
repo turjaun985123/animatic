@@ -3,26 +3,21 @@ import { dirname, join, resolve } from "node:path";
 import { z } from "zod";
 import { scalarTrack, discreteTrack, type Track, type SceneDocument } from "@animatic/core";
 import { createRig } from "@animatic/rig";
-import { emotionTracks, blendEmotions, emotionFromValenceArousal, PERSONALITIES, personalityFx, generateAction, ragdollMotion, bounceDance, headBobTracks, cameraPulseTracks, autoCutFromDialogue, type MotionOutput, type GenOptions } from "@animatic/motion";
+import { emotionTracks, blendEmotions, emotionFromValenceArousal, personalityFx, ragdollMotion, bounceDance, headBobTracks, cameraPulseTracks, autoCutFromDialogue } from "@animatic/motion";
 import { decodeAudioFile, lipSyncFromAudio, retimeDialogueTracks } from "@animatic/lipsync";
 import { detectTempo as detectTempoFromBeat } from "@animatic/motion";
 import { bodyTracks, type WorldSpec } from "@animatic/physics";
 import { particleEmitter, PARTICLE_PRESET_KINDS, type ParticlePresetKind } from "@animatic/render";
 import { exportGif, exportWebM, exportApng, exportPngSequence, exportSpriteSheet, exportLottie, exportAnimatedSvg } from "@animatic/render";
 import { applyStylePackToScene, listStylePacks, importSvgLayered, importSpine, importLottie, importPngSequence, instantiateClipTracks } from "@animatic/assets";
-import { captionsFromAlignment } from "@animatic/audio";
 import { TranscriptAligner, diarize } from "@animatic/lipsync";
 import { snapshot, characterNode, characterRootAt, ToolError, cloneScene } from "./actions.js";
-import { findNodePath } from "./perceive.js";
 import type { ToolExecutor, ToolDef } from "./tools.js";
 import { registerV2ToolsB } from "./toolsV3.js";
 import { parseMotionText, compilePlan, explainPlan, MotionParseError } from "@animatic/motion-nl";
 import { fillTemplate, TemplateFillError } from "@animatic/templates";
 import { lintScene } from "./qa.js";
 
-function shiftTracksBy(tracks: Track[], dt: number): Track[] {
-  return tracks.map((tr) => ({ ...tr, keys: (tr.keys as Array<{ t: number; v: unknown }>).map((k) => ({ ...k, t: k.t + dt })) } as unknown as Track));
-}
 export function registerV2Tools(executor: ToolExecutor): ToolExecutor {
   const P = executor.project;
   const add = <I, O>(def: ToolDef<I, O>) => executor.addTool(def);
@@ -103,7 +98,7 @@ export function registerV2Tools(executor: ToolExecutor): ToolExecutor {
   add({
     name: "add_captions",
     description: "Generate SRT/VTT/ASS captions from dialogue alignments and add burned-in screen-space caption tracks to the scene.",
-    inputSchema: z.object({ srtPath: z.string().optional(), speakerNames: z.record(z.string()).optional() }),
+    inputSchema: z.object({ srtPath: z.string().optional(), speakerNames: z.record(z.string(), z.string()).optional() }),
     execute: async (_p, input) => {
       const scene = P.scene;
       const allCues: Array<{ start: number; end: number; text: string }> = [];
@@ -177,7 +172,7 @@ export function registerV2Tools(executor: ToolExecutor): ToolExecutor {
   add({
     name: "apply_postfx",
     description: "Set the scene post-FX stack (blur/bloom/posterize/halftone/crt/outline/chromaticAberration/radialBlur/dof/lut).",
-    inputSchema: z.object({ stack: z.array(z.record(z.unknown())), grade: z.string().optional(), grain: z.number().min(0).optional(), lineBoil: z.number().min(0).optional() }),
+    inputSchema: z.object({ stack: z.array(z.record(z.string(), z.unknown())), grade: z.string().optional(), grain: z.number().min(0).optional(), lineBoil: z.number().min(0).optional() }),
     execute: (_p, input) => {
       snapshot(P);
       const style = { ...(P.scene.style as Record<string, unknown>) };
@@ -464,7 +459,7 @@ export function registerV2Tools(executor: ToolExecutor): ToolExecutor {
     description: "Instantiate a template (bangladesh-starter, explainer, product-demo, story-short, news-bite, quiz, tutorial, comedy-skit, lyric-video, testimonial, countdown-list, before-after, announcement) with slot data. Validates slots, auto-fits duration, lints prospectively; optionally replaces the project scene.",
     inputSchema: z.object({
       template: z.string(),
-      data: z.record(z.unknown()).optional(),
+      data: z.record(z.string(), z.unknown()).optional(),
       apply: z.boolean().optional(),
     }),
     execute: async (_p, input) => {

@@ -2,7 +2,6 @@ import type { SceneDocument, SceneNode, CharacterDef, ShapeDef, ParticlesEmitter
 import { Mulberry32 } from "./prng.js";
 import { deformFFD, autoWeights, deformLBS } from "./skin.js";
 import { evaluateTrack, type Track, type TrackValue } from "./tracks.js";
-import { activeTracksAt } from "./timeline.js";
 import { normalizeTransform, transformToMat, multiply, invert, decompose, applyMat, type Mat3, type Transform, type Rect, rectFromPoints } from "./mat.js";
 import type { Vec2 } from "./vec.js";
 import { parseColor, type Color } from "./color.js";
@@ -401,9 +400,6 @@ function shapeLocalPoints(shape: ShapeDef): Vec2[] {
     return pts;
   }
   return shape.points.map(([x, y]) => ({ x: x!, y: y! }));
-}
-function shapePointsWorld(shape: ShapeDef, matrix: Mat3): Vec2[] {
-  return shapeLocalPoints(shape).map((pt) => applyMat(matrix, pt));
 }
 interface SkinContext { mats: Mat3[]; restSegments: Array<{ name: string; from: Vec2; to: Vec2 }>; boneNames: string[] }
 function buildSkinContexts(scene: SceneDocument, t: number): Map<string, SkinContext> {

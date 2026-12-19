@@ -5,7 +5,7 @@ import { renderFrame } from "@animatic/core";
 import { renderFrameToCanvas, canvasToPng } from "@animatic/render";
 import { lintScene } from "./qa.js";
 import { executorFromScene } from "./tools.js";
-import { parseScene, type SceneDocument } from "@animatic/core";
+import { parseScene } from "@animatic/core";
 import type { ToolExecutor } from "./tools.js";
 
 export interface PreviewServerHandle { port: number; url: string; close: () => Promise<void> }

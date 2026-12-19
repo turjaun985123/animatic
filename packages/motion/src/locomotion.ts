@@ -204,7 +204,6 @@ export function turnInPlace(charId: string, rig: Rig, opts: GenOptions & { durat
   const duration = (opts.duration ?? 1.2) / Math.max(0.2, opts.speed ?? 1);
   const target = opts.targetDirection ?? -1;
   const start = opts.start ?? { x: 0, y: 0 };
-  const H = rig.def.height;
   const thighL = roleBone(rig, "thigh_L"), thighR = roleBone(rig, "thigh_R");
   const shinL = roleBone(rig, "shin_L"), shinR = roleBone(rig, "shin_R");
   const head = roleBone(rig, "head");
@@ -226,5 +225,4 @@ export function turnInPlace(charId: string, rig: Rig, opts: GenOptions & { durat
       channels: { gazeX: (target > 0 ? 1 : -1) * 0.6 * u },
     };
   }, opts);
-  void H;
 }

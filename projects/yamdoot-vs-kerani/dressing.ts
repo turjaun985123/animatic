@@ -2,7 +2,7 @@ import type { SceneBuilder } from "@animatic/core";
 import { makeProp } from "@animatic/assets";
 
 /** Midnight clerk's room dressing: window/moon, wall clock, files, portrait, fog, lamp, table. */
-export function addRoomDressing(builder: SceneBuilder, W: number, H: number): void {
+export function addRoomDressing(builder: SceneBuilder, _W: number, _H: number): void {
 // --- scene dressing: midnight clerk's room ---
 const rectN = (id: string, x: number, y: number, w: number, h: number, fill: string, z: number, stroke?: string, sw?: number) =>
   ({ id, type: "shape", z, shape: { kind: "rect", points: [[x, y], [x + w, y], [x + w, y + h], [x, y + h]], fill, ...(stroke ? { stroke, strokeWidth: sw ?? 4 } : {}) } } as never);

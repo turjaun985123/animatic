@@ -187,7 +187,11 @@ export async function addDialogueInternal(project: ProjectState, input: AddDialo
   const end = at + audio.duration;
   scene.dialogue.push({ id: seqId, character: input.character, ...(input.text ? { text: input.text } : {}), audio: relAudioPath, start: at, end, ...(input.emotion ? { emotion: input.emotion } : {}) });
   scene.audioTracks.push({ id: `audio-${seqId}`, src: relAudioPath, start: at });
-  scene.duration = Math.max(scene.duration, end);
+  // Lip-sync tracks are frame-quantized and may extend slightly past the audio
+  // end (notably at low fps); keep scene duration covering every track key.
+  let trackEnd = end;
+  for (const tr of result.tracks as unknown as SceneDocument["tracks"]) for (const k of tr.keys as Array<{ t: number }>) trackEnd = Math.max(trackEnd, k.t);
+  scene.duration = Math.max(scene.duration, trackEnd);
   return { id: seqId, character: input.character, start: at, end, duration: audio.duration, audio: relAudioPath };
 }
 export function buildCharacterDef(kind: string, opts: Record<string, unknown>): ReturnType<typeof buildCharacter> {

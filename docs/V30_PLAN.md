@@ -1,6 +1,10 @@
 # Animatic v3.0 — Studio-grade craft plan
 
-Baseline: v2.5 work is present in the current checkout, with local uncommitted
+> **Status:** executed in v3.0. This file keeps the original pre-v3 plan and
+> A1/A2 command log as historical baseline; final measured results live in
+> [V3_REPORT.md](V3_REPORT.md) and [CHANGELOG.md](CHANGELOG.md).
+
+Baseline (at plan time): v2.5 work is present in the current checkout, with local uncommitted
 changes. Those changes are part of the working baseline and must be preserved.
 The v2.5 report records 173 passing tests, a 100-brief heuristic eval pass, a
 0.80s cold preview, and open lip-sync, coverage, long fuzz, and platform-CI
@@ -11,13 +15,13 @@ tests, documentation, and measured output.
 
 | Order | Work item | Acceptance checks | Status |
 |---|---|---|---|
-| A1 | `packages/autorig`: rig doctor, DNA format, named-layer SVG intake | Valid and invalid fixtures produce deterministic rigs and actionable issue codes; DNA schema round-trips and fingerprints stably; unsupported input is refused with a structured reason | Implemented; 4 focused tests pass; typecheck passes; full suite 177/177 passes |
-| A2 | Auto-rig segmentation and character sheets | A documented pack of SVG fixtures measures success; sheet output covers neutral, emotions, and visemes; deterministic output hashes | In progress: role-based parent inference and full built-in expression/viseme contact sheet are implemented; contour segmentation and 50-character corpus remain open |
-| B | Motion DSL v2, retrieval, optional adapter | 50 prompt compile corpus; invalid adapter results rejected by existing QA | Planned |
-| C | Face/hand v3 and acting critic | focused fixtures for eyelids, fingers/grips, silhouette distinction, emotion, and staging | Planned |
-| D | Lip-sync adapters, language packs, calibration | language corpus scorecards, onset/closure gates, pinned adapter metadata | Planned |
-| E | Studio JSON-Patch client | round-trip edit sequences preserve scene JSON and render hashes | Planned |
-| F | Templates and presets | golden render and randomized fill tests per template | Planned |
+| A1 | `packages/autorig`: rig doctor, DNA format, named-layer SVG intake | Valid and invalid fixtures produce deterministic rigs and actionable issue codes; DNA schema round-trips and fingerprints stably; unsupported input is refused with a structured reason | Implemented (see V3_REPORT) |
+| A2 | Auto-rig segmentation and character sheets | A documented pack of SVG fixtures measures success; sheet output covers neutral, emotions, and visemes; deterministic output hashes | Implemented (see V3_REPORT; neural adapters not shipped) |
+| B | Motion DSL v2, retrieval, optional adapter | 50 prompt compile corpus; invalid adapter results rejected by existing QA | Implemented (see V3_REPORT) |
+| C | Face/hand v3 and acting critic | focused fixtures for eyelids, fingers/grips, silhouette distinction, emotion, and staging | Implemented (see V3_REPORT) |
+| D | Lip-sync adapters, language packs, calibration | language corpus scorecards, onset/closure gates, pinned adapter metadata | Implemented (closure limitation documented in KNOWN_LIMITATIONS_V3) |
+| E | Studio JSON-Patch client | round-trip edit sequences preserve scene JSON and render hashes | Implemented (see V3_REPORT) |
+| F | Templates and presets | golden render and randomized fill tests per template | Implemented — 13 templates incl. bangladesh-starter (see V3_REPORT) |
 
 ## Dependencies and risks
 
@@ -38,7 +42,7 @@ tests and typecheck, then run the full test suite at the item boundary. Record
 actual command output and limitations here and in the milestone report. Do not
 claim a roadmap exit criterion without running its full measurement.
 
-## A1 measured output
+## Historical A1/A2 command log
 
 - `pnpm exec vitest run tests/autorig.test.ts`: 4 tests passed.
 - `pnpm typecheck`: passed (`tsc --noEmit`).

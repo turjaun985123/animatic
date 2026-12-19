@@ -1,9 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { buildStickman, buildHumanoid, createRig, solveFK } from "@animatic/rig";
+import { buildStickman, createRig } from "@animatic/rig";
 import {
   ragdollMotion, jumpTrajectory, throwTrajectory, jumpTo, throwTo,
   detectTempo, freestyleDance, bounceDance, simulateFlock, formationPositions, crowdTracks, groupReactionWave,
-  punch, kick, hitStopTracks,
+  punch, hitStopTracks,
   MotionGraph, exportClip, importClip, parseBVH, projectBVH,
   retimeTracks, mirrorTracks, reverseTracks, loopifyTracks,
   autoCutFromDialogue, check180Rule, dollyZoomTracks,

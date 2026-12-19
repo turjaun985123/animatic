@@ -1,6 +1,6 @@
 import { Mulberry32, SimplexNoise, scalarTrack, type Track, type Vec2 } from "@animatic/core";
 import { generateAction } from "./gestures.js";
-import { createRig, type Rig } from "@animatic/rig";
+import { type Rig } from "@animatic/rig";
 import { bakeCharacterMotion, type GenOptions, type MotionOutput } from "./types.js";
 
 export interface CrowdAgentState { pos: Vec2; vel: Vec2; facing: number }
@@ -99,14 +99,14 @@ export function formationPositions(kind: FormationKind, count: number, opts: { c
     for (let i = 0; i < count; i++) out.push(rot(((i % cols) - (cols - 1) / 2) * sp, (Math.floor(i / cols) - (Math.ceil(count / cols) - 1) / 2) * sp * 0.8));
   } else {
     // wedge: rows of 1,3,5... narrowing forward (+x)
-    let row = 0, inRow = 0, placed = 0;
+    let row = 0, placed = 0;
     while (placed < count) {
       const nInRow = row * 2 + 1;
       for (let k = 0; k < nInRow && placed < count; k++) {
         out.push(rot(-row * sp * 0.9, (k - (nInRow - 1) / 2) * sp * 0.85));
-        placed++; inRow++;
+        placed++;
       }
-      row++; inRow = 0;
+      row++;
     }
   }
   return out;

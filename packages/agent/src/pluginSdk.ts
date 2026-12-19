@@ -21,7 +21,7 @@ export const PluginManifestSchema = z.object({
     importers: z.array(z.string()).default([]),
     exporters: z.array(z.string()).default([]),
     critics: z.array(z.string()).default([]),
-  }).default({}),
+  }).prefault({}),
   permissions: z.array(z.enum(["fs-read", "fs-write", "network", "exec"])).default([]),
 });
 export type PluginManifest = z.infer<typeof PluginManifestSchema>;

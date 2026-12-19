@@ -17,7 +17,6 @@ export const CHARACTER_PRESETS: CharacterPreset[] = [
 ];
 function build(kind: CharacterDef["kind"], opts: CharacterOptions): CharacterDef {
   const H = opts.height ?? 180;
-  const s = H / 180;
   const headScale = opts.headScale ?? (kind === "blob" ? 1.35 : 1);
   const legLen = H * 0.46 * (opts.legScale ?? 1);
   const torsoLen = H * 0.30 * (opts.torsoScale ?? 1);
@@ -70,7 +69,7 @@ function build(kind: CharacterDef["kind"], opts: CharacterOptions): CharacterDef
       headR, headLen, legLen, torsoLen, thigh, shin, upperArm, forearm, shoulderHalf, hipHalf,
       limbWidth, torsoWidth: H * (kind === "blob" ? 0.30 : 0.20),
       limits: { forearm_L: [deg(-150), deg(5)], forearm_R: [deg(-150), deg(5)], shin_L: [deg(-10), deg(150)], shin_R: [deg(-10), deg(150)] },
-      ...(opts.proportions ?? {}),
+      ...opts.proportions,
     },
     colors: { ...defaults, ...Object.fromEntries(Object.entries(opts.colors ?? {}).filter(([, v]) => v !== undefined)) as Record<string, string> },
     lineWeight: opts.lineWeight ?? Math.max(2, limbWidth),

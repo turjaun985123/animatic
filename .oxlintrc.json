@@ -1,0 +1,11 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "ignorePatterns": [
+    "coverage/**",
+    "examples/out/**",
+    "examples/out_v2/**",
+    "examples/out_v3/**",
+    "examples/gallery/**",
+    "eval/results/**"
+  ]
+}

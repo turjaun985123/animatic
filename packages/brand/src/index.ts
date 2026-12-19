@@ -14,7 +14,7 @@ export const BrandKitSchema = z.object({
   logoNodeId: z.string().optional(),
   captionStyle: z.object({ fontSize: z.number().optional(), color: z.string().optional() }).optional(),
   safeMarginFrac: z.number().min(0).max(0.3).default(0.05),
-  voicePrefs: z.record(z.string()).default({}),
+  voicePrefs: z.record(z.string(), z.string()).default({}),
   musicPrefs: z.string().optional(),
   forbiddenWords: z.array(z.string()).default([]),
   forbiddenAssets: z.array(z.string()).default([]),

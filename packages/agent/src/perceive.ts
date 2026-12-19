@@ -56,24 +56,24 @@ export function describeFrame(scene: SceneDocument, t: number, meta: ActionMeta[
 export function describeTimeline(scene: SceneDocument, widthChars = 110): { text: string; duration: number; markers: Array<{ name: string; t: number }>; dialogue: Array<{ character: string; start: number; end?: number; text?: string }> } {
   const duration = Math.max(0.1, sceneEnd(scene));
   const pos = (t: number) => Math.min(widthChars - 1, Math.max(0, Math.round((t / duration) * (widthChars - 1))));
-  const ruler = new Array(widthChars).fill("-");
+  const ruler = Array.from({ length: widthChars }, () => "-");
   ruler[0] = "|"; ruler[widthChars - 1] = "|";
   for (const m of scene.markers) ruler[pos(m.t)] = "M";
   const lines: string[] = [`timeline 0s${" ".repeat(Math.max(0, widthChars - 12))}${duration.toFixed(1)}s`, ruler.join("")];
   const label = (s: string) => `${s.padEnd(18).slice(0, 18)} |`;
   for (const m of scene.markers) {
-    const row = new Array(widthChars).fill(" ");
+    const row = Array.from({ length: widthChars }, () => " ");
     row[pos(m.t)] = `^ ${m.name}`;
     lines.push(`${label("@" + m.name)}${row.join("").trimEnd()}`);
   }
   for (const d of scene.dialogue) {
-    const row = new Array(widthChars).fill(".");
+    const row = Array.from({ length: widthChars }, () => ".");
     const a = pos(d.start), b = pos(d.end ?? d.start + 1);
     for (let i = a; i <= b; i++) row[i] = "#";
     lines.push(`${label(d.character)}${row.join("")} "${(d.text ?? d.audio ?? "").slice(0, 40)}"`);
   }
   for (const c of scene.clips) {
-    const row = new Array(widthChars).fill(".");
+    const row = Array.from({ length: widthChars }, () => ".");
     const a = pos(c.start), b = pos(c.start + c.duration);
     for (let i = a; i <= b; i++) row[i] = "=";
     lines.push(`${label("clip:" + (c.label ?? c.id))}${row.join("")}`);
@@ -88,7 +88,7 @@ export function describeTimeline(scene: SceneDocument, widthChars = 110): { text
     byChar.set(charId, arr);
   }
   for (const [charId, spans] of byChar) {
-    const row = new Array(widthChars).fill(".");
+    const row = Array.from({ length: widthChars }, () => ".");
     for (const s of spans) for (let i = pos(s.start); i <= pos(s.end); i++) row[i] = "+";
     lines.push(`${label(charId)}${row.join("")}`);
   }

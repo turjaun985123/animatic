@@ -7,14 +7,14 @@ import { mkdir, writeFile, readFile, rm } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  SceneBuilder, renderFrame, hashSeed, type SceneDocument, type Track,
+  SceneBuilder, type SceneDocument, type Track,
 } from "@animatic/core";
-import { buildStickman, buildHumanoid, createRig } from "@animatic/rig";
+import { buildStickman, createRig } from "@animatic/rig";
 import {
   walkCycle, generateAction, idleLife, ragdollMotion, bounceDance, freestyleDance, detectTempo,
   cameraShake, hitStopTracks, distanceProfile, crowdTracks, formationPositions, groupReactionWave, tracksToSample,
 } from "@animatic/motion";
-import { formantSynthesize, lipSyncFromAudio, encodeWav, type DecodedAudio } from "@animatic/lipsync";
+import { formantSynthesize, encodeWav, type DecodedAudio } from "@animatic/lipsync";
 import { generateMusic, synthSfx, crowdMurmur } from "@animatic/audio";
 import { bodyTracks, PhysicsSim, type WorldSpec } from "@animatic/physics";
 import { particleEmitter, renderVideo, hashFrameAt } from "@animatic/render";

@@ -74,8 +74,7 @@ export function lintScene(scene: SceneDocument, opts: LintOptions = {}): QAIssue
           if (fb) { const key = `${n.id}.${footName}`; footSeries.set(key, [...(footSeries.get(key) ?? []), { t, x: fb.origin.x, y: fb.origin.y }]); }
         }
         // limb straightness (hyperextension/lock)
-        for (const [joint, aName, bName, cName] of [["shin_L", "thigh_L", "shin_L", "foot_L"], ["shin_R", "thigh_R", "shin_R", "foot_R"], ["forearm_L", "upperArm_L", "forearm_L", "hand_L"], ["forearm_R", "upperArm_R", "forearm_R", "hand_R"]] as const) {
-          void joint;
+        for (const [, aName, bName] of [["shin_L", "thigh_L", "shin_L", "foot_L"], ["shin_R", "thigh_R", "shin_R", "foot_R"], ["forearm_L", "upperArm_L", "forearm_L", "hand_L"], ["forearm_R", "upperArm_R", "forearm_R", "hand_R"]] as const) {
           const A = n.character.bones[n.character.roles[aName] ?? aName], B = n.character.bones[n.character.roles[bName] ?? bName];
           if (!A || !B) continue;
           const dot = (A.tip.x - A.origin.x) * (B.tip.x - B.origin.x) + (A.tip.y - A.origin.y) * (B.tip.y - B.origin.y);

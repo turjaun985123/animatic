@@ -9,26 +9,34 @@ gestures, idle life, steering, camera, state machines) and the **Lip-Sync Core**
 transcript, and with optional ElevenLabs/cloud TTS adapters).
 
 `renderFrame(scene, t)` is a pure function — same scene + same seed ⇒
-byte-identical frames (hash-verified in tests). Headless-first: the only
-external binary is `ffmpeg`. Encoding uses a **hardware GPU encoder by default**
-(VAAPI / NVENC / VideoToolbox is auto-probed with a 1-frame test encode;
-software libx264 is the fallback). Rasterization is skia-canvas (CPU).
+byte-identical frames (hash-verified in tests). Everything runs **locally**: no
+containers and no required cloud/AI services (ElevenLabs is opt-in and uses
+a key only when you configure it). The only external binary is `ffmpeg`.
+Encoding uses a **hardware GPU encoder by default** (VAAPI / NVENC /
+VideoToolbox is auto-probed with a 1-frame test encode; software libx264 is
+the fallback). Rasterization is skia-canvas (CPU).
 
 ## 5-minute quickstart
 
 ```bash
-# prerequisites: Node 20+, pnpm (corepack enable), ffmpeg
+# prerequisites: Node 20.19+ / 22.12+ / 24+ (24 recommended), pnpm (corepack enable), ffmpeg
 corepack enable
 pnpm install
 
-# typecheck + full test suite (73+ tests: unit, property, determinism, E2E tool flow)
+# typecheck + lint + full test suite (243 tests, 30 files: unit, property, determinism, E2E tool flow)
 pnpm typecheck
+pnpm lint
 pnpm test
+# optional: whole-workspace coverage with thresholds (see vitest.config.ts)
+pnpm test:coverage
 
 # render clip 1 of the acceptance suite (10s stickman: walk in, wave, lip-synced line, walk out)
 npx tsx examples/run-e2e.ts 1
+# v3 acceptance clips (autorig, motion-nl, batch, studio replay, farm) and v2 acceptance clips
+pnpm examples:v3
+pnpm examples:v2
 
-# list every capability the agent has (tools, actions, characters, viseme sets)
+# list every capability the agent has (74 tools, actions, characters, viseme sets)
 npx tsx packages/agent/src/cli.ts tools
 
 # QA a scene file (exit 1 on errors)
@@ -39,13 +47,14 @@ npx tsx packages/agent/src/cli.ts run brief.md --out out.mp4
 ```
 
 Outputs land in `examples/out/` (`e2e1-stickman.mp4`, `e2e2-dialogue.mp4`,
-`e2e3-short.mp4`, scene JSONs, `run.jsonl` logs, contact sheets).
+`e2e3-short.mp4`, scene JSONs, `run.jsonl` logs, contact sheets); v3 clips land
+in `examples/out_v3/` and v2 clips in `examples/out_v2/`.
 
 ## The yamdoot project
 
 `projects/yamdoot-vs-kerani/` is a complete vertical short built on Animatic
 (“যমদূত বনাম সরকারি কেরানি”, ~60s, 1080×1920). Voices can come from ElevenLabs
-(multilingual v2, Bangla) — set `ELEVENLABS_API_KEY` and voice IDs in
+(`eleven_v3` default model, Bangla) — set `ELEVENLABS_API_KEY` and voice IDs in
 `voices.json`, then run `npx tsx projects/yamdoot-vs-kerani/build.ts --final`.
 Without a key it renders with the built-in local Bangla formant synth.
 
@@ -57,7 +66,8 @@ three-character cast. Built-in presets include Haripada Babu, Ayesha, Rafi,
 and Nusrat. Use them from code with `buildBangladeshiCharacter("ayesha")`,
 or through the agent tool with `add_character` and `preset: "ayesha"`.
 `getDefaultTemplate()` returns the starter template; `fillTemplate` accepts
-its ID and sample data for a ready-to-edit scene.
+its ID and sample data for a ready-to-edit scene. There are 13 templates in
+total (12 spec templates plus `bangladesh-starter`).
 
 ## As an MCP server (for LLM agents)
 
@@ -65,30 +75,54 @@ its ID and sample data for a ready-to-edit scene.
 npx tsx packages/agent/src/mcp.ts /path/to/workdir
 ```
 
-Exposes every tool (`create_project`, `add_character`, `add_dialogue`,
-`add_action`, `describe_frame`, `lint_scene`, `render_final`, …) over stdio
-with the same zod schemas. Start with `list_capabilities`, verify work with
+`createFullExecutor` / `registerAllTools` is the single source of truth for the
+74-tool surface across the CLI, HTTP API, MCP server, planner and generated
+schema docs. It exposes every tool (`create_project`, `add_character`,
+`add_dialogue`, `add_action`, `describe_frame`, `lint_scene`, `render_final`,
+`plan_motion`, `fill_template`, `batch_run`, `render_farm`, …) over stdio with
+the same zod schemas. Start with `list_capabilities`, verify work with
 `describe_frame` / `describe_timeline` (text-native perception — no vision
-required), and fix issues from `lint_scene` suggested patches.
+required), and fix issues from `lint_scene` suggested patches. Generated tool
+reference: [docs/CAPABILITIES.md](docs/CAPABILITIES.md) and
+[docs/SCHEMA.md](docs/SCHEMA.md).
 
 ## Layout
 
 ```
-packages/core      math, time, easing/springs, tracks, timeline, scene JSON + zod, RFC 6902 patch, pure evaluator
-packages/rig       bones, FK/2-bone IK/FABRIK, spring bones, poses, procedural characters
-packages/motion    Movement Core: locomotion (no foot slide), gestures, idle, principles, state machine, steering, camera
-packages/lipsync   Lip-Sync Core: WAV/DSP, G2P (EN + Bangla fallback), 3 aligners, visemes, coarticulation, QA/auto-tune, TTS adapters (local/HTTP/ElevenLabs)
-packages/render    skia-canvas + SVG backends, ffmpeg streaming pipeline (GPU encode by default), parallel ranges, previews
-packages/agent     tool API, MCP server, CLI, planner loop, QA critic, skill registry
-packages/assets    built-in characters, mouth art, props, backgrounds
-examples/          E2E acceptance clips (run-e2e.ts)
-projects/          yamdoot-vs-kerani example Short
-tests/             unit/property/determinism/golden/agent/E2E tests
-docs/              ARCHITECTURE, AGENT_GUIDE, SCHEMA (generated), DECISIONS, FINAL_REPORT
+packages/core       math, time, easing/springs, tracks, timeline, scene JSON + zod, RFC 6902 patch, pure evaluator
+packages/rig        bones, FK/2-bone IK/FABRIK, spring bones, poses, procedural characters
+packages/motion     Movement Core: locomotion (no foot slide), gestures, idle, principles, state machine, steering, camera, transitions
+packages/lipsync    Lip-Sync Core: WAV/DSP, G2P (12 language packs), 3 aligners + artifact contract, visemes, coarticulation, QA/auto-tune, TTS adapters
+packages/render     skia-canvas + SVG backends, ffmpeg streaming pipeline (GPU encode by default), parallel ranges, previews, postfx
+packages/audio      procedural music, SFX/foley, loudness (BS.1770), captions (SRT/VTT/ASS)
+packages/physics    deterministic rigid bodies + verlet ragdoll
+packages/assets     built-in characters, mouth art, props, backgrounds, style packs, importers
+packages/agent      tool API + unified executor, MCP server, CLI, planner loop, QA critic, skill registry, v3 pipeline tools
+packages/autorig    raster/flat-SVG auto-rigging, Rig Doctor (RD001–RD013), character sheets, DNA
+packages/motion-nl  natural-language motion: 158-verb registry, parser, timing-graph compiler, retrieval
+packages/acting     face v3 (25 AUs, 16 emotions, VAD blends), blink model, hand grips, acting critic + repair
+packages/studio     transaction-log editing server, panels API, offline single-file preview UI
+packages/templates  13 templates (incl. bangladesh-starter), 4 presets, typed slots, captions, duration auto-fit, golden hashes
+packages/brand      brand kit lint (BR001–BR006) + series registry
+packages/collab     canonical serialization, semantic merge, comments, approval gates
+packages/publish    9 publish profiles, metadata, thumbnail picker, dry-run uploads, A/B variants
+packages/batch      journaled resumable batch runner + independent manifest verifier
+packages/localize   unattended localization (translate/TTS/realign/reflow/loudness/QA)
+packages/farm       GOP-aligned range cache, retries/quarantine, hash-identical stream-copy stitch
+packages/eval       100-brief eval harness + report comparison
+packages/bench      micro benchmarks + baseline compare
+examples/           E2E acceptance clips (run-e2e.ts, run-e2e-v2.ts, run-e2e-v3.ts)
+projects/           yamdoot-vs-kerani example Short
+tools/              schema/capabilities doc generator
+tests/              unit/property/determinism/golden/agent/E2E tests
+docs/               ARCHITECTURE, AGENT_GUIDE, SCHEMA (generated), CAPABILITIES (generated), V3_REPORT, CHANGELOG, limitations
 ```
 
 Docs: [ARCHITECTURE](docs/ARCHITECTURE.md) · [AGENT_GUIDE](docs/AGENT_GUIDE.md) ·
-[SCHEMA](docs/SCHEMA.md) · [DECISIONS](docs/DECISIONS.md) · [FINAL_REPORT](docs/FINAL_REPORT.md)
+[SCHEMA](docs/SCHEMA.md) · [CAPABILITIES](docs/CAPABILITIES.md) ·
+[V3_REPORT](docs/V3_REPORT.md) · [CHANGELOG](docs/CHANGELOG.md) ·
+[KNOWN_LIMITATIONS_V3](docs/KNOWN_LIMITATIONS_V3.md) · [DECISIONS](docs/DECISIONS.md) ·
+[FINAL_REPORT_V2](FINAL_REPORT_V2.md)
 
 ## GPU rendering
 
@@ -99,3 +133,7 @@ NVENC where CUDA exists, VideoToolbox on macOS. Force software with
 Parallel range rendering (child processes) uses the same encoder per segment.
 Note honestly: **frame rasterization is skia-canvas (CPU)**; the GPU accelerates
 the H.264 encode. Identical pixels either way — determinism is by frame hash.
+
+## License
+
+MIT — see [LICENSE](LICENSE).

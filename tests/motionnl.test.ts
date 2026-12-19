@@ -33,7 +33,7 @@ function promptSuite(): string[] {
 function rigsFor(actors: string[]) {
   return Object.fromEntries(actors.map((a) => [a, { rig: createRig(buildStickman({ height: 170 })) }]));
 }
-function sceneFor(planActors: string[], tracks: never[]): ReturnType<typeof SceneBuilder.create> {
+function sceneFor(_planActors: string[], _tracks: never[]): ReturnType<typeof SceneBuilder.create> {
   return SceneBuilder.create({ width: 640, height: 360, fps: 30, background: "#dbeafe", duration: 12 });
 }
 

@@ -1,4 +1,4 @@
-import { deg, clampNum, Mulberry32, scalarTrack, type Track, type Vec2 } from "@animatic/core";
+import { deg, Mulberry32, scalarTrack, type Track, type Vec2 } from "@animatic/core";
 import { analyzeAudio, type DecodedAudio } from "@animatic/lipsync";
 import { roleBone, type Rig } from "@animatic/rig";
 import { bakeCharacterMotion, resolveIntensity, type CharSample, type GenOptions, type MotionOutput } from "./types.js";

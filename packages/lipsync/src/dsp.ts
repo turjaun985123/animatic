@@ -187,7 +187,7 @@ export function vadSegments(frames: AudioFrameFeatures[], opts: { hopSec?: numbe
   // fricatives must not split segments — the merge-passes below handle gaps,
   // and a higher lo threshold reopens segments mid-word on continuous speech.
   const lo = Math.max(0.004, hi * 0.38);
-  const flags: boolean[] = new Array(frames.length).fill(false);
+  const flags: boolean[] = Array.from({ length: frames.length }, () => false);
   let speech = false;
   for (let i = 0; i < frames.length; i++) {
     const r = frames[i]!.rms;
@@ -222,7 +222,7 @@ export function rmsAt(frames: AudioFrameFeatures[], t: number): number {
   return best;
 }
 export function smooth(values: number[], window = 5): number[] {
-  const out = new Array(values.length);
+  const out = Array.from({ length: values.length }, () => 0);
   const half = Math.floor(window / 2);
   for (let i = 0; i < values.length; i++) {
     let s = 0, c = 0;

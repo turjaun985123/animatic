@@ -29,7 +29,7 @@ function combatOut(charId: string, rig: Rig, keys: PoseKeyFrame[], duration: num
   const scaled = keys.map((k) => ({ ...k, t: k.t * (dur / duration) }));
   return bakeCharacterMotion(charId, rig, dur, (t) => {
     const s = samplePoseKeys(scaled, t, sp.ease, resolveIntensity(opts));
-    return { ...s, root: { x: s.root?.x ?? start.x, y: s.root?.y ?? start.y, ...(s.root ?? {}) } } as CharSample;
+    return { ...s, root: { x: s.root?.x ?? start.x, y: s.root?.y ?? start.y, ...s.root } } as CharSample;
   }, opts);
 }
 const rootAt = (start: Vec2, dx = 0, dy = 0) => ({ root: { x: start.x + dx, y: start.y + dy } });

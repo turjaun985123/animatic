@@ -130,7 +130,6 @@ export function compilePlan(plan: MotionPlan, opts: CompileOptions): CompiledPla
       const all: Track[] = [];
       for (const sub of def.sequence) {
         const subBeat: MotionBeat = { ...beat, verb: sub, timing: { start: cursor, ...(durWanted ? { duration: durWanted / def.sequence!.length } : {}) } };
-        const subDef = findVerb(sub);
         const r = runGenerator(subBeat, cursor);
         all.push(...shiftTracks((r.out as MotionOutput).tracks ?? (r.out as Track[]), 0));
         cursor += r.duration;

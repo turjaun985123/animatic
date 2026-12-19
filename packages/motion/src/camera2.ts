@@ -83,7 +83,7 @@ export function handheldTracks(cameraId: string, opts: { from?: Partial<CamFrame
   const fps = resolveFps(opts);
   const amp = opts.amplitude ?? 5;
   const noise = new SimplexNoise(opts.seed ?? 9);
-  const base: CamFrame = { x: 640, y: 360, zoom: 1, rot: 0, ...(opts.from ?? {}) };
+  const base: CamFrame = { x: 640, y: 360, zoom: 1, rot: 0, ...opts.from };
   const tracks = camTrackList(cameraId, sampleFrames(duration, fps, (t) => ({
     x: base.x + noise.noise1D(t * 2.1, 3) * amp,
     y: base.y + noise.noise1D(t * 2.6, 17) * amp * 0.7,

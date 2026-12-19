@@ -105,7 +105,7 @@ export class HttpVlmClient implements VlmClient {
       const fetchFn = this.opts.fetchFn ?? fetch;
       const res = await fetchFn(this.opts.url, {
         method: "POST",
-        headers: { "Content-Type": "application/json", ...(this.opts.headers ?? {}) },
+        headers: { "Content-Type": "application/json", ...this.opts.headers },
         body: JSON.stringify({ imageBase64: input.imageBase64, t: input.t, rubric: input.rubric }),
       });
       if (!res.ok) throw new Error(`VLM HTTP ${res.status}`);

@@ -85,7 +85,7 @@ export function diarize(audioInput: DecodedAudio, opts: { speakers?: number; see
     });
     centroids.push(segs[bestIdx]!.vec);
   }
-  const assign = new Array(segs.length).fill(0);
+  const assign = Array.from({ length: segs.length }, () => 0);
   for (let iter = 0; iter < 24; iter++) {
     segs.forEach((s, i) => {
       let best = 0, bd = Infinity;

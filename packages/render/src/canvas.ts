@@ -1,6 +1,5 @@
 import { Canvas, Image } from "skia-canvas";
-import { colorToCss, mixHex, Mulberry32, type FrameState, type FrameNode, type FrameCharacter } from "@animatic/core";
-import { mouthGeometry } from "@animatic/assets";
+import { colorToCss, type FrameState, type FrameNode } from "@animatic/core";
 
 import type { SkiaCtx } from "./skiaTypes.js";
 import { pathFromPoints } from "./drawHelpers.js";

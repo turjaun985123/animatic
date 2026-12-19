@@ -15,15 +15,14 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { SceneBuilder, hashSeed, discreteTrack, scalarTrack, applyPatch, parseScene, type Track, type SceneDocument } from "@animatic/core";
 import { createRig } from "@animatic/rig";
-import { buildHumanoid, buildStickman } from "@animatic/rig";
-import { generateAction, idleLife, walkCycle } from "@animatic/motion";
+import { buildHumanoid } from "@animatic/rig";
+import { generateAction, idleLife } from "@animatic/motion";
 import { emotionTracks3 } from "@animatic/acting";
 import { formantSynthesize, TranscriptAligner, coarticulate, encodeWav } from "@animatic/lipsync";
 import { renderVideo, hashFrameAt } from "@animatic/render";
-import { autoRigImage, doctorRig, type PixelImage } from "@animatic/autorig";
+import { autoRigImage, type PixelImage } from "@animatic/autorig";
 import { parseMotionText, compilePlan, explainPlan } from "@animatic/motion-nl";
-import { lintScene, scoreScene, createExecutor, registerV2Tools } from "@animatic/agent";
-import { addBurnedCaptions } from "@animatic/templates";
+import { lintScene, scoreScene, createFullExecutor } from "@animatic/agent";
 import { lintBrand, type BrandKit } from "@animatic/brand";
 import { runBatch, verifyManifest, makeTemplateBuilder } from "@animatic/batch";
 import { createStudioServer } from "@animatic/studio";
@@ -204,7 +203,7 @@ async function clip3(): Promise<void> {
 async function clip4(): Promise<void> {
   const { mkdtemp } = await import("node:fs/promises");
   const wd = await mkdtemp(join(workDir.replace(/\/?$/, "/"), "studio-"));
-  const exec = registerV2Tools(createExecutor(wd));
+  const exec = createFullExecutor(wd);
   await exec.execute("create_project", { name: "studio-replay", width: 640, height: 360, fps: 30, background: "#dbeafe" });
   await exec.execute("add_character", { id: "hero", kind: "stickman", x: 320, y: 300, height: 170 });
   const studio = await createStudioServer({ executor: exec });

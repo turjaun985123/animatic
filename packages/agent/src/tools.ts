@@ -7,15 +7,15 @@ import {
   type SceneDocument, type PatchOp,
 } from "@animatic/core";
 import { createRig } from "@animatic/rig";
-import { cameraPan, frameBounds, aspectFor, ASPECT_PRESETS, generateTransition, TRANSITION_NAMES } from "@animatic/motion";
-import { lipSyncQA, decodeAudioFile, getVisemeSet } from "@animatic/lipsync";
+import { cameraPan, aspectFor, ASPECT_PRESETS, generateTransition, TRANSITION_NAMES } from "@animatic/motion";
+import { decodeAudioFile, getVisemeSet } from "@animatic/lipsync";
 import { detectGpuEncoder, renderFramePng } from "@animatic/render";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { renderFrame as coreRenderFrame } from "@animatic/core";
 import { makeBackground, BACKGROUND_KINDS, CHARACTER_PRESETS, BANGLADESHI_CHARACTER_PRESETS, buildBangladeshiCharacter } from "@animatic/assets";
 import {
-  ToolError, cloneScene, snapshot, findNode, characterNode, characterRootAt,
+  ToolError, cloneScene, snapshot, findNode, characterNode,
   addActionInternal, addDialogueInternal, buildCharacterDef, makePropNode,
   BUILTIN_ACTIONS, LOCOMOTION_KINDS, type ProjectState,
 } from "./actions.js";
@@ -125,7 +125,7 @@ export class ToolExecutor {
         id: z.string(), kind: z.enum(["stickman", "blob", "humanoid"]).or(z.string()).default("stickman"),
         preset: z.enum(["haripada-babu", "ayesha", "rafi", "nusrat"]).optional(),
         x: z.number().default(200), y: z.number().default(0), height: z.number().positive().optional(),
-        colors: z.record(z.string()).optional(), seed: z.union([z.number(), z.string()]).optional(),
+        colors: z.record(z.string(), z.string()).optional(), seed: z.union([z.number(), z.string()]).optional(),
         hair: z.boolean().optional(), mouthSet: z.string().optional(), lineWeight: z.number().positive().optional(),
       }),
       execute: (_p, input) => {
@@ -191,7 +191,7 @@ export class ToolExecutor {
         const found = findNode(s, camId);
         if (found) {
           const node = found.node as unknown as { transform?: Record<string, number>; zoom?: number };
-          node.transform = { ...(node.transform ?? {}), x: to.x, y: to.y, rot: to.rot };
+          node.transform = { ...node.transform, x: to.x, y: to.y, rot: to.rot };
           node.zoom = to.zoom;
         }
         return { camera: camId, ...to };
@@ -232,7 +232,7 @@ export class ToolExecutor {
     });
     this.add({
       name: "set_style", description: "Apply a visual style: background colors and/or per-character color overrides.",
-      inputSchema: z.object({ background: z.string().optional(), backgroundTo: z.string().optional(), characterColors: z.record(z.record(z.string())).optional(), lineWeight: z.number().positive().optional() }),
+      inputSchema: z.object({ background: z.string().optional(), backgroundTo: z.string().optional(), characterColors: z.record(z.string(), z.record(z.string(), z.string())).optional(), lineWeight: z.number().positive().optional() }),
       execute: (_p, input) => {
         const s = P.scene;
         if (input.background) s.settings.background = { color: input.background, ...(input.backgroundTo ? { gradientTo: input.backgroundTo } : (s.settings.background as { gradientTo?: string }).gradientTo ? { gradientTo: (s.settings.background as { gradientTo?: string }).gradientTo } : {}) } as never;
@@ -315,9 +315,8 @@ export class ToolExecutor {
       name: "list_capabilities", description: "List all tools, actions, characters, viseme sets, transitions, aspects and registered skills available to the agent.",
       inputSchema: z.object({}),
       execute: () => {
-        const exec = this;
         return {
-          tools: exec.listTools(),
+          tools: this.listTools(),
           actions: [...BUILTIN_ACTIONS],
           locomotion: LOCOMOTION_KINDS,
           characters: [...CHARACTER_PRESETS.map((c) => c.kind), ...BANGLADESHI_CHARACTER_PRESETS.map((c) => c.id)],

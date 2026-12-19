@@ -29,13 +29,13 @@ function blendAdditive(base: CharSample, add: CharSample, weight: number): CharS
     const b = base.bones?.[name] ?? {}, a = add.bones?.[name] ?? {};
     bones[name] = { rot: ((b.rot ?? 0) + (a.rot ?? 0) * weight), x: (b.x ?? 0) + (a.x ?? 0) * weight, y: (b.y ?? 0) + (a.y ?? 0) * weight };
   }
-  const root: CharSample["root"] = { ...(base.root ?? {}) };
+  const root: CharSample["root"] = { ...base.root };
   if (add.root) {
     if (add.root.x !== undefined) root.x = (root.x ?? 0) + add.root.x * weight;
     if (add.root.y !== undefined) root.y = (root.y ?? 0) + add.root.y * weight;
     if (add.root.rot !== undefined) root.rot = (root.rot ?? 0) + add.root.rot * weight;
   }
-  const channels = { ...(add.channels ?? {}), ...(base.channels ?? {}) };
+  const channels = { ...add.channels, ...base.channels };
   return { root, bones, channels };
 }
 interface Segment { state: SMState; start: number; blendFrom?: { sample: SampleFn; start: number; blend: number } }

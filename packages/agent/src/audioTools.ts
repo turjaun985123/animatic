@@ -75,7 +75,6 @@ export function registerAudioTools(executor: ToolExecutor): ToolExecutor {
       const fps = scene.settings.fps;
       interface Plant { t: number; strength: number }
       const plants: Plant[] = [];
-      const charNodes = scene.nodes.filter((n) => n.type === "character" && (!input.character || n.id === input.character));
       const series = new Map<string, Array<{ t: number; y: number }>>();
       const step = Math.max(1, Math.floor(fps / 30));
       for (let f = 0; f <= Math.floor(duration * fps); f += step) {
@@ -152,7 +151,7 @@ export function registerAudioTools(executor: ToolExecutor): ToolExecutor {
     execute: async (_p, input) => {
       const scene = P.scene;
       if (!scene.audioTracks.length) return { applied: false, hint: "No audio tracks in scene." };
-      const decoded = await Promise.all(scene.audioTracks.map(async (tr, i) => ({
+      const decoded = await Promise.all(scene.audioTracks.map(async (tr) => ({
         id: tr.id, audio: await decodeAudioFile(resolve(P.workDir, tr.src)), start: tr.start, gainDb: tr.gain,
       })));
       const mix = mixdown(decoded);

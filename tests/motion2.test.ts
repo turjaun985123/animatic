@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { buildStickman, buildHumanoid, createRig, solveFK, solveCCD, solvePriorityIK, attachHands, handPoseOffsets, countPoseOffsets, gripPoseForProp } from "@animatic/rig";
-import { EMOTIONS, blendEmotions, emotionTracks, emotionFromValenceArousal, gazeFollowTracks, locomotion, idleLife } from "@animatic/motion";
+import { EMOTIONS, blendEmotions, emotionTracks, emotionFromValenceArousal, gazeFollowTracks, locomotion } from "@animatic/motion";
 import { SceneBuilder, renderFrame, evaluateTrack } from "@animatic/core";
 import { renderFramePng } from "@animatic/render";
 

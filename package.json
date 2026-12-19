@@ -1,31 +1,37 @@
 {
   "name": "animatic",
-  "version": "1.0.0",
+  "version": "3.0.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "description": "Animatic — agentic 2D animation engine where everything is code",
   "packageManager": "pnpm@12.29.0",
   "engines": {
-    "node": ">=20"
+    "node": ">=20.19.0"
   },
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
     "typecheck": "tsc --noEmit",
+    "lint": "oxlint .",
     "gen:schema": "tsx tools/gen-schema.ts",
     "examples": "tsx examples/run-e2e.ts",
+    "examples:v2": "tsx examples/run-e2e-v2.ts",
+    "examples:v3": "tsx examples/run-e2e-v3.ts",
     "cli": "tsx packages/agent/src/cli.ts"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
-    "@vitest/coverage-v8": "^3.2.7",
+    "@vitest/coverage-v8": "4.1.12",
+    "oxlint": "^1.98.0",
     "tsx": "^4.19.0",
     "typescript": "^5.9.0",
-    "vitest": "^3.2.0"
+    "vitest": "4.1.12"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.17.0",
     "skia-canvas": "^4.0.2",
-    "zod": "^3.25.0"
+    "zod": "^4.6.7"
   }
 }

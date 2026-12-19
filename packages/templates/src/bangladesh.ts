@@ -50,10 +50,22 @@ export const bangladeshStarter: TemplateDef = {
   slots: [
     { name: "title", type: "text", default: "শুভ সকাল, ঢাকা!" },
     { name: "subtitle", type: "text", default: "একটি ছোট্ট গল্প, আমাদের বাংলাদেশ থেকে" },
-    { name: "lines", type: "list", required: true, description: "Bengali dialogue lines as strings or {who,text} records." },
-    { name: "cast", type: "list", default: DEFAULT_CAST, description: "Character slots with preset IDs: haripada-babu, ayesha, rafi, nusrat." },
+    { name: "lines", type: "list", required: true, item: "dialogue", description: "Bengali dialogue lines as strings or {who,text} records." },
+    { name: "cast", type: "list", default: DEFAULT_CAST, item: "character", description: "Character slots with preset IDs: haripada-babu, ayesha, rafi, nusrat." },
     { name: "duration", type: "duration" },
   ],
+  validate(values) {
+    const errors: string[] = [];
+    const cast = Array.isArray(values["cast"]) ? values["cast"] as CharacterSlotValue[] : [];
+    const ids = new Set(cast.map((c) => c.id));
+    const lines = Array.isArray(values["lines"]) ? values["lines"] as Array<string | { who?: string; text: string }> : [];
+    lines.forEach((raw, i) => {
+      if (raw && typeof raw === "object" && typeof raw.who === "string" && raw.who && !ids.has(raw.who)) {
+        errors.push(`slot "lines"[${i}] references unknown speaker "${raw.who}" (cast ids: ${[...ids].join(", ") || "none"})`);
+      }
+    });
+    return errors;
+  },
   sampleData: {
     title: "শুভ সকাল, ঢাকা!",
     subtitle: "একটি ছোট্ট গল্প, আমাদের বাংলাদেশ থেকে",

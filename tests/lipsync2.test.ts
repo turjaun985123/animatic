@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  formantSynthesize, TranscriptAligner, AcousticAligner, EnsembleAligner, ExternalProcessAligner,
+  formantSynthesize, TranscriptAligner, EnsembleAligner, ExternalProcessAligner,
   StreamingLipSync, coarticulate, lipSyncQA, onsetErrorStats, closureAccuracy, autoTuneLipSyncV2,
   extractProsody, sustainedVowels, singingTracks, modulateArtForEmotion,
   mouthRigTracks, autoMapMouthArt, retimeAlignment, retimeDialogueTracks, diarize,

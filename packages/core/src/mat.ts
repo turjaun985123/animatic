@@ -23,7 +23,7 @@ export interface Transform {
   skewX: number; skewY: number; pivotX: number; pivotY: number;
 }
 export const defaultTransform = (): Transform => ({ x: 0, y: 0, rot: 0, scaleX: 1, scaleY: 1, skewX: 0, skewY: 0, pivotX: 0, pivotY: 0 });
-export function normalizeTransform(t: Partial<Transform> | undefined): Transform { return { ...defaultTransform(), ...(t ?? {}) }; }
+export function normalizeTransform(t: Partial<Transform> | undefined): Transform { return { ...defaultTransform(), ...t }; }
 /** T(pos) * R * Skew * S * T(-pivot) */
 export function transformToMat(t: Transform): Mat3 {
   let m = translation(t.x, t.y);

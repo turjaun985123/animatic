@@ -7,11 +7,12 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { SceneBuilder, hashSeed, discreteTrack, scalarTrack, type SceneDocument, type Track } from "@animatic/core";
 import { buildHumanoid, buildStickman, buildBlob, createRig } from "@animatic/rig";
-import { buildBangladeshiCharacter, type BangladeshiCharacterId } from "@animatic/assets";
+import { BANGLADESHI_CHARACTER_PRESETS, buildBangladeshiCharacter, type BangladeshiCharacterId } from "@animatic/assets";
 import { formantSynthesize, TranscriptAligner, coarticulate, encodeWav } from "@animatic/lipsync";
 
 export type SlotType = "text" | "character" | "asset" | "color" | "voice" | "duration" | "list";
-export interface SlotDef { name: string; type: SlotType; required?: boolean; default?: unknown; description?: string }
+export type ListItemKind = "string" | "dialogue" | "character";
+export interface SlotDef { name: string; type: SlotType; required?: boolean; default?: unknown; description?: string; item?: ListItemKind }
 export interface CharacterSlotValue { id: string; preset?: BangladeshiCharacterId; kind?: "humanoid" | "stickman" | "blob"; height?: number; pitch?: number; colors?: Record<string, string>; x?: number; y?: number }
 export interface TemplateContext { seed?: number | string; audioDir?: string; lang?: string; fps?: number }
 export interface TemplateDef {
@@ -23,9 +24,62 @@ export interface TemplateDef {
   fps: number;
   slots: SlotDef[];
   sampleData: Record<string, unknown>;
+  /** Optional cross-slot validation (runs after slot-level checks pass). */
+  validate?(values: Record<string, unknown>): string[];
   build(data: Record<string, unknown>, ctx: TemplateContext): Promise<{ scene: SceneDocument; adjustments: string[] }>;
 }
 export type TemplateData = Record<string, unknown>;
+
+const CHARACTER_PRESET_IDS = BANGLADESHI_CHARACTER_PRESETS.map((p) => p.id as string);
+const PRESET_ID_SET = new Set(CHARACTER_PRESET_IDS);
+const CHARACTER_KIND_SET = new Set(["humanoid", "stickman", "blob"]);
+const CHARACTER_NUMBER_FIELDS = ["height", "pitch", "x", "y"] as const;
+
+function validateCharacterSpec(v: unknown, label: string, errors: string[]): v is CharacterSlotValue {
+  if (!v || typeof v !== "object" || Array.isArray(v)) {
+    errors.push(`${label} must be a character spec {id, ...}`);
+    return false;
+  }
+  const spec = v as Record<string, unknown>;
+  const id = spec["id"];
+  if (typeof id !== "string" || !id.trim()) errors.push(`${label} needs a non-empty string "id"`);
+  const preset = spec["preset"];
+  if (preset !== undefined && (typeof preset !== "string" || !PRESET_ID_SET.has(preset))) {
+    errors.push(`${label} has unknown preset "${String(preset)}" (available: ${CHARACTER_PRESET_IDS.join(", ")})`);
+  }
+  const kind = spec["kind"];
+  if (kind !== undefined && (typeof kind !== "string" || !CHARACTER_KIND_SET.has(kind))) {
+    errors.push(`${label} kind must be one of humanoid, stickman, blob`);
+  }
+  for (const key of CHARACTER_NUMBER_FIELDS) {
+    const val = spec[key];
+    if (val !== undefined && (typeof val !== "number" || !Number.isFinite(val))) errors.push(`${label} ${key} must be a finite number`);
+  }
+  const colors = spec["colors"];
+  if (colors !== undefined) {
+    if (!colors || typeof colors !== "object" || Array.isArray(colors) || Object.values(colors as Record<string, unknown>).some((c) => typeof c !== "string")) {
+      errors.push(`${label} colors must map color names to CSS strings`);
+    }
+  }
+  return true;
+}
+
+function validateListItem(kind: ListItemKind, raw: unknown, label: string, errors: string[]): void {
+  if (kind === "string") {
+    if (typeof raw !== "string") errors.push(`${label} must be a string`);
+    else if (!raw.trim()) errors.push(`${label} must not be empty`);
+    return;
+  }
+  if (kind === "dialogue") {
+    if (typeof raw === "string") { if (!raw.trim()) errors.push(`${label} must not be empty`); return; }
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) { errors.push(`${label} must be a string or {who?, text}`); return; }
+    const rec = raw as Record<string, unknown>;
+    if (typeof rec["text"] !== "string" || !rec["text"].trim()) errors.push(`${label} needs a non-empty string "text"`);
+    if (rec["who"] !== undefined && (typeof rec["who"] !== "string" || !rec["who"].trim())) errors.push(`${label} who must be a non-empty string`);
+    return;
+  }
+  validateCharacterSpec(raw, label, errors);
+}
 
 export function validateSlotData(template: TemplateDef, data: TemplateData): { errors: string[]; values: TemplateData } {
   const errors: string[] = [];
@@ -40,10 +94,24 @@ export function validateSlotData(template: TemplateDef, data: TemplateData): { e
     if (slot.type === "text" && typeof v !== "string") errors.push(`slot "${slot.name}" must be text`);
     else if (slot.type === "color" && (typeof v !== "string" || !/^#[0-9a-fA-F]{6}$/.test(v))) errors.push(`slot "${slot.name}" must be a #RRGGBB color`);
     else if (slot.type === "duration" && (typeof v !== "number" || !(v > 0))) errors.push(`slot "${slot.name}" must be a positive duration`);
-    else if (slot.type === "list" && !Array.isArray(v)) errors.push(`slot "${slot.name}" must be a list`);
-    else if (slot.type === "character" && (typeof v !== "object" || v === null || !(v as CharacterSlotValue).id)) errors.push(`slot "${slot.name}" must be a character spec {id, ...}`);
+    else if (slot.type === "character" && !validateCharacterSpec(v, `slot "${slot.name}"`, errors)) { /* error recorded above */ }
     else if (slot.type === "voice" && typeof v !== "string") errors.push(`slot "${slot.name}" must be a voice preset name`);
+    else if (slot.type === "list") {
+      if (!Array.isArray(v)) { errors.push(`slot "${slot.name}" must be a list`); continue; }
+      if (!slot.item) continue;
+      const seenIds = new Set<string>();
+      v.forEach((raw, i) => {
+        const label = `slot "${slot.name}"[${i}]`;
+        validateListItem(slot.item!, raw, label, errors);
+        if (slot.item === "character" && raw && typeof raw === "object" && typeof (raw as { id?: unknown }).id === "string") {
+          const id = (raw as { id: string }).id;
+          if (seenIds.has(id)) errors.push(`${label} repeats character id "${id}"`);
+          seenIds.add(id);
+        }
+      });
+    }
   }
+  if (template.validate && errors.length === 0) errors.push(...template.validate(values));
   return { errors, values };
 }
 

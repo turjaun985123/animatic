@@ -88,7 +88,6 @@ export async function selfRepair(executor: ToolExecutor, opts: { maxIterations?:
   while (iterations < maxIter && toolCalls < maxCalls) {
     const scene = executor.project.scene;
     const issues = lintScene(scene);
-    const current = scoreIssues(issues);
     const errors = issues.filter((i) => i.severity === "error");
     if (!errors.length) break;
     let progressed = false;

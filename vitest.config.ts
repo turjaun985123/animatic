@@ -12,9 +12,15 @@ export default defineConfig({
     include: ["tests/**/*.test.ts"], testTimeout: 180000, hookTimeout: 60000,
     coverage: {
       provider: "v8",
-      include: ["packages/core/src/**", "packages/rig/src/**", "packages/motion/src/**", "packages/lipsync/src/**", "packages/audio/src/**"],
+      include: ["packages/*/src/**/*.ts"],
       reporter: ["text-summary", "json-summary"],
       reportsDirectory: "coverage",
+      thresholds: {
+        statements: 77,
+        branches: 60,
+        functions: 76,
+        lines: 80,
+      },
     },
   },
 });

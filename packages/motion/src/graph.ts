@@ -123,7 +123,7 @@ export function tracksToSample(tracks: Track[], t: number, charId: string): Char
     if (dot > 0 && ["rot", "x", "y", "scaleX", "scaleY"].includes(suffix.slice(dot + 1)) && typeof v === "number") {
       const bone = suffix.slice(0, dot);
       const field = suffix.slice(dot + 1) as "rot" | "x" | "y" | "scaleX" | "scaleY";
-      bones[bone] = { ...(bones[bone] ?? {}), [field]: v };
+      bones[bone] = { ...bones[bone], [field]: v };
       continue;
     }
     channels[suffix] = v as number | string | boolean;
@@ -271,7 +271,7 @@ export function projectBVH(bvh: ParsedBvh, rig: Rig, opts: { roleMap?: Record<st
   }, { fps });
 }
 function multiply3(a: number[], b: number[]): number[] {
-  const out = new Array(9).fill(0);
+  const out = Array.from({ length: 9 }, () => 0);
   for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) {
     out[r * 3 + c] = a[r * 3]! * b[c]! + a[r * 3 + 1]! * b[3 + c]! + a[r * 3 + 2]! * b[6 + c]!;
   }

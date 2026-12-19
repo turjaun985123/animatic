@@ -105,8 +105,6 @@ export function importSvgLayered(svgText: string): ImportResult<SceneNode[]> {
     const sw = at["stroke-width"] ? Number(at["stroke-width"]) : undefined;
     const tr = parseTransformAttr(at["transform"]);
     const off = currentGroupOffset();
-    const baseTransform = { x: tr.x + off.x * 0, y: tr.y + off.y * 0, rot: tr.rot, scaleX: tr.scaleX, scaleY: tr.scaleY, pivotX: tr.pivotX, pivotY: tr.pivotY };
-    void baseTransform;
     let shape: SceneNode | null = null;
     const id = at["id"] ?? `svg-${counter++}`;
     const withinGroup = stack.length > 1;
@@ -199,7 +197,6 @@ export function importSpine(jsonText: string): ImportResult<{ character: Charact
   if (data.skins?.length) warnings.push(`Spine skins (${data.skins.length}) not imported as art — attachments listed in docs subset`);
   return { value: { character: def, animations }, warnings };
 }
-interface LottieKeyframe { t: number; s?: number[] }
 function lottieNums(v: unknown): number[] | undefined {
   if (!v || typeof v !== "object") return undefined;
   const k = (v as { k?: unknown })["k"];

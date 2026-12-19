@@ -13,7 +13,7 @@ export const TransformSchema = z.object({
 export const EasingSpecSchema: z.ZodType<unknown> = z.union([
   z.string(),
   z.object({ bezier: z.tuple([z.number(), z.number(), z.number(), z.number()]) }),
-  z.object({ spring: z.record(z.number()).optional() }),
+  z.object({ spring: z.record(z.string(), z.number()).optional() }),
   z.object({ piecewise: z.array(z.tuple([z.number(), z.number()])) }),
   z.object({ custom: z.string() }),
 ]);
@@ -37,12 +37,12 @@ export const CharacterDefSchema = z.object({
   kind: z.enum(["stickman", "blob", "humanoid"]).default("stickman"),
   seed: z.union([z.number(), z.string()]).default(1),
   height: z.number().positive().default(180),
-  params: z.record(z.unknown()).default({}),
-  colors: z.record(z.string()).default({}),
+  params: z.record(z.string(), z.unknown()).default({}),
+  colors: z.record(z.string(), z.string()).default({}),
   lineWeight: z.number().positive().default(6),
   mouthSet: z.string().default("vis9"),
   eyeStyle: z.string().default("dot"),
-  roles: z.record(z.string()).default({}),
+  roles: z.record(z.string(), z.string()).default({}),
   rig: z.object({ bones: z.array(BoneDefSchema) }),
   springs: z.array(SpringDefSchema).default([]),
 });
@@ -141,7 +141,7 @@ export const SceneSchema = z.object({
   markers: z.array(MarkerSchema).default([]),
   dialogue: z.array(DialogueSchema).default([]),
   audioTracks: z.array(AudioTrackSchema).default([]),
-  style: z.record(z.unknown()).default({}),
+  style: z.record(z.string(), z.unknown()).default({}),
 });
 export type SceneDocument = z.infer<typeof SceneSchema>;
 export type Settings = SceneDocument["settings"];

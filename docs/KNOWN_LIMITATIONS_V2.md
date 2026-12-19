@@ -42,10 +42,6 @@ so a WASM port is feasible, but no WASM toolchain build is shipped in v2.
 Python bindings are a REST thin client (no in-process bindings) — documented
 in `python/animatic/__init__.py`.
 
-## Docker (Phase 14.2: files present, image not built here)
-`Dockerfile`/`docker-compose.yml` are committed; no Docker daemon was
-available in the build environment to verify the image build/run.
-
 ## Plugin sandbox strength (Phase 14.1: best-effort)
 Worker-thread sandbox verified for: network denial, child_process denial,
 timeout termination. It is **not** a hardened security boundary against

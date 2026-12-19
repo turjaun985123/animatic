@@ -1,8 +1,11 @@
 # Animatic — Agent Guide
 
 Written for an LLM agent (possibly without vision). Everything you need to go
-from a text brief to a finished MP4 using only the tool API. The same tools are
-exposed over MCP (stdio) and in-process (`createExecutor`).
+from a text brief to a finished MP4 using only the tool API. The same 74 tools
+are exposed over MCP (stdio), the CLI, the HTTP API and in-process via
+`createFullExecutor` / `registerAllTools` (single source of truth). Full
+generated tool list: [CAPABILITIES.md](CAPABILITIES.md); schemas:
+[SCHEMA.md](SCHEMA.md).
 
 **Golden rule:** build → `lint_scene` → `describe_frame` / `contact_sheet` →
 fix from suggested patches → `render_final`. Never render final with lint errors.
@@ -37,6 +40,21 @@ fix from suggested patches → `render_final`. Never render final with lint erro
 | `run_motion_qa` | foot-slide / jitter / too-fast subset of lint |
 | `list_capabilities` | full tool list + actions + skills (call this first) |
 | `save_scene` / `load_scene {path}` | JSON persistence (v1 auto-migrates to v2) |
+
+## v3 craft + pipeline tools (all on the same executor)
+
+| Tool | Purpose |
+|---|---|
+| `plan_motion {text, actors?, apply?, groundY?, sceneWidth?}` | Natural-language motion → validated MotionPlan → deterministic tracks → prospective lint (optional apply). |
+| `fill_template {template, data, apply?}` | Fill any of 13 templates (explainer, product-demo, story-short, news-bite, quiz, tutorial, comedy-skit, lyric-video, testimonial, countdown-list, before-after, announcement, bangladesh-starter). Invalid slots return structured `TEMPLATE_FILL_INVALID`. |
+| `doctor_rig {character}` / `auto_rig_svg {svg?\|path?, id?, x?, y?, add?}` | Rig Doctor RD001–RD013 on a rig; build a deterministic character rig from named-layer SVG bone groups. |
+| `score_acting {character, emotion?, gazeTarget?, actionBeats?, times?}` / `repair_acting {…, apply?}` | 8-metric acting score + transactional repair. |
+| `lint_brand {kit}` | Brand-kit lint (BR001–BR006) on the current scene. |
+| `start_studio {port?}` | Start the local JSON-Patch Studio server/UI for the current project. |
+| `localize_scene {to, from?, translations?, audioDir?, targetLufs?}` | Unattended localization to supported packs (bn, en, hi, ur, ar, es, fr, pt, id, tr, ja, zh): translate (optional dictionary), re-voice, re-align, reflow captions, loudness-match, QA. Unknown pack → `LOCALIZE_FAILED`. |
+| `batch_run {template, rows, baseData?, outDir?, workers?, width?, height?, fps?, seed?}` / `render_farm {outDir?, cacheDir?, workers?, …}` | Journaled resumable template batch + manifest verifier; GOP-aligned parallel render farm with hash-identical stitch. |
+| `publish_plan {profile?, title?, description?, hashtags?, …}` | Prepare metadata, ranked thumbnails, A/B variants and a dry-run upload manifest (never uploads). |
+| `review_gate {comments?, score?, minScore?, maxErrors?, applyCommentPatches?}` / `semantic_merge {base, ours, theirs, apply?}` | Approval gate/comments and three-way semantic scene merge. |
 
 Every tool validates input with zod and returns either `{ok:true,result}` or
 `{ok:false,error:{code,message,hint,details?}}`. **Read `hint` — it tells you the fix.**

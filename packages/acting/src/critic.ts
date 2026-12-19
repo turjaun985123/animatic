@@ -24,7 +24,6 @@ export interface ActingReport {
   issues: ActingIssue[];
   keyTimes: number[];
 }
-const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 const clamp100 = (v: number) => Math.max(0, Math.min(100, Math.round(v)));
 
 function cloneScene(scene: SceneDocument): SceneDocument { return JSON.parse(JSON.stringify(scene)) as SceneDocument; }

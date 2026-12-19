@@ -1,5 +1,42 @@
 # Changelog
 
+## Post-v3 hardening — local-only, unified tools, validation, tooling
+
+- **Unified tool surface**: `createFullExecutor` / `registerAllTools`
+  (`packages/agent/src/executor.ts`) are the single source of truth for the CLI,
+  REST API, MCP server, planner and generated schema docs. The 12 v3 pipeline
+  tools (`doctor_rig`, `auto_rig_svg`, `score_acting`, `repair_acting`,
+  `lint_brand`, `start_studio`, `localize_scene`, `batch_run`, `render_farm`,
+  `publish_plan`, `review_gate`, `semantic_merge`) live in
+  `packages/agent/src/toolsPipeline.ts`; total surface is 74 tools (v2-only
+  registration remains 56 so existing v2 callers/tests keep working).
+- **Validation hardening**: template slot validation rejects mismatched item
+  kinds, cross-slot constraints, duplicate cast ids, bad character presets,
+  missing dialogue speakers, and negative durations with structured
+  `TemplateFillError` (`TEMPLATE_FILL_INVALID`); unknown Bangladeshi presets
+  throw `CharacterPresetError`; `localize_scene` rejects unknown language packs
+  with `LOCALIZE_FAILED` instead of silently using a fallback duration.
+- **Lip-sync timing fix**: `add_dialogue` extends the scene duration to cover
+  frame-quantized lip-sync key times (fixes AV-length mismatch at low fps).
+- **Local-only cleanup**: container setup files and container documentation
+  were removed — the entire engine, tests, CLI, API, MCP server and docs
+  generation run locally with Node + ffmpeg.
+- **Dependencies**: `zod` 3.25 → 4.6.7 (`z.record`/`z.toJSONSchema` updates;
+  `tools/gen-schema.ts` now uses zod 4's built-in JSON Schema converter with
+  input IO), `vitest` + `@vitest/coverage-v8` 3.2.7 → 4.1.12, added `oxlint`
+  1.98.0. `pnpm audit` reports 0 advisories (full and `--prod`).
+- **Coverage + lint + CI**: coverage scope expanded to all `packages/*/src`
+  (measured lines 82.47%, statements 79%, branches 63.32%, functions 78.72%;
+  thresholds set at 80/77/60/76). `pnpm lint` (oxlint) is warning-free; CI now
+  runs frozen-lockfile install, typecheck, lint, `test:coverage`, audit and the
+  generated-doc drift guard. Added `examples:v2` / `examples:v3` scripts.
+- **Licensing + metadata**: added MIT `LICENSE`; root, all workspace packages
+  and the Python client are aligned on version 3.0.0 and MIT.
+- **Docs**: regenerated `docs/SCHEMA.md` / `docs/CAPABILITIES.md` (74 tools);
+  updated README, AGENT_GUIDE, ARCHITECTURE, V3_REPORT, V30_PLAN, milestone
+  tracker and .gitignore for `.animatic-*` runtime dirs. Suite: 243 tests / 30
+  files.
+
 ## Bangladesh starter template
 
 - Added `bangladesh-starter` as the default template: a layered Dhaka riverfront
@@ -42,7 +79,7 @@
   turnInPlace step lift, canvas transparentBg occlusion bug (alpha exports
   were silently opaque). Goldens/gallery regenerated for visual fixes.
 - E2E v3 clips in examples/out_v3/ (1-2,4 full; 3 and 5 scaled, documented).
-  Full suite: 234 tests passing. Details: docs/V3_REPORT.md,
+  Full suite: 234 tests passing at that commit (now 243 / 30 files). Details: docs/V3_REPORT.md,
   docs/KNOWN_LIMITATIONS_V3.md.
 
 ## Post-v2.5 — Voice intelligibility fix (yamdoot rebuild)
@@ -151,8 +188,7 @@
 - **Phase 14 — Platform**: plugin SDK v2 (manifest validation, worker
   sandbox with network/exec denial + timeout, pack/install, CLI),
   REST/JSON-RPC API with job queue + optional bearer auth, Python thin
-  client (`python/animatic`), Dockerfile + docker-compose. WASM build not
-  produced (documented).
+  client (`python/animatic`). WASM build not produced (documented).
 - **Phase 15 — Quality gates**: coverage measured (84.9% lines overall;
   audio 95.3%, rig 93.2%, core 88.9%, lipsync 86.6%, motion 78.2% vs 90%
   gate — partial), golden frames extended to 60 (physics/particles/postfx/

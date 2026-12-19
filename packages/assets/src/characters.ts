@@ -38,8 +38,17 @@ const DESIGNS: Record<BangladeshiCharacterId, { height: number; colors: Record<s
   },
 };
 
+export class CharacterPresetError extends Error {
+  readonly code = "CHARACTER_PRESET_UNKNOWN";
+  constructor(id: string) {
+    super(`Unknown Bangladeshi character preset "${id}". Available presets: ${Object.keys(DESIGNS).join(", ")}.`);
+    this.name = "CharacterPresetError";
+  }
+}
+
 export function buildBangladeshiCharacter(id: BangladeshiCharacterId, overrides: Partial<CharacterOptions> = {}): CharacterDef {
   const design = DESIGNS[id];
+  if (!design) throw new CharacterPresetError(String(id));
   const def = buildHumanoid({ ...design.options, ...overrides, height: overrides.height ?? design.height, colors: { ...design.colors, ...overrides.colors } });
   def.params = { ...def.params, ...design.params };
   return def;

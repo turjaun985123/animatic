@@ -1,8 +1,11 @@
 # Animatic v3 "Studio" — Report
 
-Full suite: **234 tests passing (29 files)**. Clips in `examples/out_v3/`
+Full suite: **243 tests passing (30 files)**. Clips in `examples/out_v3/`
 (autorig-bangla 20s, text-motion-robot 25s, batch 15 variants × 3 languages,
-studio-replay 6s + log, farm60 hash-identical at 10/30/55s).
+studio-replay 6s + log, farm60 hash-identical at 10/30/55s). The 12 v3
+pipeline tools are exposed through the unified 74-tool executor
+(`createFullExecutor` / `registerAllTools`) shared by CLI, API, MCP, planner
+and schema generation.
 
 ## Gate table (spec Part I)
 
@@ -22,7 +25,7 @@ studio-replay 6s + log, farm60 hash-identical at 10/30/55s).
 | 3.4 Streaming latency | budget measured | p95 177ms (stub source, 120ms lookahead) | PASS |
 | 3.5 Studio round-trip | 200 edit sequences identical JSON + hash | identical (canonical JSON + frame hash) | PASS |
 | 3.5 Preview latency | p95 <250ms @540p | 8.1ms | PASS |
-| 3.6 Templates | 12 templates, 5 fill-tests zero errors | 60/60 randomized fills lint-clean; golden hashes stored | PASS |
+| 3.6 Templates | 13 templates (12 spec + bangladesh-starter), fill tests zero errors | 13/13 sample fills lint-clean + golden hash match; 65/65 randomized fills lint-clean; validation/error tests added | PASS |
 | 3.7 Batch | 500 rows kill-9 resume | scaled: 24 rows, simulated kill at 8, resume 24/24, verifier passes | PARTIAL (scaled) |
 | 3.7 Localize | 1 clip → 6 languages unattended | bn→en/ar/hi/es/fr/pt all QA-clean, captions + loudness matched | PASS (stub translator in test) |
 | 3.7 Brand lint | catches injected violations | BR001–BR006 suite green | PASS |
@@ -48,8 +51,10 @@ studio-replay 6s + log, farm60 hash-identical at 10/30/55s).
 - **studio**: transaction-log server (version vectors, 409 conflicts +
   force-rebase, SSE, whole-scene tool patches), panels API (timeline/
   nodes/schema/QA/diff/frame cache), offline single-file page.
-- **templates**: 12 templates with typed slots/deterministic builds/
-  duration auto-fit, 4 presets, `fill_template` tool, golden hashes.
+- **templates**: 12 spec templates + `bangladesh-starter` (13 total) with
+  typed slots/deterministic builds/duration auto-fit, 4 presets + 4 Bangladeshi
+  character presets, `fill_template` tool, golden hashes, structured
+  `TemplateFillError` validation.
 - **pipeline**: brand (BR codes + series registry), collab (canonical
   serialization, semantic merge, comments, gates), publish (9 profiles,
   metadata, thumbnail picker, dry-run uploads, A/B variants), batch
@@ -60,6 +65,24 @@ studio-replay 6s + log, farm60 hash-identical at 10/30/55s).
 Generator fixes landed en route: locomotion seam lift floor, pickUp
 IK-exact leg compensation, turnInPlace step lift, canvas transparentBg
 occlusion bug (alpha exports were silently black-background).
+
+## Post-report hardening (same release)
+
+- Unified executor: CLI/API/MCP/planner/schema all use `createFullExecutor` /
+  `registerAllTools` (74 tools; v3 pipeline tools in `toolsPipeline.ts`;
+  `registerV2Tools` remains 56 for v2 callers). `localize_scene` validates
+  target packs (`LOCALIZE_FAILED` on unknown packs).
+- Template validation: slot item kinds, cross-slot checks, duplicate cast,
+  unknown preset/speaker, negative duration → `TemplateFillError`
+  (`TEMPLATE_FILL_INVALID`); unknown Bangladeshi presets → `CharacterPresetError`.
+  Low-fps dialogue duration now covers quantized lip-sync keys.
+- Local-only: container setup files and container docs removed; everything
+  runs locally with Node + ffmpeg.
+- Tooling: zod 4.6.7, vitest/coverage 4.1.12, oxlint 1.98.0 (`pnpm lint` clean,
+  `pnpm audit` 0 advisories). Coverage now measures all packages: lines
+  82.47%, statements 79%, branches 63.32%, functions 78.72% with thresholds
+  80/77/60/76. CI runs typecheck, lint, test:coverage, audit and doc drift.
+- License: MIT; workspace packages + Python client version 3.0.0.
 
 ## KPI deltas vs targets
 

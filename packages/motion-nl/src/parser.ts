@@ -172,7 +172,7 @@ export function parseMotionText(input: string, opts: ParseOptions): MotionPlan {
       if (clause.connector === "with") timing.with = prev.id;
       else if (clause.connector === "before") {
         // this beat runs before the previous clause: anchor previous to this one
-        prev.timing = { ...(prev.timing ?? {}), after: `b${ci}` };
+        prev.timing = { ...prev.timing, after: `b${ci}` };
       } else timing.after = prev.id;
     }
     const intentMatch = clause.text.match(/\b(?:wants to|tries to|wants|trying to)\s+(.+)$/i);

@@ -21,7 +21,7 @@ export const comedySkit: TemplateDef = {
   id: "comedy-skit", name: "Comedy Skit", description: "Two-character alternating dialogue with a punchline freeze card.",
   width: 1080, height: 1920, fps: 30,
   slots: [
-    { name: "lines", type: "list", required: true, description: "[{who,text}] alternating cast ids" },
+    { name: "lines", type: "list", required: true, item: "dialogue", description: "[{who,text}] alternating cast ids" },
     { name: "punchline", type: "text", default: "" },
     { name: "castA", type: "character", default: { id: "a", kind: "humanoid", height: 330, pitch: 105 } },
     { name: "castB", type: "character", default: { id: "b", kind: "humanoid", height: 320, pitch: 150 } },
@@ -34,9 +34,10 @@ export const comedySkit: TemplateDef = {
     const castB = spec(data, "castB", { id: "b", kind: "humanoid", height: 320, pitch: 150 });
     const byId = new Map([[castA.id, castA], [castB.id, castB]]);
     const seq = new DialogueSeq(ctx);
-    for (const raw of data["lines"] as Array<{ who?: string; text: string }>) {
-      const who = raw.who && byId.has(raw.who) ? raw.who : castA.id;
-      await seq.speak(who, raw.text, byId.get(who)!.pitch ?? 118, "skit");
+    for (const raw of data["lines"] as Array<string | { who?: string; text: string }>) {
+      const line = typeof raw === "string" ? { who: castA.id, text: raw } : raw;
+      const who = line.who && byId.has(line.who) ? line.who : castA.id;
+      await seq.speak(who, line.text, byId.get(who)!.pitch ?? 118, "skit");
     }
     const punch = String(data["punchline"] ?? "");
     const duration = fitDuration(data["duration"], seq.endTime + (punch ? 2.6 : 0.8), adjustments);
@@ -60,7 +61,7 @@ export const lyricVideo: TemplateDef = {
   id: "lyric-video", name: "Lyric Video", description: "Big line-by-line lyrics over a gradient; spoken when a voice slot is given, timed-from-text otherwise.",
   width: 1080, height: 1920, fps: 30,
   slots: [
-    { name: "lines", type: "list", required: true },
+    { name: "lines", type: "list", required: true, item: "string" },
     { name: "title", type: "text", default: "" },
     { name: "voice", type: "voice" },
     { name: "bgColor", type: "color", default: "#111827" },
@@ -138,7 +139,7 @@ export const countdownList: TemplateDef = {
   id: "countdown-list", name: "Countdown / List", description: "Numbered countdown beats with a host reveal line.",
   width: 1080, height: 1920, fps: 30,
   slots: [
-    { name: "items", type: "list", required: true },
+    { name: "items", type: "list", required: true, item: "string" },
     { name: "title", type: "text", default: "Top 3" },
     { name: "host", type: "character", default: HOST },
     { name: "voice", type: "voice", default: "bright" },

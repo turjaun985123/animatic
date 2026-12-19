@@ -49,7 +49,7 @@ function sampleCam(duration: number, fps: number, fn: (t: number) => CamState): 
 }
 export function cameraPan(cameraId: string, to: Partial<CamState>, opts: CameraOptions = {}): { duration: number; tracks: Track[] } {
   const duration = opts.duration ?? 1;
-  const from: CamState = { x: 640, y: 360, zoom: 1, rot: 0, ...(opts.from ?? {}) };
+  const from: CamState = { x: 640, y: 360, zoom: 1, rot: 0, ...opts.from };
   const fps = resolveFps(opts);
   const tracks = camTracks(cameraId, sampleCam(duration, fps, (t) => {
     const u = smoothstep(0, duration, t);
@@ -87,7 +87,7 @@ export function cameraShake(cameraId: string, opts: CameraOptions & { amplitude?
   const duration = opts.duration ?? 0.5;
   const amp = opts.amplitude ?? 8;
   const noise = new SimplexNoise(opts.seed ?? 3);
-  const from: CamState = { x: 640, y: 360, zoom: 1, rot: 0, ...(opts.from ?? {}) };
+  const from: CamState = { x: 640, y: 360, zoom: 1, rot: 0, ...opts.from };
   const fps = resolveFps(opts);
   const tracks = camTracks(cameraId, sampleCam(duration, fps, (t) => {
     const env = 1 - t / duration;
@@ -101,7 +101,7 @@ export function cameraShake(cameraId: string, opts: CameraOptions & { amplitude?
 }
 export function whipPan(cameraId: string, to: Partial<CamState>, opts: CameraOptions = {}): { duration: number; tracks: Track[] } {
   const duration = opts.duration ?? 0.35;
-  const from: CamState = { x: 640, y: 360, zoom: 1, rot: 0, ...(opts.from ?? {}) };
+  const from: CamState = { x: 640, y: 360, zoom: 1, rot: 0, ...opts.from };
   const fps = resolveFps(opts);
   const tracks = camTracks(cameraId, sampleCam(duration, fps, (t) => {
     const u = t / duration;
@@ -111,7 +111,7 @@ export function whipPan(cameraId: string, to: Partial<CamState>, opts: CameraOpt
   return { duration, tracks };
 }
 export function rackZoom(cameraId: string, zoomFrom: number, zoomTo: number, opts: CameraOptions = {}): { duration: number; tracks: Track[] } {
-  return cameraPan(cameraId, { zoom: zoomTo }, { ...opts, from: { x: 640, y: 360, zoom: zoomFrom, rot: 0, ...(opts.from ?? {}) } });
+  return cameraPan(cameraId, { zoom: zoomTo }, { ...opts, from: { x: 640, y: 360, zoom: zoomFrom, rot: 0, ...opts.from } });
 }
 // --- transitions (overlay node tracks) ---
 export interface TransitionOutput { duration: number; tracks: Track[] }

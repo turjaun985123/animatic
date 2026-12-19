@@ -64,18 +64,14 @@ export function toAss(cues: CaptionCue[], alignment?: Alignment, opts: { title?:
       const prefix = cue.speaker ? `${cue.speaker}: ` : "";
       const body = spoken || cue.text.slice(prefix.length);
       let karaoke = "";
-      let prevEnd = cue.start;
       const words = body.split(/\s+/).filter(Boolean);
       // distribute word durations proportionally to word lengths when exact words unavailable
       const totalLen = words.reduce((a, w) => a + w.length + 1, 0) || 1;
-      let cursor = cue.start;
       const span = Math.max(0.05, cue.end - cue.start);
       for (const w of words) {
         const dcs = Math.max(1, Math.round((span * ((w.length + 1) / totalLen)) * 100));
         karaoke += `{\\kf${dcs}}${w} `;
-        cursor += dcs / 100;
       }
-      void prevEnd;
       text = prefix + karaoke.trim();
     }
     return `Dialogue: 0,${assTime(cue.start)},${assTime(cue.end)},Default,,0,0,0,,${text}`;

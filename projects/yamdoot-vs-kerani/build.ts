@@ -13,19 +13,18 @@
  * Outputs: out/scene.json, out/voices/*.wav (cached), out/*.mp4, out/contact-sheet.png
  */
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  SceneBuilder, renderFrame, scalarTrack, discreteTrack, hashSeed,
+  SceneBuilder, renderFrame, scalarTrack, discreteTrack,
   type SceneDocument, type Track, type Vec2, type FrameCharacter,
 } from "@animatic/core";
 import { buildHumanoid, createRig, type Rig } from "@animatic/rig";
 import {
-  generateAction, idleLife, cameraPan, propFollowTracks, type MotionOutput,
+  generateAction, idleLife, cameraPan, propFollowTracks,
 } from "@animatic/motion";
 import {
-  formantSynthesize, lipSyncFromAudio, ElevenLabsTTSAdapter,
-  decodeAudioFile, writeWavFile, type DecodedAudio,
+  lipSyncFromAudio, type DecodedAudio,
 } from "@animatic/lipsync";
 import { makeBackground } from "@animatic/assets";
 import { addRoomDressing } from "./dressing.js";
@@ -35,7 +34,6 @@ import { lintScene, emotionTracks } from "@animatic/agent";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const outDir = join(here, "out");
-const voicesDir = join(outDir, "voices");
 const W = 1080, H = 1920, FPS = 30;
 const GROUND_Y = 1440;
 const BN_FONT = "Noto Sans Bengali";
@@ -52,10 +50,6 @@ const forceSynth = args.includes("--synth");
 function shiftTracks(tracks: Track[], dt: number): Track[] {
   return tracks.map((tr) => ({ ...tr, keys: (tr.keys as Array<{ t: number; v: unknown }>).map((k) => ({ ...k, t: k.t + dt })) } as unknown as Track));
 }
-function mergeOutputs(outputs: MotionOutput[], dt = 0): Track[] {
-  return outputs.flatMap((o) => shiftTracks(o.tracks, dt));
-}
-
 interface ScheduledLine { line: ScriptLine; who: string; start: number; end: number; audio: DecodedAudio; file?: string }
 
 async function main(): Promise<void> {

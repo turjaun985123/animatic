@@ -1,10 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { mkdtemp, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createExecutor, registerV2Tools, registerAudioTools, DirectorPipeline, bibleFromStoryboard, scriptFromStoryboard, beatSheetFromScript, shotListFromBeats, selfRepair, scoreScene, diffScenes, checkContinuity, createPreviewServer, summarizeRunLogText, formatTraceReport } from "@animatic/agent";
 import { storyboardFromBrief } from "@animatic/agent";
-import { SceneBuilder, scalarTrack } from "@animatic/core";
+import { SceneBuilder } from "@animatic/core";
 import { buildStickman } from "@animatic/rig";
 import { runEval, compareEvalReports, type EvalBrief, type EvalReport } from "@animatic/eval";
 

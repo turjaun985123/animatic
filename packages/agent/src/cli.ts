@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 import { readFile, mkdir, writeFile } from "node:fs/promises";
 import { resolve, join } from "node:path";
-import { createExecutor, executorFromScene } from "./tools.js";
+import { executorFromScene, type ToolExecutor } from "./tools.js";
+import { createFullExecutor } from "./executor.js";
 import { PlannerLoop, MockLLMClient, HeuristicLLMClient } from "./planner.js";
 import { summarizeRunLog, formatTraceReport } from "./trace.js";
 import { createPreviewServer } from "./serve.js";
@@ -14,14 +15,13 @@ function arg(args: string[], name: string): string | undefined {
   const i = args.indexOf(name);
   return i >= 0 ? args[i + 1] : undefined;
 }
-function hasFlag(args: string[], name: string): boolean { return args.includes(name); }
 
 export function replCompleter(line: string, toolNames: string[]): [string[], string] {
   const commands = ["help", "quit", "doctor", ...toolNames];
   const matches = commands.filter((c) => c.startsWith(line.trim()));
   return [matches.length ? matches : commands, line];
 }
-async function runRepl(executor: ReturnType<typeof createExecutor>): Promise<number> {
+async function runRepl(executor: ToolExecutor): Promise<number> {
   const toolNames = [...executor.tools.keys()];
   const rl = createInterface({
     input: process.stdin,
@@ -72,7 +72,7 @@ async function main(argv: string[]): Promise<number> {
       const mockPath = arg(rest, "--mock");
       const outPath = arg(rest, "--out");
       const llm = mockPath ? await MockLLMClient.fromRunLogFile(resolve(mockPath)) : new HeuristicLLMClient();
-      const executor = createExecutor(workDir);
+      const executor = createFullExecutor(workDir);
       const planner = new PlannerLoop(llm, executor);
       const result = await planner.run(brief, {
         workDir,
@@ -116,7 +116,7 @@ async function main(argv: string[]): Promise<number> {
       return res.ok ? 0 : 1;
     }
     case "tools": {
-      const executor = createExecutor(workDir);
+      const executor = createFullExecutor(workDir);
       const res = await executor.execute("list_capabilities", {});
       console.log(JSON.stringify(res, null, 2));
       return 0;
@@ -141,7 +141,7 @@ async function main(argv: string[]): Promise<number> {
       return 0;
     }
     case "repl": {
-      const executor = createExecutor(workDir);
+      const executor = createFullExecutor(workDir);
       return await runRepl(executor);
     }
     case "plugin": {
@@ -188,11 +188,7 @@ async function main(argv: string[]): Promise<number> {
     }
     case "api": {
       const port = Number(arg(rest, "--port") ?? 8787);
-      const executor = createExecutor(workDir);
-      const { registerPlannerTools } = await import("./planner.js");
-      const { registerV2Tools } = await import("./toolsV2.js");
-      const { registerAudioTools } = await import("./audioTools.js");
-      registerAudioTools(registerV2Tools(registerPlannerTools(executor)));
+      const executor = createFullExecutor(workDir);
       const handle = await createApiServer(executor, { port });
       console.log(`Animatic API: ${handle.url} (token ${process.env["ANIMATIC_API_TOKEN"] ? "required" : "open"})`);
       await new Promise<void>((resolvePromise) => {
@@ -203,7 +199,7 @@ async function main(argv: string[]): Promise<number> {
       return 0;
     }
     case "doctor": {
-      const executor = createExecutor(workDir);
+      const executor = createFullExecutor(workDir);
       const res = await executor.execute("doctor", {});
       console.log(JSON.stringify(res, null, 2));
       return res.ok ? 0 : 1;
@@ -229,14 +225,14 @@ async function main(argv: string[]): Promise<number> {
       await writeFile(join(dir, "voices.json"), JSON.stringify({
         provider: "elevenlabs",
         note: "Set ELEVENLABS_API_KEY env (never commit keys). Fill voice IDs from your ElevenLabs library, or leave empty for local synth fallback.",
-        modelId: "eleven_multilingual_v2",
+        modelId: "eleven_v3",
         characters: { hero: { voiceId: "", env: "ELEVENLABS_VOICE_HERO" } },
       }, null, 2) + "\n");
       await writeFile(join(dir, ".env.example"), "ELEVENLABS_API_KEY=\nELEVENLABS_VOICE_HERO=\n# ANIMATIC_GPU=0  # uncomment to force software encode\n");
       await writeFile(join(dir, "src", "build.ts"), [
         "// Minimal Animatic project build — adapt freely.",
-        "import { createExecutor } from \"@animatic/agent\";",
-        "const exec = createExecutor(new URL(\"..\", import.meta.url).pathname);",
+        "import { createFullExecutor } from \"@animatic/agent\";",
+        "const exec = createFullExecutor(new URL(\"..\", import.meta.url).pathname);",
         "await exec.execute(\"create_project\", { width: 1080, height: 1920, fps: 30, aspect: \"9:16\" });",
         "await exec.execute(\"add_character\", { id: \"hero\", kind: \"stickman\", x: 300, y: 1500 });",
         "await exec.execute(\"add_action\", { character: \"hero\", action: \"wave\", at: 0.5 });",

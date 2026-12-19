@@ -1,13 +1,13 @@
 import { describe, it, expect } from "vitest";
 import {
-  locomotion, walkCycle, runCycle, distanceProfile, wave, jump, sit, dance,
+  walkCycle, runCycle, distanceProfile, wave, jump, sit, dance,
   idleLife, blinkTimes, exaggerate, applyPrinciples, MotionStateMachine, LayeredMotion,
   CatmullRomPath, BezierPath, simulateSteering, Wander, dropPhysics, propFollowTracks,
   cameraFollow, cameraShake, frameBounds, frameTwoCharacters, safeArea, aspectFor,
   transitionFade, generateTransition, moveTo, followPath, generateAction,
 } from "@animatic/motion";
 import { buildStickman, createRig } from "@animatic/rig";
-import { SceneBuilder, renderFrame, parseScene, type Track } from "@animatic/core";
+import { SceneBuilder, renderFrame, type Track } from "@animatic/core";
 import { SimplexNoise } from "@animatic/core";
 
 function sceneWith(charId: string, tracks: Track[], groundY = 400) {
@@ -18,12 +18,6 @@ function sceneWith(charId: string, tracks: Track[], groundY = 400) {
     .addTracks(tracks)
     .build();
 }
-function footWorld(scene: ReturnType<typeof sceneWith>, charId: string, t: number, bone: string) {
-  const fs = renderFrame(scene, t);
-  const node = fs.nodes.find((n) => n.id === charId)!;
-  return node.character!.bones[bone]!;
-}
-
 describe("locomotion", () => {
   it("distance profile integral equals distance, smooth accel", () => {
     const p = distanceProfile(300, 150);

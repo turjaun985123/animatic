@@ -64,7 +64,7 @@ export function vibratoRate(prosody: ProsodyReport, segment: { start: number; en
   const hop = pts.length > 1 ? pts[1]!.t - pts[0]!.t : 0.0116;
   const mean = pts.reduce((a, b) => a + b.f0, 0) / pts.length;
   const detrended = pts.map((p) => p.f0 - mean);
-  const minLag = Math.max(2, Math.floor(3.5 / hop) * 0 + Math.floor(hop > 0 ? 1 / (8 * hop) : 10));
+  const minLag = Math.max(2, Math.floor(hop > 0 ? 1 / (8 * hop) : 10));
   const maxLag = Math.min(detrended.length - 1, Math.max(minLag + 1, Math.floor(1 / (3.5 * hop))));
   let bestLag = -1, bestScore = -Infinity;
   for (let lag = minLag; lag <= maxLag; lag++) {

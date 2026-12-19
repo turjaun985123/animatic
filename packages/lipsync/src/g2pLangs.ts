@@ -111,7 +111,7 @@ const AR_MAP: Record<string, string[]> = {
 };
 export function arabicToPhonemes(text: string): string[] {
   const out: string[] = [];
-  for (const ch of [...text]) {
+  for (const ch of text) {
     if (/[\u064B-\u0652]/.test(ch)) {
       // optional short vowel signs when written
       const map: Record<string, string> = { "َ": "AH", "ُ": "UH", "ِ": "IH" };
@@ -137,7 +137,7 @@ const UR_MAP: Record<string, string[]> = {
 export function urduToPhonemes(word: string): string[] {
   const out: string[] = [];
   let prevWasConsonant = false;
-  for (const ch of [...word]) {
+  for (const ch of word) {
     const phs = UR_MAP[ch];
     if (!phs) continue;
     // Urdu schwa insertion between consonants (अबجد written form omits short vowels)
@@ -211,7 +211,7 @@ export function indonesianToPhonemes(wordRaw: string): string[] {
 export function turkishToPhonemes(wordRaw: string): string[] {
   const w = wordRaw.toLowerCase();
   const out: string[] = [];
-  for (const ch of [...w]) {
+  for (const ch of w) {
     const v = ({ a: "AA", e: "EH", "ı": "IH", i: "IY", o: "OW", "ö": "AO", u: "UW", "ü": "UW" })[ch];
     if (v) { out.push(v); continue; }
     const c = ({ b: "B", c: "JH", "ç": "CH", d: "D", f: "F", g: "G", "ğ": "", h: "HH", j: "ZH", k: "K", l: "L", m: "M", n: "N", p: "P", r: "R", s: "S", "ş": "SH", t: "T", v: "V", y: "Y", z: "Z" })[ch];

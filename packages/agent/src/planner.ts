@@ -1,9 +1,12 @@
-import { mkdir, readFile, writeFile, appendFile } from "node:fs/promises";
+import { mkdir, readFile, appendFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { z } from "zod";
 import type { SceneDocument } from "@animatic/core";
 import { ToolExecutor, createExecutor, type ToolResult, type ToolDef } from "./tools.js";
 import { summarizeIssues } from "./qa.js";
+import { registerV2Tools } from "./toolsV2.js";
+import { registerAudioTools } from "./audioTools.js";
+import { registerPipelineTools } from "./toolsPipeline.js";
 
 export interface PlannerContext { brief: string; capabilities: unknown; iteration: number; previousIssues?: unknown }
 export interface LLMClient {
@@ -16,7 +19,7 @@ export const StoryboardBeatSchema = z.object({
   text: z.string().optional(),
   action: z.string().optional(),
   duration: z.number().positive().optional(),
-  params: z.record(z.unknown()).optional(),
+  params: z.record(z.string(), z.unknown()).optional(),
   emotion: z.string().optional(),
   kind: z.enum(["stickman", "blob", "humanoid"]).optional(),
   to: z.object({ x: z.number(), y: z.number() }).optional(),
@@ -31,7 +34,7 @@ export const StoryboardSchema = z.object({
   fps: z.number().positive().optional(),
   background: z.string().optional(),
   backgroundKind: z.string().optional(),
-  characters: z.array(z.object({ id: z.string(), kind: z.string().optional(), x: z.number().optional(), y: z.number().optional(), height: z.number().optional(), colors: z.record(z.string()).optional() })).default([]),
+  characters: z.array(z.object({ id: z.string(), kind: z.string().optional(), x: z.number().optional(), y: z.number().optional(), height: z.number().optional(), colors: z.record(z.string(), z.string()).optional() })).default([]),
   beats: z.array(StoryboardBeatSchema).default([]),
 });
 export type Storyboard = z.infer<typeof StoryboardSchema>;
@@ -54,7 +57,7 @@ export function storyboardFromBrief(brief: string): Storyboard {
     if (!characters.has(id)) { characters.set(id, { id, kind: kinds[charIdx % kinds.length]! }); charIdx++; }
     return id;
   };
-  const sayRe = /^([A-Z][A-Za-z ]{0,24}?)\s*(?:says|said|exclaims|whispers|shouts|asks|replies)\s*[:\-]?\s*["“](.+?)["”]\s*$/;
+  const sayRe = /^([A-Z][A-Za-z ]{0,24}?)\s*(?:says|said|exclaims|whispers|shouts|asks|replies)\s*[:-]?\s*["“](.+?)["”]\s*$/;
   const colonRe = /^([A-Z][A-Za-z ]{0,24}?):\s*(.+)$/;
   const walkInRe = /([A-Z][a-z]+) walks? (?:in|into|on screen|across)/i;
   const waveRe = /([A-Z][a-z]+) waves?/i;
@@ -170,7 +173,7 @@ export class PlannerLoop {
     }
     return this.executor.execute(name, input);
   }
-  static withHeuristic(workDir?: string): PlannerLoop { return new PlannerLoop(new HeuristicLLMClient(), createExecutor(workDir)); }
+  static withHeuristic(workDir?: string): PlannerLoop { return new PlannerLoop(new HeuristicLLMClient(), registerPipelineTools(registerAudioTools(registerV2Tools(createExecutor(workDir))))); }
   async run(brief: string, opts: PlannerRunOptions = {}): Promise<PlannerRunResult> {
     const exec = this.executor;
     this.budgets = opts.budgets;
@@ -225,7 +228,7 @@ export class PlannerLoop {
         if (desc.ok) await record({ step: "describe-frame", iteration: iter, t, text: (desc.result as { text?: string }).text });
       }
       const errors = (lintIssues as Array<{ severity: string; suggestedPatch?: unknown[]; code: string }>).filter((i) => i.severity === "error");
-      if (!errors.length) { lintIssues = lintIssues; break; }
+      if (!errors.length) break;
       // apply suggested patches for next iteration
       let appliedAny = false;
       for (const issue of errors) {
@@ -314,7 +317,7 @@ function extractJson(text: string): string {
   if (start < 0 || end < start) throw new Error("LLM reply contains no JSON object");
   return text.slice(start, end + 1);
 }
-export async function replayRunLog(logPath: string, executor: ToolExecutor): Promise<Array<Record<string, unknown>>> {
+export async function replayRunLog(logPath: string, _executor: ToolExecutor): Promise<Array<Record<string, unknown>>> {
   const text = await readFile(logPath, "utf8");
   const out: Array<Record<string, unknown>> = [];
   for (const line of text.split(/\r?\n/)) {
