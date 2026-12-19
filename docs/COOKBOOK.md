@@ -123,3 +123,20 @@ Build short scene → `export_as` GIF → verify duration and loop seam with `de
 
 ## Recipe 40 — Full pipeline, brief to publishable
 `doctor` → `build_from_brief` → `auto_direct` → `score_scene` ≥90 → `add_captions` → `normalize_loudness` → `render_final` → verify with `lint_scene`.
+
+## Recipe — Studio Grade Score (v4)
+
+Score any scene deterministically and act on the suggestions:
+
+```
+score_studio_grade {}                         // current project scene
+score_studio_grade {path: "out/scene.json"}   // saved scene
+score_studio_grade {scene: {...}, critic: {source: "rubric-panel", scores: {visualFinish: 88}}}
+```
+
+The result carries `overall`, nine `subscores` (with `metrics`, `notes`,
+`source: code|critic|blend|n/a`), `certification {filmEligible, heroReady,
+reasons}`, `qa`, `determinism`, `frameRanges` and `suggestions` (valid tool
+calls such as `apply_postfx`, `add_action`, `add_dialogue`). Certification
+requires overall ≥85, every applicable subscore ≥70, zero lint errors and a
+stable determinism check; hero-ready requires ≥92.

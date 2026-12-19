@@ -19,6 +19,8 @@
     "examples": "tsx examples/run-e2e.ts",
     "examples:v2": "tsx examples/run-e2e-v2.ts",
     "examples:v3": "tsx examples/run-e2e-v3.ts",
+    "reel:look": "tsx tools/gen-look-reel.ts",
+    "profile:render": "tsx tools/profile-render.ts",
     "cli": "tsx packages/agent/src/cli.ts"
   },
   "devDependencies": {

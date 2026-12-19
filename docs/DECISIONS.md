@@ -102,3 +102,30 @@ Ambiguities resolved in the simplest extensible way (per mission instructions).
     against continuous speech (median onset 63ms -> 42ms after VAD fixes,
     closure 0.70 -> 0.53). VAD thresholds are now peak-relative-capped so
     dense loud speech cannot fragment segments to vowel cores.
+
+## v4 "Studio Grade" decisions
+
+23. **SGS is a deterministic rubric, not a human oracle.** The Studio Grade
+    Score (SGS, `packages/agent/src/sgs.ts`, tool `score_studio_grade`,
+    re-exported from `packages/eval`) computes nine weighted subscores
+    (character 15, acting 15, motion craft 15, visual finish 15, lip-sync/voice
+    10, cinematography/editing 10, story/pacing 10, sound 5, technical 5) from
+    measurable scene/track/renderFrame evidence. Dimensions with no applicable
+    content return `null` (`n/a`) and are excluded from the weighted mean.
+    Certification requires overall ≥85, every applicable subscore ≥70, zero QA
+    errors and stable determinism. Hero shot ≥92. Values are deterministic
+    heuristics; human calibration anchors are a separate, currently empty
+    dataset and must not be fabricated. External critic scores blend 60/40
+    only when explicitly supplied.
+24. **Phase 0 baseline artifacts are frozen, not cosmetic.** `eval/baseline-v3/`
+    holds 12 rendered Look Reel clips, contact sheets, sampled frame hashes and
+    SGS (mean 64.5, 0/12 certified). Future visual changes must show the delta
+    and intentional golden updates are logged. `eval/briefs-v3-frozen/` keeps
+    the 100 v3 briefs as a regression-only set with a SHA-256 manifest; new
+    hard evaluation is a separate suite (v4).
+25. **Renderer profiling measures stage costs honestly.** `tools/profile-render.ts`
+    samples 24 frames of a representative 60 s 1080×1920 Short and a 30-frame
+    encode; results are extrapolated and labelled as such. Phase 0 found the
+    JS post-FX stack (bloom/posterize) at ~190 ms/frame (73% of frame time):
+    sequential 0.12× realtime with stack, 0.43× without. Optimizing post-FX and
+    measuring real throughput is a v4 performance task, not a tuned threshold.

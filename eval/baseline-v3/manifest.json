@@ -1,0 +1,1031 @@
+{
+  "version": 1,
+  "generatedBy": "tools/gen-look-reel.ts",
+  "baseline": "v3.0-look-reel",
+  "resolution": {
+    "width": 480,
+    "height": 270,
+    "fps": 24
+  },
+  "clipCount": 12,
+  "sgsSummary": {
+    "count": 12,
+    "meanOverall": 64.5,
+    "medianOverall": 64.1,
+    "certified": 0,
+    "dimensions": {
+      "characterAppealConsistency": 92,
+      "actingPerformance": 46.7,
+      "motionCraft": 65.9,
+      "visualFinish": 50.8,
+      "lipsyncVoice": 82,
+      "cinematographyEditing": 52.3,
+      "storyComedyPacing": 61.1,
+      "sound": 53.8,
+      "technical": 99.2
+    }
+  },
+  "clips": [
+    {
+      "id": "01-stickman-walk",
+      "title": "Stickman walk cycle",
+      "durationSec": 2.589,
+      "scene": {
+        "width": 480,
+        "height": 270,
+        "fps": 24,
+        "nodes": 7,
+        "tracks": 25,
+        "characters": 1,
+        "dialogue": 0,
+        "audioTracks": 0
+      },
+      "sheet": "sheets/01-stickman-walk.png",
+      "video": {
+        "path": "clips/01-stickman-walk.mp4",
+        "frames": 63,
+        "encoder": "libx264"
+      },
+      "hashes": {
+        "times": [
+          0,
+          0.65,
+          1.29,
+          1.94,
+          2.59
+        ],
+        "sha256": [
+          "00814c324de37d52b764fc127b8c82674505576056051e39804d24310ef7b956",
+          "4142773e6392672166f65342b2ec15681e9b5a094aa56025b8485700229f9999",
+          "2b89d29dd34fedd75587df5696306340221a326d99ce3cb2a6f633f151c7f805",
+          "de0c91b22841f29c2fe427ecc970974abdbe3b646be3c64092500abc111c590a",
+          "47f756b95e752948e43182dd37a527281525b1452520419ec339bdd85429f5d9"
+        ]
+      },
+      "sgs": {
+        "overall": 50.3,
+        "breakdown": {
+          "characterAppealConsistency": 67.8,
+          "actingPerformance": 23.7,
+          "motionCraft": 54.9,
+          "visualFinish": 37,
+          "lipsyncVoice": null,
+          "cinematographyEditing": 46,
+          "storyComedyPacing": 56.6,
+          "sound": null,
+          "technical": 100
+        },
+        "certification": {
+          "filmEligible": false,
+          "heroReady": false,
+          "reasons": [
+            "overall 50.3 < 85",
+            "characterAppealConsistency 67.8 < 70",
+            "actingPerformance 23.7 < 70",
+            "motionCraft 54.9 < 70",
+            "visualFinish 37 < 70",
+            "cinematographyEditing 46 < 70",
+            "storyComedyPacing 56.6 < 70"
+          ]
+        },
+        "qa": {
+          "score": 100,
+          "errors": 0,
+          "warnings": 0,
+          "infos": 0,
+          "issueCodes": []
+        },
+        "determinism": true
+      },
+      "suggestions": [
+        "describe_scene",
+        "score_acting",
+        "add_action",
+        "apply_postfx",
+        "set_background",
+        "set_camera",
+        "add_marker",
+        "add_dialogue"
+      ]
+    },
+    {
+      "id": "02-bangla-dialogue",
+      "title": "Bangla dialogue + lip-sync",
+      "durationSec": 5,
+      "scene": {
+        "width": 480,
+        "height": 270,
+        "fps": 24,
+        "nodes": 7,
+        "tracks": 41,
+        "characters": 1,
+        "dialogue": 1,
+        "audioTracks": 2
+      },
+      "sheet": "sheets/02-bangla-dialogue.png",
+      "video": {
+        "path": "clips/02-bangla-dialogue.mp4",
+        "frames": 120,
+        "encoder": "libx264"
+      },
+      "hashes": {
+        "times": [
+          0,
+          1.25,
+          2.5,
+          3.75,
+          5
+        ],
+        "sha256": [
+          "259afdc63287eb021684ba81e958f702f1c771b407ffd636917ca19ff074cdc3",
+          "5a3428fe56c4919e1313da2072df9e2d3a8d4ef475d5096fd088ecc80f3896c0",
+          "2424578a3e9f1ea0a10705f4517d3daed8864b4030f8da6407fd184ba36f3e48",
+          "df95153649d80906b42433eb2c9cc97b24936d8e9fb6de4eca7a1e71b2938267",
+          "df95153649d80906b42433eb2c9cc97b24936d8e9fb6de4eca7a1e71b2938267"
+        ]
+      },
+      "sgs": {
+        "overall": 72.8,
+        "breakdown": {
+          "characterAppealConsistency": 100,
+          "actingPerformance": 69.2,
+          "motionCraft": 64.9,
+          "visualFinish": 43,
+          "lipsyncVoice": 100,
+          "cinematographyEditing": 60,
+          "storyComedyPacing": 60.6,
+          "sound": 84,
+          "technical": 99.5
+        },
+        "certification": {
+          "filmEligible": false,
+          "heroReady": false,
+          "reasons": [
+            "overall 72.8 < 85",
+            "actingPerformance 69.2 < 70",
+            "motionCraft 64.9 < 70",
+            "visualFinish 43 < 70",
+            "cinematographyEditing 60 < 70",
+            "storyComedyPacing 60.6 < 70"
+          ]
+        },
+        "qa": {
+          "score": 99,
+          "errors": 0,
+          "warnings": 0,
+          "infos": 1,
+          "issueCodes": [
+            "limb-lock"
+          ]
+        },
+        "determinism": true
+      },
+      "suggestions": [
+        "score_acting",
+        "add_action",
+        "apply_postfx",
+        "set_background",
+        "set_camera",
+        "add_marker",
+        "add_dialogue"
+      ]
+    },
+    {
+      "id": "03-three-char-crowd",
+      "title": "Three-character crowd",
+      "durationSec": 2.6,
+      "scene": {
+        "width": 480,
+        "height": 270,
+        "fps": 24,
+        "nodes": 12,
+        "tracks": 88,
+        "characters": 3,
+        "dialogue": 0,
+        "audioTracks": 0
+      },
+      "sheet": "sheets/03-three-char-crowd.png",
+      "video": {
+        "path": "clips/03-three-char-crowd.mp4",
+        "frames": 63,
+        "encoder": "libx264"
+      },
+      "hashes": {
+        "times": [
+          0,
+          0.65,
+          1.3,
+          1.95,
+          2.6
+        ],
+        "sha256": [
+          "866aa055de0fa3c6793c8d941615cfbbea0a127f76432027701b46a28a392d8c",
+          "f305171d24ab08df1aeee6a0012a87b46f38f6f725b66afe19908ef3416f3ec4",
+          "fb7b96bf8ab032b2aef196d8fd149de6edbef68ab67a1f0f6e076a61a5f69f37",
+          "15e14e32680cfced513ba0f4aa1ca35238451d638d21674dcd97e5d97c29aff9",
+          "01297172c2fdee8b6c39aaba4a6a5c992996ef13e781bc81b47f7a4748903938"
+        ]
+      },
+      "sgs": {
+        "overall": 62.7,
+        "breakdown": {
+          "characterAppealConsistency": 89.9,
+          "actingPerformance": 39.1,
+          "motionCraft": 65.5,
+          "visualFinish": 51.5,
+          "lipsyncVoice": null,
+          "cinematographyEditing": 43,
+          "storyComedyPacing": 71.8,
+          "sound": null,
+          "technical": 98.4
+        },
+        "certification": {
+          "filmEligible": false,
+          "heroReady": false,
+          "reasons": [
+            "overall 62.7 < 85",
+            "actingPerformance 39.1 < 70",
+            "motionCraft 65.5 < 70",
+            "visualFinish 51.5 < 70",
+            "cinematographyEditing 43 < 70"
+          ]
+        },
+        "qa": {
+          "score": 97,
+          "errors": 0,
+          "warnings": 0,
+          "infos": 3,
+          "issueCodes": [
+            "limb-lock"
+          ]
+        },
+        "determinism": true
+      },
+      "suggestions": [
+        "score_acting",
+        "add_action",
+        "apply_postfx",
+        "set_background",
+        "set_camera",
+        "add_marker",
+        "add_dialogue"
+      ]
+    },
+    {
+      "id": "04-run-jump",
+      "title": "Run + jump",
+      "durationSec": 2,
+      "scene": {
+        "width": 480,
+        "height": 270,
+        "fps": 24,
+        "nodes": 7,
+        "tracks": 85,
+        "characters": 1,
+        "dialogue": 0,
+        "audioTracks": 0
+      },
+      "sheet": "sheets/04-run-jump.png",
+      "video": {
+        "path": "clips/04-run-jump.mp4",
+        "frames": 48,
+        "encoder": "libx264"
+      },
+      "hashes": {
+        "times": [
+          0,
+          0.5,
+          1,
+          1.5,
+          2
+        ],
+        "sha256": [
+          "d032ce1d9ea1dc87f78b389b383578d54d41a77d94a6fb9e94f73e4445485cd9",
+          "dd7e7b89bbb81bc7545bc8bab12ff167e1e42642fccd181d5ce69976e1a73945",
+          "2e28589701938ca3602c97a7be088da56e44cb86843a131280b907d13e4245cb",
+          "4c5b9ce3487b4f80a502df6707c97ae3d2a5df986e350e686d15753dfd90efe5",
+          "9f052863ccc3713f93431658fe5b7534a442c9f16153a6962d9f5e020351dd67"
+        ]
+      },
+      "sgs": {
+        "overall": 58.4,
+        "breakdown": {
+          "characterAppealConsistency": 92.8,
+          "actingPerformance": 23.7,
+          "motionCraft": 59.3,
+          "visualFinish": 43,
+          "lipsyncVoice": 50.2,
+          "cinematographyEditing": 66,
+          "storyComedyPacing": 60.2,
+          "sound": null,
+          "technical": 100
+        },
+        "certification": {
+          "filmEligible": false,
+          "heroReady": false,
+          "reasons": [
+            "overall 58.4 < 85",
+            "actingPerformance 23.7 < 70",
+            "motionCraft 59.3 < 70",
+            "visualFinish 43 < 70",
+            "lipsyncVoice 50.2 < 70",
+            "cinematographyEditing 66 < 70",
+            "storyComedyPacing 60.2 < 70"
+          ]
+        },
+        "qa": {
+          "score": 100,
+          "errors": 0,
+          "warnings": 0,
+          "infos": 0,
+          "issueCodes": []
+        },
+        "determinism": true
+      },
+      "suggestions": [
+        "score_acting",
+        "add_action",
+        "apply_postfx",
+        "set_background",
+        "add_dialogue",
+        "run_lipsync_qa",
+        "set_camera",
+        "add_marker"
+      ]
+    },
+    {
+      "id": "05-sad-closeup",
+      "title": "Sad close-up",
+      "durationSec": 3,
+      "scene": {
+        "width": 480,
+        "height": 270,
+        "fps": 24,
+        "nodes": 7,
+        "tracks": 42,
+        "characters": 1,
+        "dialogue": 1,
+        "audioTracks": 1
+      },
+      "sheet": "sheets/05-sad-closeup.png",
+      "video": {
+        "path": "clips/05-sad-closeup.mp4",
+        "frames": 72,
+        "encoder": "libx264"
+      },
+      "hashes": {
+        "times": [
+          0,
+          0.75,
+          1.5,
+          2.25,
+          3
+        ],
+        "sha256": [
+          "e3701ccca965f0edcf0114df1c1a73e1392ee8bffe09723d319731569eadf704",
+          "88989f86f13f28381a73390b3ba92588095afd1b893363f6dc608212e396fadf",
+          "9706998d98d4ab0528f067a330e9e7dc6cb7c940d47d460893a20488c0ed9b87",
+          "2d585f6ef9f3d0b70e3672a175ce439afc2bf2d712914f8cc59d05533a23466c",
+          "b883d9e87747978186eac5646d97180eda02887c23dff94ee6fc86b7c69d0821"
+        ]
+      },
+      "sgs": {
+        "overall": 74,
+        "breakdown": {
+          "characterAppealConsistency": 100,
+          "actingPerformance": 69.2,
+          "motionCraft": 64.9,
+          "visualFinish": 59,
+          "lipsyncVoice": 100,
+          "cinematographyEditing": 61,
+          "storyComedyPacing": 61.8,
+          "sound": 56,
+          "technical": 99.5
+        },
+        "certification": {
+          "filmEligible": false,
+          "heroReady": false,
+          "reasons": [
+            "overall 74 < 85",
+            "actingPerformance 69.2 < 70",
+            "motionCraft 64.9 < 70",
+            "visualFinish 59 < 70",
+            "cinematographyEditing 61 < 70",
+            "storyComedyPacing 61.8 < 70",
+            "sound 56 < 70"
+          ]
+        },
+        "qa": {
+          "score": 99,
+          "errors": 0,
+          "warnings": 0,
+          "infos": 1,
+          "issueCodes": [
+            "limb-lock"
+          ]
+        },
+        "determinism": true
+      },
+      "suggestions": [
+        "score_acting",
+        "add_action",
+        "apply_postfx",
+        "set_background",
+        "set_camera",
+        "add_marker",
+        "add_dialogue",
+        "add_music",
+        "add_sfx"
+      ]
+    },
+    {
+      "id": "06-comedy-take",
+      "title": "Comedic take (spit-take)",
+      "durationSec": 2.3,
+      "scene": {
+        "width": 480,
+        "height": 270,
+        "fps": 24,
+        "nodes": 8,
+        "tracks": 91,
+        "characters": 1,
+        "dialogue": 0,
+        "audioTracks": 1
+      },
+      "sheet": "sheets/06-comedy-take.png",
+      "video": {
+        "path": "clips/06-comedy-take.mp4",
+        "frames": 56,
+        "encoder": "libx264"
+      },
+      "hashes": {
+        "times": [
+          0,
+          0.57,
+          1.15,
+          1.73,
+          2.3
+        ],
+        "sha256": [
+          "0518a2478382efa9f43d071224801813adeae8bf8cb1165cda1f6e1d43c40d1d",
+          "054707ef75633a6e7a96b1e90ed4f4def2382a1b7811dfcc61ddb198931c836f",
+          "d7b2871bec2cf012f3f846f9f99a6ebf8d9c6d7d9b44fc866bd7fd3cb40df71d",
+          "5af167d63e879426468b6d5cf30e39e6f12b4de31ccb66f2283eb05e65c13ef1",
+          "0ffa8726258ccda7d112a70f8e3205e1c44576b655dbf53fbd9297c56510ba0d"
+        ]
+      },
+      "sgs": {
+        "overall": 60.8,
+        "breakdown": {
+          "characterAppealConsistency": 96,
+          "actingPerformance": 34.7,
+          "motionCraft": 70.9,
+          "visualFinish": 45,
+          "lipsyncVoice": 60,
+          "cinematographyEditing": 46,
+          "storyComedyPacing": 61.4,
+          "sound": 42,
+          "technical": 99.5
+        },
+        "certification": {
+          "filmEligible": false,
+          "heroReady": false,
+          "reasons": [
+            "overall 60.8 < 85",
+            "actingPerformance 34.7 < 70",
+            "visualFinish 45 < 70",
+            "lipsyncVoice 60 < 70",
+            "cinematographyEditing 46 < 70",
+            "storyComedyPacing 61.4 < 70",
+            "sound 42 < 70"
+          ]
+        },
+        "qa": {
+          "score": 99,
+          "errors": 0,
+          "warnings": 0,
+          "infos": 1,
+          "issueCodes": [
+            "limb-lock"
+          ]
+        },
+        "determinism": true
+      },
+      "suggestions": [
+        "score_acting",
+        "add_action",
+        "apply_postfx",
+        "set_background",
+        "add_dialogue",
+        "run_lipsync_qa",
+        "set_camera",
+        "add_marker",
+        "add_music",
+        "add_sfx"
+      ]
+    },
+    {
+      "id": "07-dance",
+      "title": "Dance loop",
+      "durationSec": 3.871,
+      "scene": {
+        "width": 480,
+        "height": 270,
+        "fps": 24,
+        "nodes": 8,
+        "tracks": 29,
+        "characters": 1,
+        "dialogue": 0,
+        "audioTracks": 1
+      },
+      "sheet": "sheets/07-dance.png",
+      "video": {
+        "path": "clips/07-dance.mp4",
+        "frames": 93,
+        "encoder": "libx264"
+      },
+      "hashes": {
+        "times": [
+          0,
+          0.97,
+          1.94,
+          2.9,
+          3.87
+        ],
+        "sha256": [
+          "d8598d4e30daff6f45a563a6543ba490dbe04c1ed64fed24551fd52b26082c75",
+          "569dc3c7d9850ef3c3765d0d8379905543cfdc533accebb383f495c61a4af32c",
+          "e06b5bc981f7dba7313ea3962b79ba58d3e7be31278757f50f9d2ec6ed170674",
+          "5bd73908af5c833699a75f17a701f925b4e96cbf18e7f25fd9357be943de789d",
+          "ef81a1d14afa15ba2ebb2f33b14284f916ba01086c5a14ab19270b5a8efc8a2e"
+        ]
+      },
+      "sgs": {
+        "overall": 62.5,
+        "breakdown": {
+          "characterAppealConsistency": 96,
+          "actingPerformance": 42.3,
+          "motionCraft": 70.9,
+          "visualFinish": 45.8,
+          "lipsyncVoice": null,
+          "cinematographyEditing": 53,
+          "storyComedyPacing": 56,
+          "sound": 42,
+          "technical": 99.5
+        },
+        "certification": {
+          "filmEligible": false,
+          "heroReady": false,
+          "reasons": [
+            "overall 62.5 < 85",
+            "actingPerformance 42.3 < 70",
+            "visualFinish 45.8 < 70",
+            "cinematographyEditing 53 < 70",
+            "storyComedyPacing 56 < 70",
+            "sound 42 < 70"
+          ]
+        },
+        "qa": {
+          "score": 99,
+          "errors": 0,
+          "warnings": 0,
+          "infos": 1,
+          "issueCodes": [
+            "limb-lock"
+          ]
+        },
+        "determinism": true
+      },
+      "suggestions": [
+        "score_acting",
+        "add_action",
+        "apply_postfx",
+        "set_background",
+        "set_camera",
+        "add_marker",
+        "add_dialogue",
+        "add_music",
+        "add_sfx"
+      ]
+    },
+    {
+      "id": "08-dramatic-pushin",
+      "title": "Dramatic push-in",
+      "durationSec": 3.2,
+      "scene": {
+        "width": 480,
+        "height": 270,
+        "fps": 24,
+        "nodes": 10,
+        "tracks": 31,
+        "characters": 1,
+        "dialogue": 0,
+        "audioTracks": 0
+      },
+      "sheet": "sheets/08-dramatic-pushin.png",
+      "video": {
+        "path": "clips/08-dramatic-pushin.mp4",
+        "frames": 77,
+        "encoder": "libx264"
+      },
+      "hashes": {
+        "times": [
+          0,
+          0.8,
+          1.6,
+          2.4,
+          3.2
+        ],
+        "sha256": [
+          "878832cbb29e83ff0e1cd7ed9ec7ec0cfa62ec218d41babb3de26df5947731ed",
+          "56e973d11c4f60b7ebb5fc64c64c19eb932a3d1361078c6bb59bc873da8d17b8",
+          "ae02d03eb11bb8a3c713c1f5730b28dd8470682e4f1ccf7f74ffa1c227261aab",
+          "39fd74611a2187bf7e6e3527fec2b3452786f426b5fd77961463cd6c4813df0b",
+          "88c8ab8f9e1801e361496c02fbdb74c9d7112ba92ee960415470b91cf0a6f467"
+        ]
+      },
+      "sgs": {
+        "overall": 68.9,
+        "breakdown": {
+          "characterAppealConsistency": 84.4,
+          "actingPerformance": 59.8,
+          "motionCraft": 64.9,
+          "visualFinish": 66.5,
+          "lipsyncVoice": null,
+          "cinematographyEditing": 67,
+          "storyComedyPacing": 55.4,
+          "sound": null,
+          "technical": 99.5
+        },
+        "certification": {
+          "filmEligible": false,
+          "heroReady": false,
+          "reasons": [
+            "overall 68.9 < 85",
+            "actingPerformance 59.8 < 70",
+            "motionCraft 64.9 < 70",
+            "visualFinish 66.5 < 70",
+            "cinematographyEditing 67 < 70",
+            "storyComedyPacing 55.4 < 70"
+          ]
+        },
+        "qa": {
+          "score": 99,
+          "errors": 0,
+          "warnings": 0,
+          "infos": 1,
+          "issueCodes": [
+            "limb-lock"
+          ]
+        },
+        "determinism": true
+      },
+      "suggestions": [
+        "score_acting",
+        "add_action",
+        "apply_postfx",
+        "set_background",
+        "set_camera",
+        "add_marker",
+        "add_dialogue"
+      ]
+    },
+    {
+      "id": "09-night-scene",
+      "title": "Night scene",
+      "durationSec": 3.333,
+      "scene": {
+        "width": 480,
+        "height": 270,
+        "fps": 24,
+        "nodes": 12,
+        "tracks": 31,
+        "characters": 1,
+        "dialogue": 0,
+        "audioTracks": 1
+      },
+      "sheet": "sheets/09-night-scene.png",
+      "video": {
+        "path": "clips/09-night-scene.mp4",
+        "frames": 80,
+        "encoder": "libx264"
+      },
+      "hashes": {
+        "times": [
+          0,
+          0.83,
+          1.67,
+          2.5,
+          3.33
+        ],
+        "sha256": [
+          "7ac732d61493c15b7aa04f478df9b7dcab6b14652b6de3906476228917452279",
+          "e1eec38d68416c11c92bcdb33cdc4766c4ef18f0a7be8d78eccea9740ad91144",
+          "60dab20384b1af075183034f927dd47f50d9c0c2045470cce8713b213f145764",
+          "43a5e5a41b8bb7f4890b5a0ac8c1e05c05ed1089d9258b8d2939dbc3f4162ab8",
+          "9c760c9378699ea4ad1c00fa1e0de1a444a10824dfbe846b6b7bf5e490949ccc"
+        ]
+      },
+      "sgs": {
+        "overall": 67.9,
+        "breakdown": {
+          "characterAppealConsistency": 94.6,
+          "actingPerformance": 59.8,
+          "motionCraft": 64.9,
+          "visualFinish": 70.8,
+          "lipsyncVoice": null,
+          "cinematographyEditing": 53,
+          "storyComedyPacing": 52.4,
+          "sound": 42,
+          "technical": 99.5
+        },
+        "certification": {
+          "filmEligible": false,
+          "heroReady": false,
+          "reasons": [
+            "overall 67.9 < 85",
+            "actingPerformance 59.8 < 70",
+            "motionCraft 64.9 < 70",
+            "cinematographyEditing 53 < 70",
+            "storyComedyPacing 52.4 < 70",
+            "sound 42 < 70"
+          ]
+        },
+        "qa": {
+          "score": 99,
+          "errors": 0,
+          "warnings": 0,
+          "infos": 1,
+          "issueCodes": [
+            "limb-lock"
+          ]
+        },
+        "determinism": true
+      },
+      "suggestions": [
+        "score_acting",
+        "add_action",
+        "apply_postfx",
+        "set_background",
+        "set_camera",
+        "add_marker",
+        "add_dialogue",
+        "add_music",
+        "add_sfx"
+      ]
+    },
+    {
+      "id": "10-rain",
+      "title": "Rain ambience",
+      "durationSec": 3.429,
+      "scene": {
+        "width": 480,
+        "height": 270,
+        "fps": 24,
+        "nodes": 11,
+        "tracks": 31,
+        "characters": 1,
+        "dialogue": 0,
+        "audioTracks": 2
+      },
+      "sheet": "sheets/10-rain.png",
+      "video": {
+        "path": "clips/10-rain.mp4",
+        "frames": 83,
+        "encoder": "libx264"
+      },
+      "hashes": {
+        "times": [
+          0,
+          0.86,
+          1.71,
+          2.57,
+          3.43
+        ],
+        "sha256": [
+          "23e599cf8c0d2ba5f1e2b07c5fe14b37431e8e2d3b2452331e80f9ee10f34ad1",
+          "4e050137f46e7dfda71ce92f360f8410dc3c20e36dcd13fbf74cf155e7eb3b23",
+          "0778648e65f081c4f908f34a2c20ab393a5f20c5ef08274bd993dccc8cf5219b",
+          "ddcd37ce1b9a72acd2dba31b51ea003029cae5100372983e18f8a289eac83bae",
+          "949bfebaa9935fabad3ae828a8839d7cae1687faf7c61a1690453538ff9ee790"
+        ]
+      },
+      "sgs": {
+        "overall": 65.4,
+        "breakdown": {
+          "characterAppealConsistency": 98.6,
+          "actingPerformance": 59.8,
+          "motionCraft": 64.9,
+          "visualFinish": 52.5,
+          "lipsyncVoice": null,
+          "cinematographyEditing": 40,
+          "storyComedyPacing": 52.4,
+          "sound": 66,
+          "technical": 99.5
+        },
+        "certification": {
+          "filmEligible": false,
+          "heroReady": false,
+          "reasons": [
+            "overall 65.4 < 85",
+            "actingPerformance 59.8 < 70",
+            "motionCraft 64.9 < 70",
+            "visualFinish 52.5 < 70",
+            "cinematographyEditing 40 < 70",
+            "storyComedyPacing 52.4 < 70",
+            "sound 66 < 70"
+          ]
+        },
+        "qa": {
+          "score": 99,
+          "errors": 0,
+          "warnings": 0,
+          "infos": 1,
+          "issueCodes": [
+            "limb-lock"
+          ]
+        },
+        "determinism": true
+      },
+      "suggestions": [
+        "score_acting",
+        "add_action",
+        "apply_postfx",
+        "set_background",
+        "set_camera",
+        "add_marker",
+        "add_dialogue",
+        "add_music",
+        "add_sfx"
+      ]
+    },
+    {
+      "id": "11-handshake",
+      "title": "Two-character handshake",
+      "durationSec": 3.117,
+      "scene": {
+        "width": 480,
+        "height": 270,
+        "fps": 24,
+        "nodes": 11,
+        "tracks": 121,
+        "characters": 2,
+        "dialogue": 1,
+        "audioTracks": 1
+      },
+      "sheet": "sheets/11-handshake.png",
+      "video": {
+        "path": "clips/11-handshake.mp4",
+        "frames": 75,
+        "encoder": "libx264"
+      },
+      "hashes": {
+        "times": [
+          0,
+          0.78,
+          1.56,
+          2.34,
+          3.12
+        ],
+        "sha256": [
+          "3878c98d160870ac709382de57d1c1a47a9cdcc104d18f522c716be9739d4232",
+          "3fba1d2471572d8f56267ba28556950468746d3a79f8af937431963caff99de3",
+          "5c682e1959597813ffa5b6efc10ac06faad3e59b0f7aa6150e138c6c569a6ae4",
+          "00036dc2f6a9aed71f0cb8ecafe8f8ee2953ceb4e24f3cda84f9934b3111063a",
+          "d47b496723e77182ad8da6ab8a9c4580c7f2cd83b42e970659f0d93415377a08"
+        ]
+      },
+      "sgs": {
+        "overall": 68.4,
+        "breakdown": {
+          "characterAppealConsistency": 91.1,
+          "actingPerformance": 45.2,
+          "motionCraft": 66.9,
+          "visualFinish": 51.5,
+          "lipsyncVoice": 100,
+          "cinematographyEditing": 46,
+          "storyComedyPacing": 80,
+          "sound": 56,
+          "technical": 95.6
+        },
+        "certification": {
+          "filmEligible": false,
+          "heroReady": false,
+          "reasons": [
+            "overall 68.4 < 85",
+            "actingPerformance 45.2 < 70",
+            "motionCraft 66.9 < 70",
+            "visualFinish 51.5 < 70",
+            "cinematographyEditing 46 < 70",
+            "sound 56 < 70"
+          ]
+        },
+        "qa": {
+          "score": 92,
+          "errors": 0,
+          "warnings": 1,
+          "infos": 2,
+          "issueCodes": [
+            "character-overlap",
+            "limb-lock"
+          ]
+        },
+        "determinism": true
+      },
+      "suggestions": [
+        "score_acting",
+        "add_action",
+        "apply_postfx",
+        "set_background",
+        "set_camera",
+        "add_marker",
+        "add_music",
+        "add_sfx"
+      ]
+    },
+    {
+      "id": "12-prop-handling",
+      "title": "Prop pick-up + throw",
+      "durationSec": 2.15,
+      "scene": {
+        "width": 480,
+        "height": 270,
+        "fps": 24,
+        "nodes": 8,
+        "tracks": 124,
+        "characters": 1,
+        "dialogue": 0,
+        "audioTracks": 1
+      },
+      "sheet": "sheets/12-prop-handling.png",
+      "video": {
+        "path": "clips/12-prop-handling.mp4",
+        "frames": 52,
+        "encoder": "libx264"
+      },
+      "hashes": {
+        "times": [
+          0,
+          0.54,
+          1.08,
+          1.61,
+          2.15
+        ],
+        "sha256": [
+          "51cd92a19f165d3f3ca8486970926b7a6ca13d54278747561513f571499f4bf0",
+          "f661079589ec166b1921ecc4395ff780aa1358955184e08a861e4a794249eaf6",
+          "89d24ed379675e7439184dad1b212e6e841672ef86776b6083268a0bf9ede3ba",
+          "123b7de4109b76c8573a8e6ab2a9975e61f2aa2708cf9dff7700c4ad5ed35cdb",
+          "e390e364bf29c55867a2951ce3a714280e71e2df5fcfbd8ca4d82383ab37e3c9"
+        ]
+      },
+      "sgs": {
+        "overall": 61.6,
+        "breakdown": {
+          "characterAppealConsistency": 92.8,
+          "actingPerformance": 34.3,
+          "motionCraft": 77.5,
+          "visualFinish": 44,
+          "lipsyncVoice": null,
+          "cinematographyEditing": 46,
+          "storyComedyPacing": 65,
+          "sound": 42,
+          "technical": 99.5
+        },
+        "certification": {
+          "filmEligible": false,
+          "heroReady": false,
+          "reasons": [
+            "overall 61.6 < 85",
+            "actingPerformance 34.3 < 70",
+            "visualFinish 44 < 70",
+            "cinematographyEditing 46 < 70",
+            "storyComedyPacing 65 < 70",
+            "sound 42 < 70"
+          ]
+        },
+        "qa": {
+          "score": 99,
+          "errors": 0,
+          "warnings": 0,
+          "infos": 1,
+          "issueCodes": [
+            "limb-lock"
+          ]
+        },
+        "determinism": true
+      },
+      "suggestions": [
+        "score_acting",
+        "add_action",
+        "apply_postfx",
+        "set_background",
+        "set_camera",
+        "add_marker",
+        "add_dialogue",
+        "add_music",
+        "add_sfx"
+      ]
+    }
+  ]
+}

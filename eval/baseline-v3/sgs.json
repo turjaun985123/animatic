@@ -1,0 +1,1978 @@
+{
+  "summary": {
+    "count": 12,
+    "meanOverall": 64.5,
+    "medianOverall": 64.1,
+    "certified": 0,
+    "dimensions": {
+      "characterAppealConsistency": 92,
+      "actingPerformance": 46.7,
+      "motionCraft": 65.9,
+      "visualFinish": 50.8,
+      "lipsyncVoice": 82,
+      "cinematographyEditing": 52.3,
+      "storyComedyPacing": 61.1,
+      "sound": 53.8,
+      "technical": 99.2
+    }
+  },
+  "reports": [
+    {
+      "overall": 50.3,
+      "breakdown": {
+        "characterAppealConsistency": 67.8,
+        "actingPerformance": 23.7,
+        "motionCraft": 54.9,
+        "visualFinish": 37,
+        "lipsyncVoice": null,
+        "cinematographyEditing": 46,
+        "storyComedyPacing": 56.6,
+        "sound": null,
+        "technical": 100
+      },
+      "certification": {
+        "filmEligible": false,
+        "heroReady": false,
+        "reasons": [
+          "overall 50.3 < 85",
+          "characterAppealConsistency 67.8 < 70",
+          "actingPerformance 23.7 < 70",
+          "motionCraft 54.9 < 70",
+          "visualFinish 37 < 70",
+          "cinematographyEditing 46 < 70",
+          "storyComedyPacing 56.6 < 70"
+        ]
+      },
+      "notes": [
+        "[characterAppealConsistency] 1 character(s) use default styling (no outfit/hair/accessory params).",
+        "[characterAppealConsistency] Average rig has 16 bones; hero rigs target ≥18 with hair/cloth springs.",
+        "[characterAppealConsistency] Character appeal/consistency is below the studio bar — enrich silhouette, styling and animated face channels.",
+        "[actingPerformance] Face performance is sparse: animate brow/eye/mouth AU channels (use add_dialogue with emotion or score_acting to locate weak beats).",
+        "[actingPerformance] No gaze tracks: add eyeline looks toward the scene partner/target for acting clarity.",
+        "[actingPerformance] No blink channel found — idle life lacks blinks.",
+        "[actingPerformance] Acting performance reads flat (low face/gesture/emotion coverage).",
+        "[motionCraft] Limited body coverage: fewer than a third of pose channels move over the clip.",
+        "[motionCraft] No secondary motion (hair/cloth spring or overlap) detected.",
+        "[motionCraft] Mostly linear interpolation: add eased keys or animation principles (anticipation/follow-through).",
+        "[motionCraft] Motion craft is mechanical — increase channel coverage, anticipation/overshoot and overlap.",
+        "[visualFinish] No grade/grain/postfx style features enabled (apply_postfx / style pack).",
+        "[visualFinish] No v3 look nodes (gradients, lights, filters, blend modes, masks) in scene.",
+        "[visualFinish] Scene resolution 480×270 is below 1080 delivery; render at 1080+ for final.",
+        "[visualFinish] Few scene shapes/layers — staging/background detail is minimal.",
+        "[visualFinish] Visual finish is simple — add layered backgrounds, gradient/light, grade and postfx.",
+        "[lipsyncVoice] No dialogue or mouth tracks; lip-sync dimension not applicable.",
+        "[cinematographyEditing] Single continuous shot: add markers/clips (shots) or transitions for editing rhythm.",
+        "[cinematographyEditing] Cinematography/editing is basic: add motivated camera moves, framing and shot changes.",
+        "[storyComedyPacing] No beat structure: add markers/clips to articulate story beats.",
+        "[storyComedyPacing] Solo silent scene: consider a second character, dialogue, or title beat for story context.",
+        "[storyComedyPacing] Story/pacing is thin — add beats, dialogue or interaction and remove dead air.",
+        "[sound] No audio tracks or dialogue audio; sound dimension not applicable."
+      ],
+      "suggestions": [
+        {
+          "dimension": "characterAppealConsistency",
+          "tool": "describe_scene",
+          "input": {},
+          "reason": "Inspect character styling; enrich outfit/face channels or use a preset."
+        },
+        {
+          "dimension": "actingPerformance",
+          "tool": "score_acting",
+          "input": {
+            "character": "hero"
+          },
+          "reason": "Locate weak acting beats (eyeline, emotion clarity, silhouette)."
+        },
+        {
+          "dimension": "actingPerformance",
+          "tool": "add_action",
+          "input": {
+            "character": "hero",
+            "action": "idle",
+            "at": 0,
+            "params": {
+              "duration": 2.589215673237621,
+              "seed": 7
+            }
+          },
+          "reason": "Idle life adds breathing, blinks and gaze micro-motion."
+        },
+        {
+          "dimension": "motionCraft",
+          "tool": "add_action",
+          "input": {
+            "character": "hero",
+            "action": "wave",
+            "at": 0.5,
+            "params": {
+              "duration": 1.2946078366188105,
+              "exaggeration": 1.2,
+              "seed": 3
+            }
+          },
+          "reason": "Limited body coverage: fewer than a third of pose channels move over the clip."
+        },
+        {
+          "dimension": "visualFinish",
+          "tool": "apply_postfx",
+          "input": {
+            "stack": [
+              {
+                "effect": "bloom",
+                "threshold": 0.6,
+                "strength": 0.4,
+                "radius": 4
+              }
+            ],
+            "grade": "cinema",
+            "grain": 0.05
+          },
+          "reason": "No grade/grain/postfx style features enabled (apply_postfx / style pack)."
+        },
+        {
+          "dimension": "visualFinish",
+          "tool": "set_background",
+          "input": {
+            "kind": "outdoors"
+          },
+          "reason": "Rich layered background preset."
+        },
+        {
+          "dimension": "cinematographyEditing",
+          "tool": "set_camera",
+          "input": {
+            "x": 240,
+            "y": 122,
+            "zoom": 1.25,
+            "at": 0.2,
+            "duration": 1.5
+          },
+          "reason": "Single continuous shot: add markers/clips (shots) or transitions for editing rhythm."
+        },
+        {
+          "dimension": "cinematographyEditing",
+          "tool": "add_marker",
+          "input": {
+            "name": "beat-2",
+            "t": 1.5535294039425727
+          },
+          "reason": "Articulate an edit beat."
+        },
+        {
+          "dimension": "storyComedyPacing",
+          "tool": "add_marker",
+          "input": {
+            "name": "setup",
+            "t": 0
+          },
+          "reason": "No beat structure: add markers/clips to articulate story beats."
+        },
+        {
+          "dimension": "storyComedyPacing",
+          "tool": "add_dialogue",
+          "input": {
+            "character": "hero",
+            "text": "Wait — let me explain.",
+            "emotion": "surprised",
+            "at": 0.3
+          },
+          "reason": "Dialogue gives the beat narrative intent."
+        }
+      ]
+    },
+    {
+      "overall": 72.8,
+      "breakdown": {
+        "characterAppealConsistency": 100,
+        "actingPerformance": 69.2,
+        "motionCraft": 64.9,
+        "visualFinish": 43,
+        "lipsyncVoice": 100,
+        "cinematographyEditing": 60,
+        "storyComedyPacing": 60.6,
+        "sound": 84,
+        "technical": 99.5
+      },
+      "certification": {
+        "filmEligible": false,
+        "heroReady": false,
+        "reasons": [
+          "overall 72.8 < 85",
+          "actingPerformance 69.2 < 70",
+          "motionCraft 64.9 < 70",
+          "visualFinish 43 < 70",
+          "cinematographyEditing 60 < 70",
+          "storyComedyPacing 60.6 < 70"
+        ]
+      },
+      "notes": [
+        "[actingPerformance] Acting performance reads flat (low face/gesture/emotion coverage).",
+        "[motionCraft] Limited body coverage: fewer than a third of pose channels move over the clip.",
+        "[motionCraft] Mostly linear interpolation: add eased keys or animation principles (anticipation/follow-through).",
+        "[motionCraft] Motion craft is mechanical — increase channel coverage, anticipation/overshoot and overlap.",
+        "[visualFinish] No grade/grain/postfx style features enabled (apply_postfx / style pack).",
+        "[visualFinish] No v3 look nodes (gradients, lights, filters, blend modes, masks) in scene.",
+        "[visualFinish] Scene resolution 480×270 is below 1080 delivery; render at 1080+ for final.",
+        "[visualFinish] Few scene shapes/layers — staging/background detail is minimal.",
+        "[visualFinish] Visual finish is simple — add layered backgrounds, gradient/light, grade and postfx.",
+        "[cinematographyEditing] Single continuous shot: add markers/clips (shots) or transitions for editing rhythm.",
+        "[cinematographyEditing] Cinematography/editing is basic: add motivated camera moves, framing and shot changes.",
+        "[storyComedyPacing] No beat structure: add markers/clips to articulate story beats.",
+        "[storyComedyPacing] Story/pacing is thin — add beats, dialogue or interaction and remove dead air."
+      ],
+      "suggestions": [
+        {
+          "dimension": "actingPerformance",
+          "tool": "score_acting",
+          "input": {
+            "character": "ayesha"
+          },
+          "reason": "Locate weak acting beats (eyeline, emotion clarity, silhouette)."
+        },
+        {
+          "dimension": "actingPerformance",
+          "tool": "add_action",
+          "input": {
+            "character": "ayesha",
+            "action": "idle",
+            "at": 0,
+            "params": {
+              "duration": 4,
+              "seed": 7
+            }
+          },
+          "reason": "Idle life adds breathing, blinks and gaze micro-motion."
+        },
+        {
+          "dimension": "motionCraft",
+          "tool": "add_action",
+          "input": {
+            "character": "ayesha",
+            "action": "wave",
+            "at": 0.5,
+            "params": {
+              "duration": 1.5,
+              "exaggeration": 1.2,
+              "seed": 3
+            }
+          },
+          "reason": "Limited body coverage: fewer than a third of pose channels move over the clip."
+        },
+        {
+          "dimension": "visualFinish",
+          "tool": "apply_postfx",
+          "input": {
+            "stack": [
+              {
+                "effect": "bloom",
+                "threshold": 0.6,
+                "strength": 0.4,
+                "radius": 4
+              }
+            ],
+            "grade": "cinema",
+            "grain": 0.05
+          },
+          "reason": "No grade/grain/postfx style features enabled (apply_postfx / style pack)."
+        },
+        {
+          "dimension": "visualFinish",
+          "tool": "set_background",
+          "input": {
+            "kind": "outdoors"
+          },
+          "reason": "Rich layered background preset."
+        },
+        {
+          "dimension": "cinematographyEditing",
+          "tool": "set_camera",
+          "input": {
+            "x": 240,
+            "y": 122,
+            "zoom": 1.25,
+            "at": 0.2,
+            "duration": 1.5
+          },
+          "reason": "Single continuous shot: add markers/clips (shots) or transitions for editing rhythm."
+        },
+        {
+          "dimension": "cinematographyEditing",
+          "tool": "add_marker",
+          "input": {
+            "name": "beat-2",
+            "t": 2
+          },
+          "reason": "Articulate an edit beat."
+        },
+        {
+          "dimension": "storyComedyPacing",
+          "tool": "add_marker",
+          "input": {
+            "name": "setup",
+            "t": 0
+          },
+          "reason": "No beat structure: add markers/clips to articulate story beats."
+        },
+        {
+          "dimension": "storyComedyPacing",
+          "tool": "add_dialogue",
+          "input": {
+            "character": "ayesha",
+            "text": "Wait — let me explain.",
+            "emotion": "surprised",
+            "at": 0.3
+          },
+          "reason": "Dialogue gives the beat narrative intent."
+        }
+      ]
+    },
+    {
+      "overall": 62.7,
+      "breakdown": {
+        "characterAppealConsistency": 89.9,
+        "actingPerformance": 39.1,
+        "motionCraft": 65.5,
+        "visualFinish": 51.5,
+        "lipsyncVoice": null,
+        "cinematographyEditing": 43,
+        "storyComedyPacing": 71.8,
+        "sound": null,
+        "technical": 98.4
+      },
+      "certification": {
+        "filmEligible": false,
+        "heroReady": false,
+        "reasons": [
+          "overall 62.7 < 85",
+          "actingPerformance 39.1 < 70",
+          "motionCraft 65.5 < 70",
+          "visualFinish 51.5 < 70",
+          "cinematographyEditing 43 < 70"
+        ]
+      },
+      "notes": [
+        "[actingPerformance] Face performance is sparse: animate brow/eye/mouth AU channels (use add_dialogue with emotion or score_acting to locate weak beats).",
+        "[actingPerformance] No blink channel found — idle life lacks blinks.",
+        "[actingPerformance] Acting performance reads flat (low face/gesture/emotion coverage).",
+        "[motionCraft] Limited body coverage: fewer than a third of pose channels move over the clip.",
+        "[motionCraft] Mostly linear interpolation: add eased keys or animation principles (anticipation/follow-through).",
+        "[motionCraft] Motion craft is mechanical — increase channel coverage, anticipation/overshoot and overlap.",
+        "[visualFinish] No grade/grain/postfx style features enabled (apply_postfx / style pack).",
+        "[visualFinish] No v3 look nodes (gradients, lights, filters, blend modes, masks) in scene.",
+        "[visualFinish] Scene resolution 480×270 is below 1080 delivery; render at 1080+ for final.",
+        "[visualFinish] Visual finish is simple — add layered backgrounds, gradient/light, grade and postfx.",
+        "[lipsyncVoice] No dialogue or mouth tracks; lip-sync dimension not applicable.",
+        "[cinematographyEditing] Single continuous shot: add markers/clips (shots) or transitions for editing rhythm.",
+        "[cinematographyEditing] Cinematography/editing is basic: add motivated camera moves, framing and shot changes.",
+        "[storyComedyPacing] No beat structure: add markers/clips to articulate story beats.",
+        "[sound] No audio tracks or dialogue audio; sound dimension not applicable."
+      ],
+      "suggestions": [
+        {
+          "dimension": "actingPerformance",
+          "tool": "score_acting",
+          "input": {
+            "character": "rafi"
+          },
+          "reason": "Locate weak acting beats (eyeline, emotion clarity, silhouette)."
+        },
+        {
+          "dimension": "actingPerformance",
+          "tool": "add_action",
+          "input": {
+            "character": "rafi",
+            "action": "idle",
+            "at": 0,
+            "params": {
+              "duration": 2.6,
+              "seed": 7
+            }
+          },
+          "reason": "Idle life adds breathing, blinks and gaze micro-motion."
+        },
+        {
+          "dimension": "motionCraft",
+          "tool": "add_action",
+          "input": {
+            "character": "rafi",
+            "action": "wave",
+            "at": 0.5,
+            "params": {
+              "duration": 1.3,
+              "exaggeration": 1.2,
+              "seed": 3
+            }
+          },
+          "reason": "Limited body coverage: fewer than a third of pose channels move over the clip."
+        },
+        {
+          "dimension": "visualFinish",
+          "tool": "apply_postfx",
+          "input": {
+            "stack": [
+              {
+                "effect": "bloom",
+                "threshold": 0.6,
+                "strength": 0.4,
+                "radius": 4
+              }
+            ],
+            "grade": "cinema",
+            "grain": 0.05
+          },
+          "reason": "No grade/grain/postfx style features enabled (apply_postfx / style pack)."
+        },
+        {
+          "dimension": "visualFinish",
+          "tool": "set_background",
+          "input": {
+            "kind": "outdoors"
+          },
+          "reason": "Rich layered background preset."
+        },
+        {
+          "dimension": "cinematographyEditing",
+          "tool": "set_camera",
+          "input": {
+            "x": 240,
+            "y": 122,
+            "zoom": 1.25,
+            "at": 0.2,
+            "duration": 1.5
+          },
+          "reason": "Single continuous shot: add markers/clips (shots) or transitions for editing rhythm."
+        },
+        {
+          "dimension": "cinematographyEditing",
+          "tool": "add_marker",
+          "input": {
+            "name": "beat-2",
+            "t": 1.56
+          },
+          "reason": "Articulate an edit beat."
+        },
+        {
+          "dimension": "storyComedyPacing",
+          "tool": "add_marker",
+          "input": {
+            "name": "setup",
+            "t": 0
+          },
+          "reason": "No beat structure: add markers/clips to articulate story beats."
+        },
+        {
+          "dimension": "storyComedyPacing",
+          "tool": "add_dialogue",
+          "input": {
+            "character": "rafi",
+            "text": "Wait — let me explain.",
+            "emotion": "surprised",
+            "at": 0.3
+          },
+          "reason": "Dialogue gives the beat narrative intent."
+        }
+      ]
+    },
+    {
+      "overall": 58.4,
+      "breakdown": {
+        "characterAppealConsistency": 92.8,
+        "actingPerformance": 23.7,
+        "motionCraft": 59.3,
+        "visualFinish": 43,
+        "lipsyncVoice": 50.2,
+        "cinematographyEditing": 66,
+        "storyComedyPacing": 60.2,
+        "sound": null,
+        "technical": 100
+      },
+      "certification": {
+        "filmEligible": false,
+        "heroReady": false,
+        "reasons": [
+          "overall 58.4 < 85",
+          "actingPerformance 23.7 < 70",
+          "motionCraft 59.3 < 70",
+          "visualFinish 43 < 70",
+          "lipsyncVoice 50.2 < 70",
+          "cinematographyEditing 66 < 70",
+          "storyComedyPacing 60.2 < 70"
+        ]
+      },
+      "notes": [
+        "[actingPerformance] Face performance is sparse: animate brow/eye/mouth AU channels (use add_dialogue with emotion or score_acting to locate weak beats).",
+        "[actingPerformance] No gaze tracks: add eyeline looks toward the scene partner/target for acting clarity.",
+        "[actingPerformance] No blink channel found — idle life lacks blinks.",
+        "[actingPerformance] Acting performance reads flat (low face/gesture/emotion coverage).",
+        "[motionCraft] Mostly linear interpolation: add eased keys or animation principles (anticipation/follow-through).",
+        "[motionCraft] Motion craft is mechanical — increase channel coverage, anticipation/overshoot and overlap.",
+        "[visualFinish] No grade/grain/postfx style features enabled (apply_postfx / style pack).",
+        "[visualFinish] No v3 look nodes (gradients, lights, filters, blend modes, masks) in scene.",
+        "[visualFinish] Scene resolution 480×270 is below 1080 delivery; render at 1080+ for final.",
+        "[visualFinish] Few scene shapes/layers — staging/background detail is minimal.",
+        "[visualFinish] Visual finish is simple — add layered backgrounds, gradient/light, grade and postfx.",
+        "[lipsyncVoice] Viseme variety is low (fewer than 4 distinct mouth shapes).",
+        "[lipsyncVoice] Lip-sync/voice coverage is below bar: add dialogue with audio/emotion so mouth+jaw tracks are generated, then run_lipsync_qa.",
+        "[cinematographyEditing] Single continuous shot: add markers/clips (shots) or transitions for editing rhythm.",
+        "[cinematographyEditing] Cinematography/editing is basic: add motivated camera moves, framing and shot changes.",
+        "[storyComedyPacing] No beat structure: add markers/clips to articulate story beats.",
+        "[storyComedyPacing] Solo silent scene: consider a second character, dialogue, or title beat for story context.",
+        "[storyComedyPacing] Story/pacing is thin — add beats, dialogue or interaction and remove dead air.",
+        "[sound] No audio tracks or dialogue audio; sound dimension not applicable."
+      ],
+      "suggestions": [
+        {
+          "dimension": "actingPerformance",
+          "tool": "score_acting",
+          "input": {
+            "character": "runner"
+          },
+          "reason": "Locate weak acting beats (eyeline, emotion clarity, silhouette)."
+        },
+        {
+          "dimension": "actingPerformance",
+          "tool": "add_action",
+          "input": {
+            "character": "runner",
+            "action": "idle",
+            "at": 0,
+            "params": {
+              "duration": 2,
+              "seed": 7
+            }
+          },
+          "reason": "Idle life adds breathing, blinks and gaze micro-motion."
+        },
+        {
+          "dimension": "motionCraft",
+          "tool": "add_action",
+          "input": {
+            "character": "runner",
+            "action": "wave",
+            "at": 0.4,
+            "params": {
+              "duration": 1,
+              "exaggeration": 1.2,
+              "seed": 3
+            }
+          },
+          "reason": "Mostly linear interpolation: add eased keys or animation principles (anticipation/follow-through)."
+        },
+        {
+          "dimension": "visualFinish",
+          "tool": "apply_postfx",
+          "input": {
+            "stack": [
+              {
+                "effect": "bloom",
+                "threshold": 0.6,
+                "strength": 0.4,
+                "radius": 4
+              }
+            ],
+            "grade": "cinema",
+            "grain": 0.05
+          },
+          "reason": "No grade/grain/postfx style features enabled (apply_postfx / style pack)."
+        },
+        {
+          "dimension": "visualFinish",
+          "tool": "set_background",
+          "input": {
+            "kind": "outdoors"
+          },
+          "reason": "Rich layered background preset."
+        },
+        {
+          "dimension": "lipsyncVoice",
+          "tool": "add_dialogue",
+          "input": {
+            "character": "runner",
+            "text": "Every great take starts with one honest line.",
+            "emotion": "happy",
+            "at": 0.2
+          },
+          "reason": "Viseme variety is low (fewer than 4 distinct mouth shapes)."
+        },
+        {
+          "dimension": "lipsyncVoice",
+          "tool": "run_lipsync_qa",
+          "input": {
+            "character": "runner"
+          },
+          "reason": "Measure onset/closure/flicker per dialogue line."
+        },
+        {
+          "dimension": "cinematographyEditing",
+          "tool": "set_camera",
+          "input": {
+            "x": 240,
+            "y": 122,
+            "zoom": 1.25,
+            "at": 0.2,
+            "duration": 1.2
+          },
+          "reason": "Single continuous shot: add markers/clips (shots) or transitions for editing rhythm."
+        },
+        {
+          "dimension": "cinematographyEditing",
+          "tool": "add_marker",
+          "input": {
+            "name": "beat-2",
+            "t": 1.2
+          },
+          "reason": "Articulate an edit beat."
+        },
+        {
+          "dimension": "storyComedyPacing",
+          "tool": "add_marker",
+          "input": {
+            "name": "setup",
+            "t": 0
+          },
+          "reason": "No beat structure: add markers/clips to articulate story beats."
+        },
+        {
+          "dimension": "storyComedyPacing",
+          "tool": "add_dialogue",
+          "input": {
+            "character": "runner",
+            "text": "Wait — let me explain.",
+            "emotion": "surprised",
+            "at": 0.3
+          },
+          "reason": "Dialogue gives the beat narrative intent."
+        }
+      ]
+    },
+    {
+      "overall": 74,
+      "breakdown": {
+        "characterAppealConsistency": 100,
+        "actingPerformance": 69.2,
+        "motionCraft": 64.9,
+        "visualFinish": 59,
+        "lipsyncVoice": 100,
+        "cinematographyEditing": 61,
+        "storyComedyPacing": 61.8,
+        "sound": 56,
+        "technical": 99.5
+      },
+      "certification": {
+        "filmEligible": false,
+        "heroReady": false,
+        "reasons": [
+          "overall 74 < 85",
+          "actingPerformance 69.2 < 70",
+          "motionCraft 64.9 < 70",
+          "visualFinish 59 < 70",
+          "cinematographyEditing 61 < 70",
+          "storyComedyPacing 61.8 < 70",
+          "sound 56 < 70"
+        ]
+      },
+      "notes": [
+        "[actingPerformance] Acting performance reads flat (low face/gesture/emotion coverage).",
+        "[motionCraft] Limited body coverage: fewer than a third of pose channels move over the clip.",
+        "[motionCraft] Mostly linear interpolation: add eased keys or animation principles (anticipation/follow-through).",
+        "[motionCraft] Motion craft is mechanical — increase channel coverage, anticipation/overshoot and overlap.",
+        "[visualFinish] No v3 look nodes (gradients, lights, filters, blend modes, masks) in scene.",
+        "[visualFinish] Scene resolution 480×270 is below 1080 delivery; render at 1080+ for final.",
+        "[visualFinish] Few scene shapes/layers — staging/background detail is minimal.",
+        "[visualFinish] Visual finish is simple — add layered backgrounds, gradient/light, grade and postfx.",
+        "[cinematographyEditing] Single continuous shot: add markers/clips (shots) or transitions for editing rhythm.",
+        "[cinematographyEditing] Cinematography/editing is basic: add motivated camera moves, framing and shot changes.",
+        "[storyComedyPacing] No beat structure: add markers/clips to articulate story beats.",
+        "[storyComedyPacing] Story/pacing is thin — add beats, dialogue or interaction and remove dead air.",
+        "[sound] No explicit gain automation/ducking on audio tracks.",
+        "[sound] Sound design is sparse — layer ambience/music/SFX and duck music under dialogue."
+      ],
+      "suggestions": [
+        {
+          "dimension": "actingPerformance",
+          "tool": "score_acting",
+          "input": {
+            "character": "ayesha"
+          },
+          "reason": "Locate weak acting beats (eyeline, emotion clarity, silhouette)."
+        },
+        {
+          "dimension": "actingPerformance",
+          "tool": "add_action",
+          "input": {
+            "character": "ayesha",
+            "action": "idle",
+            "at": 0,
+            "params": {
+              "duration": 3,
+              "seed": 7
+            }
+          },
+          "reason": "Idle life adds breathing, blinks and gaze micro-motion."
+        },
+        {
+          "dimension": "motionCraft",
+          "tool": "add_action",
+          "input": {
+            "character": "ayesha",
+            "action": "wave",
+            "at": 0.5,
+            "params": {
+              "duration": 1.5,
+              "exaggeration": 1.2,
+              "seed": 3
+            }
+          },
+          "reason": "Limited body coverage: fewer than a third of pose channels move over the clip."
+        },
+        {
+          "dimension": "visualFinish",
+          "tool": "apply_postfx",
+          "input": {
+            "stack": [
+              {
+                "effect": "bloom",
+                "threshold": 0.6,
+                "strength": 0.4,
+                "radius": 4
+              }
+            ],
+            "grade": "cinema",
+            "grain": 0.05
+          },
+          "reason": "No v3 look nodes (gradients, lights, filters, blend modes, masks) in scene."
+        },
+        {
+          "dimension": "visualFinish",
+          "tool": "set_background",
+          "input": {
+            "kind": "outdoors"
+          },
+          "reason": "Rich layered background preset."
+        },
+        {
+          "dimension": "cinematographyEditing",
+          "tool": "set_camera",
+          "input": {
+            "x": 240,
+            "y": 122,
+            "zoom": 1.25,
+            "at": 0.2,
+            "duration": 1.5
+          },
+          "reason": "Single continuous shot: add markers/clips (shots) or transitions for editing rhythm."
+        },
+        {
+          "dimension": "cinematographyEditing",
+          "tool": "add_marker",
+          "input": {
+            "name": "beat-2",
+            "t": 1.7999999999999998
+          },
+          "reason": "Articulate an edit beat."
+        },
+        {
+          "dimension": "storyComedyPacing",
+          "tool": "add_marker",
+          "input": {
+            "name": "setup",
+            "t": 0
+          },
+          "reason": "No beat structure: add markers/clips to articulate story beats."
+        },
+        {
+          "dimension": "storyComedyPacing",
+          "tool": "add_dialogue",
+          "input": {
+            "character": "ayesha",
+            "text": "Wait — let me explain.",
+            "emotion": "surprised",
+            "at": 0.3
+          },
+          "reason": "Dialogue gives the beat narrative intent."
+        },
+        {
+          "dimension": "sound",
+          "tool": "add_music",
+          "input": {
+            "mood": "happy",
+            "bpm": 100,
+            "duration": 3,
+            "gainDb": -16,
+            "seed": 5
+          },
+          "reason": "No explicit gain automation/ducking on audio tracks."
+        },
+        {
+          "dimension": "sound",
+          "tool": "add_sfx",
+          "input": {
+            "kind": "whoosh",
+            "at": 1,
+            "gainDb": -10
+          },
+          "reason": "Accent motion beats with SFX."
+        }
+      ]
+    },
+    {
+      "overall": 60.8,
+      "breakdown": {
+        "characterAppealConsistency": 96,
+        "actingPerformance": 34.7,
+        "motionCraft": 70.9,
+        "visualFinish": 45,
+        "lipsyncVoice": 60,
+        "cinematographyEditing": 46,
+        "storyComedyPacing": 61.4,
+        "sound": 42,
+        "technical": 99.5
+      },
+      "certification": {
+        "filmEligible": false,
+        "heroReady": false,
+        "reasons": [
+          "overall 60.8 < 85",
+          "actingPerformance 34.7 < 70",
+          "visualFinish 45 < 70",
+          "lipsyncVoice 60 < 70",
+          "cinematographyEditing 46 < 70",
+          "storyComedyPacing 61.4 < 70",
+          "sound 42 < 70"
+        ]
+      },
+      "notes": [
+        "[actingPerformance] Face performance is sparse: animate brow/eye/mouth AU channels (use add_dialogue with emotion or score_acting to locate weak beats).",
+        "[actingPerformance] No gaze tracks: add eyeline looks toward the scene partner/target for acting clarity.",
+        "[actingPerformance] No blink channel found — idle life lacks blinks.",
+        "[actingPerformance] Acting performance reads flat (low face/gesture/emotion coverage).",
+        "[motionCraft] Mostly linear interpolation: add eased keys or animation principles (anticipation/follow-through).",
+        "[visualFinish] No grade/grain/postfx style features enabled (apply_postfx / style pack).",
+        "[visualFinish] No v3 look nodes (gradients, lights, filters, blend modes, masks) in scene.",
+        "[visualFinish] Scene resolution 480×270 is below 1080 delivery; render at 1080+ for final.",
+        "[visualFinish] Visual finish is simple — add layered backgrounds, gradient/light, grade and postfx.",
+        "[lipsyncVoice] Viseme variety is low (fewer than 4 distinct mouth shapes).",
+        "[lipsyncVoice] Lip-sync/voice coverage is below bar: add dialogue with audio/emotion so mouth+jaw tracks are generated, then run_lipsync_qa.",
+        "[cinematographyEditing] Single continuous shot: add markers/clips (shots) or transitions for editing rhythm.",
+        "[cinematographyEditing] Cinematography/editing is basic: add motivated camera moves, framing and shot changes.",
+        "[storyComedyPacing] No beat structure: add markers/clips to articulate story beats.",
+        "[storyComedyPacing] Solo silent scene: consider a second character, dialogue, or title beat for story context.",
+        "[storyComedyPacing] Story/pacing is thin — add beats, dialogue or interaction and remove dead air.",
+        "[sound] Sound design is sparse — layer ambience/music/SFX and duck music under dialogue."
+      ],
+      "suggestions": [
+        {
+          "dimension": "actingPerformance",
+          "tool": "score_acting",
+          "input": {
+            "character": "rafi"
+          },
+          "reason": "Locate weak acting beats (eyeline, emotion clarity, silhouette)."
+        },
+        {
+          "dimension": "actingPerformance",
+          "tool": "add_action",
+          "input": {
+            "character": "rafi",
+            "action": "idle",
+            "at": 0,
+            "params": {
+              "duration": 2.3,
+              "seed": 7
+            }
+          },
+          "reason": "Idle life adds breathing, blinks and gaze micro-motion."
+        },
+        {
+          "dimension": "motionCraft",
+          "tool": "add_action",
+          "input": {
+            "character": "rafi",
+            "action": "wave",
+            "at": 0.45999999999999996,
+            "params": {
+              "duration": 1.15,
+              "exaggeration": 1.2,
+              "seed": 3
+            }
+          },
+          "reason": "Mostly linear interpolation: add eased keys or animation principles (anticipation/follow-through)."
+        },
+        {
+          "dimension": "visualFinish",
+          "tool": "apply_postfx",
+          "input": {
+            "stack": [
+              {
+                "effect": "bloom",
+                "threshold": 0.6,
+                "strength": 0.4,
+                "radius": 4
+              }
+            ],
+            "grade": "cinema",
+            "grain": 0.05
+          },
+          "reason": "No grade/grain/postfx style features enabled (apply_postfx / style pack)."
+        },
+        {
+          "dimension": "visualFinish",
+          "tool": "set_background",
+          "input": {
+            "kind": "outdoors"
+          },
+          "reason": "Rich layered background preset."
+        },
+        {
+          "dimension": "lipsyncVoice",
+          "tool": "add_dialogue",
+          "input": {
+            "character": "rafi",
+            "text": "Every great take starts with one honest line.",
+            "emotion": "happy",
+            "at": 0.2
+          },
+          "reason": "Viseme variety is low (fewer than 4 distinct mouth shapes)."
+        },
+        {
+          "dimension": "lipsyncVoice",
+          "tool": "run_lipsync_qa",
+          "input": {
+            "character": "rafi"
+          },
+          "reason": "Measure onset/closure/flicker per dialogue line."
+        },
+        {
+          "dimension": "cinematographyEditing",
+          "tool": "set_camera",
+          "input": {
+            "x": 240,
+            "y": 122,
+            "zoom": 1.25,
+            "at": 0.2,
+            "duration": 1.38
+          },
+          "reason": "Single continuous shot: add markers/clips (shots) or transitions for editing rhythm."
+        },
+        {
+          "dimension": "cinematographyEditing",
+          "tool": "add_marker",
+          "input": {
+            "name": "beat-2",
+            "t": 1.38
+          },
+          "reason": "Articulate an edit beat."
+        },
+        {
+          "dimension": "storyComedyPacing",
+          "tool": "add_marker",
+          "input": {
+            "name": "setup",
+            "t": 0
+          },
+          "reason": "No beat structure: add markers/clips to articulate story beats."
+        },
+        {
+          "dimension": "storyComedyPacing",
+          "tool": "add_dialogue",
+          "input": {
+            "character": "rafi",
+            "text": "Wait — let me explain.",
+            "emotion": "surprised",
+            "at": 0.3
+          },
+          "reason": "Dialogue gives the beat narrative intent."
+        },
+        {
+          "dimension": "sound",
+          "tool": "add_music",
+          "input": {
+            "mood": "happy",
+            "bpm": 100,
+            "duration": 3,
+            "gainDb": -16,
+            "seed": 5
+          },
+          "reason": "Sound design is sparse — layer ambience/music/SFX and duck music under dialogue."
+        },
+        {
+          "dimension": "sound",
+          "tool": "add_sfx",
+          "input": {
+            "kind": "whoosh",
+            "at": 0.9199999999999999,
+            "gainDb": -10
+          },
+          "reason": "Accent motion beats with SFX."
+        }
+      ]
+    },
+    {
+      "overall": 62.5,
+      "breakdown": {
+        "characterAppealConsistency": 96,
+        "actingPerformance": 42.3,
+        "motionCraft": 70.9,
+        "visualFinish": 45.8,
+        "lipsyncVoice": null,
+        "cinematographyEditing": 53,
+        "storyComedyPacing": 56,
+        "sound": 42,
+        "technical": 99.5
+      },
+      "certification": {
+        "filmEligible": false,
+        "heroReady": false,
+        "reasons": [
+          "overall 62.5 < 85",
+          "actingPerformance 42.3 < 70",
+          "visualFinish 45.8 < 70",
+          "cinematographyEditing 53 < 70",
+          "storyComedyPacing 56 < 70",
+          "sound 42 < 70"
+        ]
+      },
+      "notes": [
+        "[actingPerformance] Face performance is sparse: animate brow/eye/mouth AU channels (use add_dialogue with emotion or score_acting to locate weak beats).",
+        "[actingPerformance] No blink channel found — idle life lacks blinks.",
+        "[actingPerformance] Acting performance reads flat (low face/gesture/emotion coverage).",
+        "[motionCraft] Mostly linear interpolation: add eased keys or animation principles (anticipation/follow-through).",
+        "[visualFinish] No grade/grain/postfx style features enabled (apply_postfx / style pack).",
+        "[visualFinish] No v3 look nodes (gradients, lights, filters, blend modes, masks) in scene.",
+        "[visualFinish] Scene resolution 480×270 is below 1080 delivery; render at 1080+ for final.",
+        "[visualFinish] Few scene shapes/layers — staging/background detail is minimal.",
+        "[visualFinish] Visual finish is simple — add layered backgrounds, gradient/light, grade and postfx.",
+        "[lipsyncVoice] No dialogue or mouth tracks; lip-sync dimension not applicable.",
+        "[cinematographyEditing] Single continuous shot: add markers/clips (shots) or transitions for editing rhythm.",
+        "[cinematographyEditing] Cinematography/editing is basic: add motivated camera moves, framing and shot changes.",
+        "[storyComedyPacing] No beat structure: add markers/clips to articulate story beats.",
+        "[storyComedyPacing] Solo silent scene: consider a second character, dialogue, or title beat for story context.",
+        "[storyComedyPacing] Story/pacing is thin — add beats, dialogue or interaction and remove dead air.",
+        "[sound] Sound design is sparse — layer ambience/music/SFX and duck music under dialogue."
+      ],
+      "suggestions": [
+        {
+          "dimension": "actingPerformance",
+          "tool": "score_acting",
+          "input": {
+            "character": "nusrat"
+          },
+          "reason": "Locate weak acting beats (eyeline, emotion clarity, silhouette)."
+        },
+        {
+          "dimension": "actingPerformance",
+          "tool": "add_action",
+          "input": {
+            "character": "nusrat",
+            "action": "idle",
+            "at": 0,
+            "params": {
+              "duration": 3.8709750566893426,
+              "seed": 7
+            }
+          },
+          "reason": "Idle life adds breathing, blinks and gaze micro-motion."
+        },
+        {
+          "dimension": "motionCraft",
+          "tool": "add_action",
+          "input": {
+            "character": "nusrat",
+            "action": "wave",
+            "at": 0.5,
+            "params": {
+              "duration": 1.5,
+              "exaggeration": 1.2,
+              "seed": 3
+            }
+          },
+          "reason": "Mostly linear interpolation: add eased keys or animation principles (anticipation/follow-through)."
+        },
+        {
+          "dimension": "visualFinish",
+          "tool": "apply_postfx",
+          "input": {
+            "stack": [
+              {
+                "effect": "bloom",
+                "threshold": 0.6,
+                "strength": 0.4,
+                "radius": 4
+              }
+            ],
+            "grade": "cinema",
+            "grain": 0.05
+          },
+          "reason": "No grade/grain/postfx style features enabled (apply_postfx / style pack)."
+        },
+        {
+          "dimension": "visualFinish",
+          "tool": "set_background",
+          "input": {
+            "kind": "outdoors"
+          },
+          "reason": "Rich layered background preset."
+        },
+        {
+          "dimension": "cinematographyEditing",
+          "tool": "set_camera",
+          "input": {
+            "x": 240,
+            "y": 122,
+            "zoom": 1.25,
+            "at": 0.2,
+            "duration": 1.5
+          },
+          "reason": "Single continuous shot: add markers/clips (shots) or transitions for editing rhythm."
+        },
+        {
+          "dimension": "cinematographyEditing",
+          "tool": "add_marker",
+          "input": {
+            "name": "beat-2",
+            "t": 2
+          },
+          "reason": "Articulate an edit beat."
+        },
+        {
+          "dimension": "storyComedyPacing",
+          "tool": "add_marker",
+          "input": {
+            "name": "setup",
+            "t": 0
+          },
+          "reason": "No beat structure: add markers/clips to articulate story beats."
+        },
+        {
+          "dimension": "storyComedyPacing",
+          "tool": "add_dialogue",
+          "input": {
+            "character": "nusrat",
+            "text": "Wait — let me explain.",
+            "emotion": "surprised",
+            "at": 0.3
+          },
+          "reason": "Dialogue gives the beat narrative intent."
+        },
+        {
+          "dimension": "sound",
+          "tool": "add_music",
+          "input": {
+            "mood": "happy",
+            "bpm": 100,
+            "duration": 4,
+            "gainDb": -16,
+            "seed": 5
+          },
+          "reason": "Sound design is sparse — layer ambience/music/SFX and duck music under dialogue."
+        },
+        {
+          "dimension": "sound",
+          "tool": "add_sfx",
+          "input": {
+            "kind": "whoosh",
+            "at": 1,
+            "gainDb": -10
+          },
+          "reason": "Accent motion beats with SFX."
+        }
+      ]
+    },
+    {
+      "overall": 68.9,
+      "breakdown": {
+        "characterAppealConsistency": 84.4,
+        "actingPerformance": 59.8,
+        "motionCraft": 64.9,
+        "visualFinish": 66.5,
+        "lipsyncVoice": null,
+        "cinematographyEditing": 67,
+        "storyComedyPacing": 55.4,
+        "sound": null,
+        "technical": 99.5
+      },
+      "certification": {
+        "filmEligible": false,
+        "heroReady": false,
+        "reasons": [
+          "overall 68.9 < 85",
+          "actingPerformance 59.8 < 70",
+          "motionCraft 64.9 < 70",
+          "visualFinish 66.5 < 70",
+          "cinematographyEditing 67 < 70",
+          "storyComedyPacing 55.4 < 70"
+        ]
+      },
+      "notes": [
+        "[characterAppealConsistency] 1 character(s) use default styling (no outfit/hair/accessory params).",
+        "[actingPerformance] Acting performance reads flat (low face/gesture/emotion coverage).",
+        "[motionCraft] Limited body coverage: fewer than a third of pose channels move over the clip.",
+        "[motionCraft] Mostly linear interpolation: add eased keys or animation principles (anticipation/follow-through).",
+        "[motionCraft] Motion craft is mechanical — increase channel coverage, anticipation/overshoot and overlap.",
+        "[visualFinish] No v3 look nodes (gradients, lights, filters, blend modes, masks) in scene.",
+        "[visualFinish] Scene resolution 480×270 is below 1080 delivery; render at 1080+ for final.",
+        "[visualFinish] Visual finish is simple — add layered backgrounds, gradient/light, grade and postfx.",
+        "[lipsyncVoice] No dialogue or mouth tracks; lip-sync dimension not applicable.",
+        "[cinematographyEditing] Single continuous shot: add markers/clips (shots) or transitions for editing rhythm.",
+        "[cinematographyEditing] Cinematography/editing is basic: add motivated camera moves, framing and shot changes.",
+        "[storyComedyPacing] No beat structure: add markers/clips to articulate story beats.",
+        "[storyComedyPacing] Solo silent scene: consider a second character, dialogue, or title beat for story context.",
+        "[storyComedyPacing] Story/pacing is thin — add beats, dialogue or interaction and remove dead air.",
+        "[sound] No audio tracks or dialogue audio; sound dimension not applicable."
+      ],
+      "suggestions": [
+        {
+          "dimension": "actingPerformance",
+          "tool": "score_acting",
+          "input": {
+            "character": "hero"
+          },
+          "reason": "Locate weak acting beats (eyeline, emotion clarity, silhouette)."
+        },
+        {
+          "dimension": "actingPerformance",
+          "tool": "add_action",
+          "input": {
+            "character": "hero",
+            "action": "idle",
+            "at": 0,
+            "params": {
+              "duration": 3.2,
+              "seed": 7
+            }
+          },
+          "reason": "Idle life adds breathing, blinks and gaze micro-motion."
+        },
+        {
+          "dimension": "motionCraft",
+          "tool": "add_action",
+          "input": {
+            "character": "hero",
+            "action": "wave",
+            "at": 0.5,
+            "params": {
+              "duration": 1.5,
+              "exaggeration": 1.2,
+              "seed": 3
+            }
+          },
+          "reason": "Limited body coverage: fewer than a third of pose channels move over the clip."
+        },
+        {
+          "dimension": "visualFinish",
+          "tool": "apply_postfx",
+          "input": {
+            "stack": [
+              {
+                "effect": "bloom",
+                "threshold": 0.6,
+                "strength": 0.4,
+                "radius": 4
+              }
+            ],
+            "grade": "cinema",
+            "grain": 0.05
+          },
+          "reason": "No v3 look nodes (gradients, lights, filters, blend modes, masks) in scene."
+        },
+        {
+          "dimension": "visualFinish",
+          "tool": "set_background",
+          "input": {
+            "kind": "outdoors"
+          },
+          "reason": "Rich layered background preset."
+        },
+        {
+          "dimension": "cinematographyEditing",
+          "tool": "set_camera",
+          "input": {
+            "x": 240,
+            "y": 122,
+            "zoom": 1.25,
+            "at": 0.2,
+            "duration": 1.5
+          },
+          "reason": "Single continuous shot: add markers/clips (shots) or transitions for editing rhythm."
+        },
+        {
+          "dimension": "cinematographyEditing",
+          "tool": "add_marker",
+          "input": {
+            "name": "beat-2",
+            "t": 1.92
+          },
+          "reason": "Articulate an edit beat."
+        },
+        {
+          "dimension": "storyComedyPacing",
+          "tool": "add_marker",
+          "input": {
+            "name": "setup",
+            "t": 0
+          },
+          "reason": "No beat structure: add markers/clips to articulate story beats."
+        },
+        {
+          "dimension": "storyComedyPacing",
+          "tool": "add_dialogue",
+          "input": {
+            "character": "hero",
+            "text": "Wait — let me explain.",
+            "emotion": "surprised",
+            "at": 0.3
+          },
+          "reason": "Dialogue gives the beat narrative intent."
+        }
+      ]
+    },
+    {
+      "overall": 67.9,
+      "breakdown": {
+        "characterAppealConsistency": 94.6,
+        "actingPerformance": 59.8,
+        "motionCraft": 64.9,
+        "visualFinish": 70.8,
+        "lipsyncVoice": null,
+        "cinematographyEditing": 53,
+        "storyComedyPacing": 52.4,
+        "sound": 42,
+        "technical": 99.5
+      },
+      "certification": {
+        "filmEligible": false,
+        "heroReady": false,
+        "reasons": [
+          "overall 67.9 < 85",
+          "actingPerformance 59.8 < 70",
+          "motionCraft 64.9 < 70",
+          "cinematographyEditing 53 < 70",
+          "storyComedyPacing 52.4 < 70",
+          "sound 42 < 70"
+        ]
+      },
+      "notes": [
+        "[actingPerformance] Acting performance reads flat (low face/gesture/emotion coverage).",
+        "[motionCraft] Limited body coverage: fewer than a third of pose channels move over the clip.",
+        "[motionCraft] Mostly linear interpolation: add eased keys or animation principles (anticipation/follow-through).",
+        "[motionCraft] Motion craft is mechanical — increase channel coverage, anticipation/overshoot and overlap.",
+        "[visualFinish] No v3 look nodes (gradients, lights, filters, blend modes, masks) in scene.",
+        "[visualFinish] Scene resolution 480×270 is below 1080 delivery; render at 1080+ for final.",
+        "[lipsyncVoice] No dialogue or mouth tracks; lip-sync dimension not applicable.",
+        "[cinematographyEditing] Single continuous shot: add markers/clips (shots) or transitions for editing rhythm.",
+        "[cinematographyEditing] Cinematography/editing is basic: add motivated camera moves, framing and shot changes.",
+        "[storyComedyPacing] No beat structure: add markers/clips to articulate story beats.",
+        "[storyComedyPacing] Solo silent scene: consider a second character, dialogue, or title beat for story context.",
+        "[storyComedyPacing] Story/pacing is thin — add beats, dialogue or interaction and remove dead air.",
+        "[sound] Sound design is sparse — layer ambience/music/SFX and duck music under dialogue."
+      ],
+      "suggestions": [
+        {
+          "dimension": "actingPerformance",
+          "tool": "score_acting",
+          "input": {
+            "character": "ayesha"
+          },
+          "reason": "Locate weak acting beats (eyeline, emotion clarity, silhouette)."
+        },
+        {
+          "dimension": "actingPerformance",
+          "tool": "add_action",
+          "input": {
+            "character": "ayesha",
+            "action": "idle",
+            "at": 0,
+            "params": {
+              "duration": 3.3333333333333335,
+              "seed": 7
+            }
+          },
+          "reason": "Idle life adds breathing, blinks and gaze micro-motion."
+        },
+        {
+          "dimension": "motionCraft",
+          "tool": "add_action",
+          "input": {
+            "character": "ayesha",
+            "action": "wave",
+            "at": 0.5,
+            "params": {
+              "duration": 1.5,
+              "exaggeration": 1.2,
+              "seed": 3
+            }
+          },
+          "reason": "Limited body coverage: fewer than a third of pose channels move over the clip."
+        },
+        {
+          "dimension": "visualFinish",
+          "tool": "apply_postfx",
+          "input": {
+            "stack": [
+              {
+                "effect": "bloom",
+                "threshold": 0.6,
+                "strength": 0.4,
+                "radius": 4
+              }
+            ],
+            "grade": "cinema",
+            "grain": 0.05
+          },
+          "reason": "No v3 look nodes (gradients, lights, filters, blend modes, masks) in scene."
+        },
+        {
+          "dimension": "visualFinish",
+          "tool": "set_background",
+          "input": {
+            "kind": "outdoors"
+          },
+          "reason": "Rich layered background preset."
+        },
+        {
+          "dimension": "cinematographyEditing",
+          "tool": "set_camera",
+          "input": {
+            "x": 240,
+            "y": 122,
+            "zoom": 1.25,
+            "at": 0.2,
+            "duration": 1.5
+          },
+          "reason": "Single continuous shot: add markers/clips (shots) or transitions for editing rhythm."
+        },
+        {
+          "dimension": "cinematographyEditing",
+          "tool": "add_marker",
+          "input": {
+            "name": "beat-2",
+            "t": 2
+          },
+          "reason": "Articulate an edit beat."
+        },
+        {
+          "dimension": "storyComedyPacing",
+          "tool": "add_marker",
+          "input": {
+            "name": "setup",
+            "t": 0
+          },
+          "reason": "No beat structure: add markers/clips to articulate story beats."
+        },
+        {
+          "dimension": "storyComedyPacing",
+          "tool": "add_dialogue",
+          "input": {
+            "character": "ayesha",
+            "text": "Wait — let me explain.",
+            "emotion": "surprised",
+            "at": 0.3
+          },
+          "reason": "Dialogue gives the beat narrative intent."
+        },
+        {
+          "dimension": "sound",
+          "tool": "add_music",
+          "input": {
+            "mood": "happy",
+            "bpm": 100,
+            "duration": 4,
+            "gainDb": -16,
+            "seed": 5
+          },
+          "reason": "Sound design is sparse — layer ambience/music/SFX and duck music under dialogue."
+        },
+        {
+          "dimension": "sound",
+          "tool": "add_sfx",
+          "input": {
+            "kind": "whoosh",
+            "at": 1,
+            "gainDb": -10
+          },
+          "reason": "Accent motion beats with SFX."
+        }
+      ]
+    },
+    {
+      "overall": 65.4,
+      "breakdown": {
+        "characterAppealConsistency": 98.6,
+        "actingPerformance": 59.8,
+        "motionCraft": 64.9,
+        "visualFinish": 52.5,
+        "lipsyncVoice": null,
+        "cinematographyEditing": 40,
+        "storyComedyPacing": 52.4,
+        "sound": 66,
+        "technical": 99.5
+      },
+      "certification": {
+        "filmEligible": false,
+        "heroReady": false,
+        "reasons": [
+          "overall 65.4 < 85",
+          "actingPerformance 59.8 < 70",
+          "motionCraft 64.9 < 70",
+          "visualFinish 52.5 < 70",
+          "cinematographyEditing 40 < 70",
+          "storyComedyPacing 52.4 < 70",
+          "sound 66 < 70"
+        ]
+      },
+      "notes": [
+        "[actingPerformance] Acting performance reads flat (low face/gesture/emotion coverage).",
+        "[motionCraft] Limited body coverage: fewer than a third of pose channels move over the clip.",
+        "[motionCraft] Mostly linear interpolation: add eased keys or animation principles (anticipation/follow-through).",
+        "[motionCraft] Motion craft is mechanical — increase channel coverage, anticipation/overshoot and overlap.",
+        "[visualFinish] No grade/grain/postfx style features enabled (apply_postfx / style pack).",
+        "[visualFinish] No v3 look nodes (gradients, lights, filters, blend modes, masks) in scene.",
+        "[visualFinish] Scene resolution 480×270 is below 1080 delivery; render at 1080+ for final.",
+        "[visualFinish] Visual finish is simple — add layered backgrounds, gradient/light, grade and postfx.",
+        "[lipsyncVoice] No dialogue or mouth tracks; lip-sync dimension not applicable.",
+        "[cinematographyEditing] Single continuous shot: add markers/clips (shots) or transitions for editing rhythm.",
+        "[cinematographyEditing] Cinematography/editing is basic: add motivated camera moves, framing and shot changes.",
+        "[storyComedyPacing] No beat structure: add markers/clips to articulate story beats.",
+        "[storyComedyPacing] Solo silent scene: consider a second character, dialogue, or title beat for story context.",
+        "[storyComedyPacing] Story/pacing is thin — add beats, dialogue or interaction and remove dead air.",
+        "[sound] Sound design is sparse — layer ambience/music/SFX and duck music under dialogue."
+      ],
+      "suggestions": [
+        {
+          "dimension": "actingPerformance",
+          "tool": "score_acting",
+          "input": {
+            "character": "babu"
+          },
+          "reason": "Locate weak acting beats (eyeline, emotion clarity, silhouette)."
+        },
+        {
+          "dimension": "actingPerformance",
+          "tool": "add_action",
+          "input": {
+            "character": "babu",
+            "action": "idle",
+            "at": 0,
+            "params": {
+              "duration": 3.4285714285714284,
+              "seed": 7
+            }
+          },
+          "reason": "Idle life adds breathing, blinks and gaze micro-motion."
+        },
+        {
+          "dimension": "motionCraft",
+          "tool": "add_action",
+          "input": {
+            "character": "babu",
+            "action": "wave",
+            "at": 0.5,
+            "params": {
+              "duration": 1.5,
+              "exaggeration": 1.2,
+              "seed": 3
+            }
+          },
+          "reason": "Limited body coverage: fewer than a third of pose channels move over the clip."
+        },
+        {
+          "dimension": "visualFinish",
+          "tool": "apply_postfx",
+          "input": {
+            "stack": [
+              {
+                "effect": "bloom",
+                "threshold": 0.6,
+                "strength": 0.4,
+                "radius": 4
+              }
+            ],
+            "grade": "cinema",
+            "grain": 0.05
+          },
+          "reason": "No grade/grain/postfx style features enabled (apply_postfx / style pack)."
+        },
+        {
+          "dimension": "visualFinish",
+          "tool": "set_background",
+          "input": {
+            "kind": "outdoors"
+          },
+          "reason": "Rich layered background preset."
+        },
+        {
+          "dimension": "cinematographyEditing",
+          "tool": "set_camera",
+          "input": {
+            "x": 240,
+            "y": 122,
+            "zoom": 1.25,
+            "at": 0.2,
+            "duration": 1.5
+          },
+          "reason": "Single continuous shot: add markers/clips (shots) or transitions for editing rhythm."
+        },
+        {
+          "dimension": "cinematographyEditing",
+          "tool": "add_marker",
+          "input": {
+            "name": "beat-2",
+            "t": 2
+          },
+          "reason": "Articulate an edit beat."
+        },
+        {
+          "dimension": "storyComedyPacing",
+          "tool": "add_marker",
+          "input": {
+            "name": "setup",
+            "t": 0
+          },
+          "reason": "No beat structure: add markers/clips to articulate story beats."
+        },
+        {
+          "dimension": "storyComedyPacing",
+          "tool": "add_dialogue",
+          "input": {
+            "character": "babu",
+            "text": "Wait — let me explain.",
+            "emotion": "surprised",
+            "at": 0.3
+          },
+          "reason": "Dialogue gives the beat narrative intent."
+        },
+        {
+          "dimension": "sound",
+          "tool": "add_music",
+          "input": {
+            "mood": "happy",
+            "bpm": 100,
+            "duration": 4,
+            "gainDb": -16,
+            "seed": 5
+          },
+          "reason": "Sound design is sparse — layer ambience/music/SFX and duck music under dialogue."
+        },
+        {
+          "dimension": "sound",
+          "tool": "add_sfx",
+          "input": {
+            "kind": "whoosh",
+            "at": 1,
+            "gainDb": -10
+          },
+          "reason": "Accent motion beats with SFX."
+        }
+      ]
+    },
+    {
+      "overall": 68.4,
+      "breakdown": {
+        "characterAppealConsistency": 91.1,
+        "actingPerformance": 45.2,
+        "motionCraft": 66.9,
+        "visualFinish": 51.5,
+        "lipsyncVoice": 100,
+        "cinematographyEditing": 46,
+        "storyComedyPacing": 80,
+        "sound": 56,
+        "technical": 95.6
+      },
+      "certification": {
+        "filmEligible": false,
+        "heroReady": false,
+        "reasons": [
+          "overall 68.4 < 85",
+          "actingPerformance 45.2 < 70",
+          "motionCraft 66.9 < 70",
+          "visualFinish 51.5 < 70",
+          "cinematographyEditing 46 < 70",
+          "sound 56 < 70"
+        ]
+      },
+      "notes": [
+        "[characterAppealConsistency] 1 character(s) use default styling (no outfit/hair/accessory params).",
+        "[actingPerformance] Face performance is sparse: animate brow/eye/mouth AU channels (use add_dialogue with emotion or score_acting to locate weak beats).",
+        "[actingPerformance] No gaze tracks: add eyeline looks toward the scene partner/target for acting clarity.",
+        "[actingPerformance] No blink channel found — idle life lacks blinks.",
+        "[actingPerformance] Acting performance reads flat (low face/gesture/emotion coverage).",
+        "[motionCraft] Limited body coverage: fewer than a third of pose channels move over the clip.",
+        "[motionCraft] Mostly linear interpolation: add eased keys or animation principles (anticipation/follow-through).",
+        "[motionCraft] Motion craft is mechanical — increase channel coverage, anticipation/overshoot and overlap.",
+        "[visualFinish] No grade/grain/postfx style features enabled (apply_postfx / style pack).",
+        "[visualFinish] No v3 look nodes (gradients, lights, filters, blend modes, masks) in scene.",
+        "[visualFinish] Scene resolution 480×270 is below 1080 delivery; render at 1080+ for final.",
+        "[visualFinish] Visual finish is simple — add layered backgrounds, gradient/light, grade and postfx.",
+        "[cinematographyEditing] Single continuous shot: add markers/clips (shots) or transitions for editing rhythm.",
+        "[cinematographyEditing] Cinematography/editing is basic: add motivated camera moves, framing and shot changes.",
+        "[storyComedyPacing] No beat structure: add markers/clips to articulate story beats.",
+        "[sound] No explicit gain automation/ducking on audio tracks.",
+        "[sound] Sound design is sparse — layer ambience/music/SFX and duck music under dialogue."
+      ],
+      "suggestions": [
+        {
+          "dimension": "actingPerformance",
+          "tool": "score_acting",
+          "input": {
+            "character": "hero"
+          },
+          "reason": "Locate weak acting beats (eyeline, emotion clarity, silhouette)."
+        },
+        {
+          "dimension": "actingPerformance",
+          "tool": "add_action",
+          "input": {
+            "character": "hero",
+            "action": "idle",
+            "at": 0,
+            "params": {
+              "duration": 3.117097505668934,
+              "seed": 7
+            }
+          },
+          "reason": "Idle life adds breathing, blinks and gaze micro-motion."
+        },
+        {
+          "dimension": "motionCraft",
+          "tool": "add_action",
+          "input": {
+            "character": "hero",
+            "action": "wave",
+            "at": 0.5,
+            "params": {
+              "duration": 1.5,
+              "exaggeration": 1.2,
+              "seed": 3
+            }
+          },
+          "reason": "Limited body coverage: fewer than a third of pose channels move over the clip."
+        },
+        {
+          "dimension": "visualFinish",
+          "tool": "apply_postfx",
+          "input": {
+            "stack": [
+              {
+                "effect": "bloom",
+                "threshold": 0.6,
+                "strength": 0.4,
+                "radius": 4
+              }
+            ],
+            "grade": "cinema",
+            "grain": 0.05
+          },
+          "reason": "No grade/grain/postfx style features enabled (apply_postfx / style pack)."
+        },
+        {
+          "dimension": "visualFinish",
+          "tool": "set_background",
+          "input": {
+            "kind": "outdoors"
+          },
+          "reason": "Rich layered background preset."
+        },
+        {
+          "dimension": "cinematographyEditing",
+          "tool": "set_camera",
+          "input": {
+            "x": 240,
+            "y": 122,
+            "zoom": 1.25,
+            "at": 0.2,
+            "duration": 1.5
+          },
+          "reason": "Single continuous shot: add markers/clips (shots) or transitions for editing rhythm."
+        },
+        {
+          "dimension": "cinematographyEditing",
+          "tool": "add_marker",
+          "input": {
+            "name": "beat-2",
+            "t": 1.8702585034013604
+          },
+          "reason": "Articulate an edit beat."
+        },
+        {
+          "dimension": "sound",
+          "tool": "add_music",
+          "input": {
+            "mood": "happy",
+            "bpm": 100,
+            "duration": 4,
+            "gainDb": -16,
+            "seed": 5
+          },
+          "reason": "No explicit gain automation/ducking on audio tracks."
+        },
+        {
+          "dimension": "sound",
+          "tool": "add_sfx",
+          "input": {
+            "kind": "whoosh",
+            "at": 1,
+            "gainDb": -10
+          },
+          "reason": "Accent motion beats with SFX."
+        }
+      ]
+    },
+    {
+      "overall": 61.6,
+      "breakdown": {
+        "characterAppealConsistency": 92.8,
+        "actingPerformance": 34.3,
+        "motionCraft": 77.5,
+        "visualFinish": 44,
+        "lipsyncVoice": null,
+        "cinematographyEditing": 46,
+        "storyComedyPacing": 65,
+        "sound": 42,
+        "technical": 99.5
+      },
+      "certification": {
+        "filmEligible": false,
+        "heroReady": false,
+        "reasons": [
+          "overall 61.6 < 85",
+          "actingPerformance 34.3 < 70",
+          "visualFinish 44 < 70",
+          "cinematographyEditing 46 < 70",
+          "storyComedyPacing 65 < 70",
+          "sound 42 < 70"
+        ]
+      },
+      "notes": [
+        "[actingPerformance] Face performance is sparse: animate brow/eye/mouth AU channels (use add_dialogue with emotion or score_acting to locate weak beats).",
+        "[actingPerformance] No gaze tracks: add eyeline looks toward the scene partner/target for acting clarity.",
+        "[actingPerformance] No blink channel found — idle life lacks blinks.",
+        "[actingPerformance] Acting performance reads flat (low face/gesture/emotion coverage).",
+        "[motionCraft] Mostly linear interpolation: add eased keys or animation principles (anticipation/follow-through).",
+        "[visualFinish] No grade/grain/postfx style features enabled (apply_postfx / style pack).",
+        "[visualFinish] No v3 look nodes (gradients, lights, filters, blend modes, masks) in scene.",
+        "[visualFinish] Scene resolution 480×270 is below 1080 delivery; render at 1080+ for final.",
+        "[visualFinish] Few scene shapes/layers — staging/background detail is minimal.",
+        "[visualFinish] Visual finish is simple — add layered backgrounds, gradient/light, grade and postfx.",
+        "[lipsyncVoice] No dialogue or mouth tracks; lip-sync dimension not applicable.",
+        "[cinematographyEditing] Single continuous shot: add markers/clips (shots) or transitions for editing rhythm.",
+        "[cinematographyEditing] Cinematography/editing is basic: add motivated camera moves, framing and shot changes.",
+        "[storyComedyPacing] No beat structure: add markers/clips to articulate story beats.",
+        "[storyComedyPacing] Solo silent scene: consider a second character, dialogue, or title beat for story context.",
+        "[storyComedyPacing] Story/pacing is thin — add beats, dialogue or interaction and remove dead air.",
+        "[sound] Sound design is sparse — layer ambience/music/SFX and duck music under dialogue."
+      ],
+      "suggestions": [
+        {
+          "dimension": "actingPerformance",
+          "tool": "score_acting",
+          "input": {
+            "character": "hero"
+          },
+          "reason": "Locate weak acting beats (eyeline, emotion clarity, silhouette)."
+        },
+        {
+          "dimension": "actingPerformance",
+          "tool": "add_action",
+          "input": {
+            "character": "hero",
+            "action": "idle",
+            "at": 0,
+            "params": {
+              "duration": 2.15,
+              "seed": 7
+            }
+          },
+          "reason": "Idle life adds breathing, blinks and gaze micro-motion."
+        },
+        {
+          "dimension": "visualFinish",
+          "tool": "apply_postfx",
+          "input": {
+            "stack": [
+              {
+                "effect": "bloom",
+                "threshold": 0.6,
+                "strength": 0.4,
+                "radius": 4
+              }
+            ],
+            "grade": "cinema",
+            "grain": 0.05
+          },
+          "reason": "No grade/grain/postfx style features enabled (apply_postfx / style pack)."
+        },
+        {
+          "dimension": "visualFinish",
+          "tool": "set_background",
+          "input": {
+            "kind": "outdoors"
+          },
+          "reason": "Rich layered background preset."
+        },
+        {
+          "dimension": "cinematographyEditing",
+          "tool": "set_camera",
+          "input": {
+            "x": 240,
+            "y": 122,
+            "zoom": 1.25,
+            "at": 0.2,
+            "duration": 1.2899999999999998
+          },
+          "reason": "Single continuous shot: add markers/clips (shots) or transitions for editing rhythm."
+        },
+        {
+          "dimension": "cinematographyEditing",
+          "tool": "add_marker",
+          "input": {
+            "name": "beat-2",
+            "t": 1.2899999999999998
+          },
+          "reason": "Articulate an edit beat."
+        },
+        {
+          "dimension": "storyComedyPacing",
+          "tool": "add_marker",
+          "input": {
+            "name": "setup",
+            "t": 0
+          },
+          "reason": "No beat structure: add markers/clips to articulate story beats."
+        },
+        {
+          "dimension": "storyComedyPacing",
+          "tool": "add_dialogue",
+          "input": {
+            "character": "hero",
+            "text": "Wait — let me explain.",
+            "emotion": "surprised",
+            "at": 0.3
+          },
+          "reason": "Dialogue gives the beat narrative intent."
+        },
+        {
+          "dimension": "sound",
+          "tool": "add_music",
+          "input": {
+            "mood": "happy",
+            "bpm": 100,
+            "duration": 3,
+            "gainDb": -16,
+            "seed": 5
+          },
+          "reason": "Sound design is sparse — layer ambience/music/SFX and duck music under dialogue."
+        },
+        {
+          "dimension": "sound",
+          "tool": "add_sfx",
+          "input": {
+            "kind": "whoosh",
+            "at": 0.86,
+            "gainDb": -10
+          },
+          "reason": "Accent motion beats with SFX."
+        }
+      ]
+    }
+  ]
+}

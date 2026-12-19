@@ -1,7 +1,7 @@
 # Animatic — Agent Guide
 
 Written for an LLM agent (possibly without vision). Everything you need to go
-from a text brief to a finished MP4 using only the tool API. The same 74 tools
+from a text brief to a finished MP4 using only the tool API. The same 75 tools
 are exposed over MCP (stdio), the CLI, the HTTP API and in-process via
 `createFullExecutor` / `registerAllTools` (single source of truth). Full
 generated tool list: [CAPABILITIES.md](CAPABILITIES.md); schemas:
@@ -55,6 +55,7 @@ fix from suggested patches → `render_final`. Never render final with lint erro
 | `batch_run {template, rows, baseData?, outDir?, workers?, width?, height?, fps?, seed?}` / `render_farm {outDir?, cacheDir?, workers?, …}` | Journaled resumable template batch + manifest verifier; GOP-aligned parallel render farm with hash-identical stitch. |
 | `publish_plan {profile?, title?, description?, hashtags?, …}` | Prepare metadata, ranked thumbnails, A/B variants and a dry-run upload manifest (never uploads). |
 | `review_gate {comments?, score?, minScore?, maxErrors?, applyCommentPatches?}` / `semantic_merge {base, ours, theirs, apply?}` | Approval gate/comments and three-way semantic scene merge. |
+| `score_studio_grade {scene?, path?, times?, critic?, lint?}` | Deterministic Studio Grade Score (0–100): 9 weighted subscores, QA + determinism checks, certification flags, frame ranges and actionable tool suggestions. Optional critic panel `{source, scores}` blends 60/40 with code metrics. |
 
 Every tool validates input with zod and returns either `{ok:true,result}` or
 `{ok:false,error:{code,message,hint,details?}}`. **Read `hint` — it tells you the fix.**

@@ -1,5 +1,15 @@
 # Changelog
 
+## 4.0.0-dev — v4 "Studio Grade" (in progress)
+
+- Phase 0: added deterministic Studio Grade Score (`score_studio_grade`,
+  `packages/agent/src/sgs.ts`, re-export `packages/eval/src/sgs.ts`) with 9
+  weighted subscores, QA/determinism checks, certification and actionable
+  suggestions; 75 tools total. Added 12-clip Look Reel baseline
+  (`eval/baseline-v3/`, `tools/gen-look-reel.ts`), renderer profile
+  (`tools/profile-render.ts`), frozen v3 briefs (`eval/briefs-v3-frozen/`),
+  and `docs/AUDIT_V3.md`.
+
 ## Post-v3 hardening — local-only, unified tools, validation, tooling
 
 - **Unified tool surface**: `createFullExecutor` / `registerAllTools`

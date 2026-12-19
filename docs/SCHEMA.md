@@ -3857,3 +3857,74 @@ Type: union
   ]
 }
 ```
+
+### `score_studio_grade`
+
+| Field | Type | Required |
+|---|---|---|
+| scene | union | no |
+| path | string | no |
+| times | array | no |
+| critic | object | no |
+| lint | boolean | no |
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "scene": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      ]
+    },
+    "path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "times": {
+      "maxItems": 12,
+      "type": "array",
+      "items": {
+        "type": "number",
+        "minimum": 0
+      }
+    },
+    "critic": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "type": "string",
+          "minLength": 1
+        },
+        "scores": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          }
+        }
+      },
+      "required": [
+        "source",
+        "scores"
+      ]
+    },
+    "lint": {
+      "type": "boolean"
+    }
+  }
+}
+```

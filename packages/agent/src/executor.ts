@@ -8,13 +8,15 @@ import { registerPlannerTools } from "./planner.js";
 import { registerV2Tools } from "./toolsV2.js";
 import { registerAudioTools } from "./audioTools.js";
 import { registerPipelineTools } from "./toolsPipeline.js";
+import { registerStudioGradeTools } from "./toolsStudioGrade.js";
 
-/** Register every tool family (v1 base + planner + v2 + audio + v3 pipeline) onto an executor. */
+/** Register every tool family (v1 base + planner + v2 + audio + v3 pipeline + v4 studio grade) onto an executor. */
 export function registerAllTools<T extends ToolExecutor>(executor: T): T {
   registerPlannerTools(executor);
   registerV2Tools(executor);
   registerAudioTools(executor);
   registerPipelineTools(executor);
+  registerStudioGradeTools(executor);
   return executor;
 }
 
