@@ -7,14 +7,17 @@ import type { SceneDocument } from "@animatic/core";
 import { validateSlotData, type TemplateContext, type TemplateData, type TemplateDef } from "./core.js";
 import { explainer, productDemo, storyShort, newsBite, quiz, tutorial } from "./builders1.js";
 import { comedySkit, lyricVideo, testimonial, countdownList, beforeAfter, announcement } from "./builders2.js";
+import { bangladeshStarter } from "./bangladesh.js";
 
+export const DEFAULT_TEMPLATE_ID = "bangladesh-starter";
 export const TEMPLATES: TemplateDef[] = [
-  explainer, productDemo, storyShort, newsBite, quiz, tutorial,
+  bangladeshStarter, explainer, productDemo, storyShort, newsBite, quiz, tutorial,
   comedySkit, lyricVideo, testimonial, countdownList, beforeAfter, announcement,
 ];
 export function getTemplate(id: string): TemplateDef | undefined {
   return TEMPLATES.find((t) => t.id === id);
 }
+export function getDefaultTemplate(): TemplateDef { return bangladeshStarter; }
 export class TemplateFillError extends Error {
   readonly code = "TEMPLATE_FILL_INVALID";
   constructor(readonly errors: string[]) {
@@ -33,6 +36,7 @@ export async function fillTemplate(templateId: string, data: TemplateData, ctx: 
 }
 /** Golden mid-frame hash per template (sample data, no audio dir). Regenerate on builder changes. */
 export const GOLDEN_HASHES: Record<string, string> = {
+  "bangladesh-starter": "fb4c630c11c1bfc08cba921d071810c966ca720a3bcf983ec21f22ee01c3e45a",
   "explainer": "0aed9605e8b08e8207b559161285dd138afb364a5566f9e16e5f84f9624dab96",
   "product-demo": "40e01b1df4c2bf3c5addb02114899f32f46aed22ec27ba164e28a994867f2e20",
   "story-short": "5e25da7084d647b12d87aa07629dfe8d4e91f79290d61297f0c863257b85b50a",

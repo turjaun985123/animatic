@@ -49,6 +49,16 @@ Outputs land in `examples/out/` (`e2e1-stickman.mp4`, `e2e2-dialogue.mp4`,
 `voices.json`, then run `npx tsx projects/yamdoot-vs-kerani/build.ts --final`.
 Without a key it renders with the built-in local Bangla formant synth.
 
+## Default Bangladesh scene
+
+The template registry opens with `bangladesh-starter` (“A Morning in Dhaka”):
+a layered riverfront, Bengali title and dialogue, caption-safe framing, and a
+three-character cast. Built-in presets include Haripada Babu, Ayesha, Rafi,
+and Nusrat. Use them from code with `buildBangladeshiCharacter("ayesha")`,
+or through the agent tool with `add_character` and `preset: "ayesha"`.
+`getDefaultTemplate()` returns the starter template; `fillTemplate` accepts
+its ID and sample data for a ready-to-edit scene.
+
 ## As an MCP server (for LLM agents)
 
 ```bash

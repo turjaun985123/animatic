@@ -13,7 +13,7 @@ import { detectGpuEncoder, renderFramePng } from "@animatic/render";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { renderFrame as coreRenderFrame } from "@animatic/core";
-import { makeBackground, BACKGROUND_KINDS, CHARACTER_PRESETS } from "@animatic/assets";
+import { makeBackground, BACKGROUND_KINDS, CHARACTER_PRESETS, BANGLADESHI_CHARACTER_PRESETS, buildBangladeshiCharacter } from "@animatic/assets";
 import {
   ToolError, cloneScene, snapshot, findNode, characterNode, characterRootAt,
   addActionInternal, addDialogueInternal, buildCharacterDef, makePropNode,
@@ -120,9 +120,10 @@ export class ToolExecutor {
       },
     });
     this.add({
-      name: "add_character", description: "Add a rigged character (stickman|blob|humanoid or registered skill kind).",
+      name: "add_character", description: "Add a rigged character. Choose kind stickman/blob/humanoid, or a Bangladeshi preset: haripada-babu, ayesha, rafi, nusrat.",
       inputSchema: z.object({
         id: z.string(), kind: z.enum(["stickman", "blob", "humanoid"]).or(z.string()).default("stickman"),
+        preset: z.enum(["haripada-babu", "ayesha", "rafi", "nusrat"]).optional(),
         x: z.number().default(200), y: z.number().default(0), height: z.number().positive().optional(),
         colors: z.record(z.string()).optional(), seed: z.union([z.number(), z.string()]).optional(),
         hair: z.boolean().optional(), mouthSet: z.string().optional(), lineWeight: z.number().positive().optional(),
@@ -133,10 +134,13 @@ export class ToolExecutor {
         if (input.mouthSet) {
           try { getVisemeSet(input.mouthSet); } catch { const skill = listSkills().find((k) => k.kind === "visemeSet" && k.name === input.mouthSet); if (!skill) throw new ToolError("UNKNOWN_VISEME_SET", `Unknown mouthSet "${input.mouthSet}"`, "Built-ins: vis9, vis15. Or register a visemeSet skill."); }
         }
-        const def = buildCharacterDef(input.kind ?? "stickman", { height: input.height ?? 180, colors: input.colors ?? {}, seed: input.seed ?? 1, hair: input.hair, mouthSet: input.mouthSet ?? "vis9", lineWeight: input.lineWeight });
+        const characterOptions = { height: input.height, colors: input.colors, seed: input.seed ?? 1, hair: input.hair, mouthSet: input.mouthSet ?? "vis9", lineWeight: input.lineWeight };
+        const def = input.preset
+          ? buildBangladeshiCharacter(input.preset, characterOptions)
+          : buildCharacterDef(input.kind ?? "stickman", { ...characterOptions, height: input.height ?? 180, colors: input.colors ?? {} });
         ensureCamera(s);
         s.nodes.push({ id: input.id, type: "character", character: def, transform: { x: input.x, y: input.y } } as never);
-        return { id: input.id, kind: def.kind, height: def.height, groundY: input.y, roles: Object.keys(def.roles) };
+        return { id: input.id, kind: def.kind, preset: input.preset, height: def.height, groundY: input.y, roles: Object.keys(def.roles) };
       },
     });
     this.add({
@@ -316,7 +320,7 @@ export class ToolExecutor {
           tools: exec.listTools(),
           actions: [...BUILTIN_ACTIONS],
           locomotion: LOCOMOTION_KINDS,
-          characters: CHARACTER_PRESETS.map((c) => c.kind),
+          characters: [...CHARACTER_PRESETS.map((c) => c.kind), ...BANGLADESHI_CHARACTER_PRESETS.map((c) => c.id)],
           visemeSets: ["vis9", "vis15"],
           transitions: [...TRANSITION_NAMES],
           aspects: Object.keys(ASPECT_PRESETS),

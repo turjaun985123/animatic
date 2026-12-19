@@ -461,7 +461,7 @@ export function registerV2Tools(executor: ToolExecutor): ToolExecutor {
   });
   add({
     name: "fill_template",
-    description: "Instantiate a template (explainer, product-demo, story-short, news-bite, quiz, tutorial, comedy-skit, lyric-video, testimonial, countdown-list, before-after, announcement) with slot data. Validates slots, auto-fits duration, lints prospectively; optionally replaces the project scene.",
+    description: "Instantiate a template (bangladesh-starter, explainer, product-demo, story-short, news-bite, quiz, tutorial, comedy-skit, lyric-video, testimonial, countdown-list, before-after, announcement) with slot data. Validates slots, auto-fits duration, lints prospectively; optionally replaces the project scene.",
     inputSchema: z.object({
       template: z.string(),
       data: z.record(z.unknown()).optional(),

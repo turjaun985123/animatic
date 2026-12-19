@@ -112,6 +112,18 @@ export function drawFace(ctx: SkiaCtx, fc: FrameCharacter, hasJawTrack: boolean)
     const outerPt = { x: browC.x - dx * browLen * (side < 0 ? 1 : -1) + head.dir.x * outerUp, y: browC.y - dy * browLen * (side < 0 ? 1 : -1) + head.dir.y * outerUp };
     limb(ctx, outerPt, innerPt, Math.max(1.5, R * 0.055), fc.colors["hair"] ?? line);
   }
+  if (fc.params["glasses"]) {
+    const angle = Math.atan2(head.right.y, head.right.x);
+    for (const eye of [head.eyeL, head.eyeR]) ellipseAt(ctx, eye, R * 0.29, R * 0.25, angle, undefined, line, Math.max(1.5, R * 0.035));
+    limb(ctx, head.eyeL, head.eyeR, Math.max(1.5, R * 0.035), line);
+  }
+  if (fc.params["ageLines"]) {
+    for (const eye of [head.eyeL, head.eyeR]) {
+      const a = { x: eye.x - head.right.x * R * 0.16 - head.dir.x * R * 0.25, y: eye.y - head.right.y * R * 0.16 - head.dir.y * R * 0.25 };
+      const b = { x: eye.x + head.right.x * R * 0.16 - head.dir.x * R * 0.25, y: eye.y + head.right.y * R * 0.16 - head.dir.y * R * 0.25 };
+      limb(ctx, a, b, Math.max(1, R * 0.022), "rgba(74,45,34,0.52)");
+    }
+  }
   // nose wrinkle: two short diagonal creases between the eyes
   if ((au["noseWrinkle"] ?? 0) > 0.08) {
     const wAmt = au["noseWrinkle"]!;
@@ -199,12 +211,12 @@ export function drawCharacter(ctx: SkiaCtx, node: FrameNode, hasJawTrack: boolea
     flushLimbBatch(ctx); // legs under the robe skirt
     beginLimbBatch();
     // robe / kurta skirt over the thighs (yamdoot's long cloak, haripada's kurta)
-    if ((outfit === "robe" || outfit === "kurta") && hips && torsoB) {
+    if ((outfit === "robe" || outfit === "kurta" || outfit === "sari") && hips && torsoB) {
       const tdir = { x: Math.cos(torsoB.rotWorld), y: Math.sin(torsoB.rotWorld) };
       const perpV = { x: -tdir.y, y: tdir.x };
-      const robeLen = legLen * (outfit === "robe" ? 0.92 : 0.52);
+      const robeLen = legLen * (outfit === "robe" ? 0.92 : outfit === "sari" ? 0.72 : 0.52);
       const hemCenter = { x: hips.origin.x - tdir.x * robeLen, y: hips.origin.y - tdir.y * robeLen };
-      const waistW = torsoW * 0.56, hemW = torsoW * (outfit === "robe" ? 0.92 : 0.72);
+      const waistW = torsoW * 0.56, hemW = torsoW * (outfit === "robe" ? 0.92 : outfit === "sari" ? 0.82 : 0.72);
       const pp = (base: { x: number; y: number }, off: number) => ({ x: base.x + perpV.x * off, y: base.y + perpV.y * off });
       pathFromPoints(ctx, [pp(hips.origin, -waistW), pp(hips.origin, waistW), pp(hemCenter, hemW), pp(hemCenter, -hemW)], true);
       ctx.fillStyle = outfitColor; ctx.fill();
@@ -228,6 +240,13 @@ export function drawCharacter(ctx: SkiaCtx, node: FrameNode, hasJawTrack: boolea
       tgrad.addColorStop(1, mixHex(outfitColor, "#000000", 0.2));
       ctx.fillStyle = tgrad; ctx.fill();
       ctx.strokeStyle = line; ctx.lineWidth = Math.max(1.5, fc.lineWeight * 0.4); ctx.stroke();
+      if (outfit === "sari") {
+        const pallu = [p(torsoB.tip, -sw * 0.65), p(torsoB.tip, sw * 0.08), p(hips.origin, hw * 0.46), p(hips.origin, -hw * 0.28)];
+        pathFromPoints(ctx, pallu, true);
+        ctx.fillStyle = outfitColor; ctx.fill();
+        ctx.strokeStyle = fc.colors["sariBorder"] ?? mixHex(outfitColor, "#ffd166", 0.55);
+        ctx.lineWidth = Math.max(2, fc.lineWeight * 0.34); ctx.stroke();
+      }
       void dirv;
     }
     // arms: outfit sleeves, skin forearms/hands

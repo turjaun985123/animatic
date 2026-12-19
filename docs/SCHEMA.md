@@ -1034,6 +1034,7 @@ Type: any
 |---|---|---|
 | id | string | yes |
 | kind | any | no |
+| preset | string | no |
 | x | number | no |
 | y | number | no |
 | height | number | no |
@@ -1063,6 +1064,15 @@ Type: any
         {
           "type": "string"
         }
+      ]
+    },
+    "preset": {
+      "type": "string",
+      "enum": [
+        "haripada-babu",
+        "ayesha",
+        "rafi",
+        "nusrat"
       ]
     },
     "x": {
@@ -2625,6 +2635,76 @@ Type: any
   },
   "required": [
     "character"
+  ],
+  "additionalProperties": false
+}
+```
+
+### `plan_motion`
+
+| Field | Type | Required |
+|---|---|---|
+| text | string | yes |
+| actors | array | no |
+| apply | boolean | no |
+| groundY | number | no |
+| sceneWidth | number | no |
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "text": {
+      "type": "string"
+    },
+    "actors": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "apply": {
+      "type": "boolean"
+    },
+    "groundY": {
+      "type": "number"
+    },
+    "sceneWidth": {
+      "type": "number"
+    }
+  },
+  "required": [
+    "text"
+  ],
+  "additionalProperties": false
+}
+```
+
+### `fill_template`
+
+| Field | Type | Required |
+|---|---|---|
+| template | string | yes |
+| data | object | no |
+| apply | boolean | no |
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "template": {
+      "type": "string"
+    },
+    "data": {
+      "type": "object",
+      "additionalProperties": {}
+    },
+    "apply": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "template"
   ],
   "additionalProperties": false
 }

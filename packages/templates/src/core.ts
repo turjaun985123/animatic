@@ -7,11 +7,12 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { SceneBuilder, hashSeed, discreteTrack, scalarTrack, type SceneDocument, type Track } from "@animatic/core";
 import { buildHumanoid, buildStickman, buildBlob, createRig } from "@animatic/rig";
+import { buildBangladeshiCharacter, type BangladeshiCharacterId } from "@animatic/assets";
 import { formantSynthesize, TranscriptAligner, coarticulate, encodeWav } from "@animatic/lipsync";
 
 export type SlotType = "text" | "character" | "asset" | "color" | "voice" | "duration" | "list";
 export interface SlotDef { name: string; type: SlotType; required?: boolean; default?: unknown; description?: string }
-export interface CharacterSlotValue { id: string; kind?: "humanoid" | "stickman" | "blob"; height?: number; pitch?: number; colors?: Record<string, string>; x?: number; y?: number }
+export interface CharacterSlotValue { id: string; preset?: BangladeshiCharacterId; kind?: "humanoid" | "stickman" | "blob"; height?: number; pitch?: number; colors?: Record<string, string>; x?: number; y?: number }
 export interface TemplateContext { seed?: number | string; audioDir?: string; lang?: string; fps?: number }
 export interface TemplateDef {
   id: string;
@@ -60,6 +61,7 @@ export function voicePitch(name: unknown): number {
 }
 
 export function characterDefOf(spec: CharacterSlotValue): import("@animatic/core").CharacterDef {
+  if (spec.preset) return buildBangladeshiCharacter(spec.preset, { height: spec.height, colors: spec.colors });
   const kind = spec.kind ?? "humanoid";
   const height = spec.height ?? 300;
   return kind === "stickman" ? buildStickman({ height, colors: spec.colors }) : kind === "blob" ? buildBlob({ height, colors: spec.colors }) : buildHumanoid({ height, colors: spec.colors });

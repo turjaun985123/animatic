@@ -26,17 +26,17 @@ function characterSvg(node: FrameNode, fs: FrameState): string {
     segLines(ft?.origin, ft?.tip, limbW * 0.7, fc.kind === "stickman" ? lineC : (fc.colors["shoe"] ?? lineC));
   }
   const hips = role("hips"), torsoB = role("torso");
-  if (fc.kind === "humanoid" && hips && torsoB && (fc.params["outfit"] === "robe" || fc.params["outfit"] === "kurta")) {
+  if (fc.kind === "humanoid" && hips && torsoB && (fc.params["outfit"] === "robe" || fc.params["outfit"] === "kurta" || fc.params["outfit"] === "sari")) {
     const outfit = fc.params["outfit"] as string;
     const outfitColor = fc.colors[outfit] ?? shirt;
     const legLen = (fc.params["legLen"] as number) ?? fc.height * 0.46;
-    const robeLen = legLen * (outfit === "robe" ? 0.92 : 0.52);
+    const robeLen = legLen * (outfit === "robe" ? 0.92 : outfit === "sari" ? 0.72 : 0.52);
     const tdir = { x: Math.cos(torsoB.rotWorld), y: Math.sin(torsoB.rotWorld) };
     const perpV = { x: -tdir.y, y: tdir.x };
     const hemC = { x: hips.origin.x - tdir.x * robeLen, y: hips.origin.y - tdir.y * robeLen };
     const tw = (fc.params["torsoWidth"] as number) ?? 36;
     const pp = (base: { x: number; y: number }, o: number) => ({ x: base.x + perpV.x * o, y: base.y + perpV.y * o });
-    const skir = [pp(hips.origin, -tw * 0.56), pp(hips.origin, tw * 0.56), pp(hemC, tw * (outfit === "robe" ? 0.92 : 0.72)), pp(hemC, -tw * (outfit === "robe" ? 0.92 : 0.72))];
+    const skir = [pp(hips.origin, -tw * 0.56), pp(hips.origin, tw * 0.56), pp(hemC, tw * (outfit === "robe" ? 0.92 : outfit === "sari" ? 0.82 : 0.72)), pp(hemC, -tw * (outfit === "robe" ? 0.92 : outfit === "sari" ? 0.82 : 0.72))];
     parts.push(`<polygon points="${ptsAttr(skir)}" fill="${esc(outfitColor)}" stroke="${esc(lineC)}" stroke-width="2" opacity="${op}"/>`);
   }
   if (fc.kind === "humanoid" && hips && torsoB) {
@@ -47,6 +47,12 @@ function characterSvg(node: FrameNode, fs: FrameState): string {
     const poly = [p(hips.origin, -hw), p(hips.origin, hw), p(torsoB.tip, hw * 1.1), p(torsoB.tip, -hw * 1.1)];
     const outfitColor2 = fc.colors[(fc.params["outfit"] as string) ?? "shirt"] ?? shirt;
     parts.push(`<polygon points="${ptsAttr(poly)}" fill="${esc(outfitColor2)}" stroke="${esc(lineC)}" stroke-width="2" opacity="${op}"/>`);
+    if (fc.params["outfit"] === "sari") {
+      const pp = (base: { x: number; y: number }, o: number) => ({ x: base.x + perpV.x * o, y: base.y + perpV.y * o });
+      const sw = hw * 1.1;
+      const pallu = [pp(torsoB.tip, -sw * 0.65), pp(torsoB.tip, sw * 0.08), pp(hips.origin, hw * 0.46), pp(hips.origin, -hw * 0.28)];
+      parts.push(`<polygon points="${ptsAttr(pallu)}" fill="${esc(outfitColor2)}" stroke="${esc(fc.colors["sariBorder"] ?? "#ffd166")}" stroke-width="${Math.max(2, fc.lineWeight * 0.34)}" opacity="${op}"/>`);
+    }
   } else if (fc.kind === "blob" && hips) {
     const headB = role("head");
     const center = { x: (hips.origin.x + (headB?.tip.x ?? fc.head.center.x)) / 2, y: (hips.origin.y + (headB?.tip.y ?? fc.head.center.y)) / 2 };
@@ -106,6 +112,17 @@ function characterSvg(node: FrameNode, fs: FrameState): string {
   for (const browC of [fc.head.browL, fc.head.browR]) {
     const bl = fc.head.radius * 0.17;
     parts.push(line(browC.x - fc.head.right.x * bl, browC.y - fc.head.right.y * bl, browC.x + fc.head.right.x * bl, browC.y + fc.head.right.y * bl, fc.colors["hair"] ?? lineC, Math.max(1.5, fc.head.radius * 0.055), op));
+  }
+  if (fc.params["glasses"]) {
+    for (const eye of [fc.head.eyeL, fc.head.eyeR]) parts.push(`<ellipse cx="${eye.x.toFixed(1)}" cy="${eye.y.toFixed(1)}" rx="${(fc.head.radius * 0.29).toFixed(1)}" ry="${(fc.head.radius * 0.25).toFixed(1)}" fill="none" stroke="${esc(lineC)}" stroke-width="${Math.max(1.5, fc.head.radius * 0.035)}" opacity="${op}"/>`);
+    parts.push(line(fc.head.eyeL.x, fc.head.eyeL.y, fc.head.eyeR.x, fc.head.eyeR.y, lineC, Math.max(1.5, fc.head.radius * 0.035), op));
+  }
+  if (fc.params["ageLines"]) {
+    for (const eye of [fc.head.eyeL, fc.head.eyeR]) {
+      const a = { x: eye.x - fc.head.right.x * fc.head.radius * 0.16 - fc.head.dir.x * fc.head.radius * 0.25, y: eye.y - fc.head.right.y * fc.head.radius * 0.16 - fc.head.dir.y * fc.head.radius * 0.25 };
+      const b = { x: eye.x + fc.head.right.x * fc.head.radius * 0.16 - fc.head.dir.x * fc.head.radius * 0.25, y: eye.y + fc.head.right.y * fc.head.radius * 0.16 - fc.head.dir.y * fc.head.radius * 0.25 };
+      parts.push(line(a.x, a.y, b.x, b.y, "#744b39", Math.max(1, fc.head.radius * 0.022), op * 0.55));
+    }
   }
   const geo = mouthGeometry(fc.mouth.viseme, fc.mouthSet);
   const hasJaw = `${node.id}.jaw` in fs.channels;

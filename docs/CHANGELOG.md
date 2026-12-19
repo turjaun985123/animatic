@@ -1,5 +1,13 @@
 # Changelog
 
+## Bangladesh starter template
+
+- Added `bangladesh-starter` as the default template: a layered Dhaka riverfront
+  opener with Bengali title/dialogue/captions and a three-person animated cast.
+- Added reusable Haripada Babu, Ayesha, Rafi, and Nusrat presets; the
+  `add_character` tool can instantiate any of them directly.
+- Added sari rendering with a woven accent border to the Canvas and SVG paths.
+
 ## v3.0 "Studio" + v3.5 pipeline
 
 - **3.1 Autorig completion**: raster segmentation (foreground alpha/border,

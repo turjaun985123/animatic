@@ -27,8 +27,8 @@ function variantData(templateId: string, seed: number): Record<string, unknown> 
 }
 
 describe("templates (spec 3.6)", () => {
-  it("registers 12 templates with slots and sample data", () => {
-    expect(TEMPLATES.length).toBe(12);
+  it("registers 13 templates with slots and sample data", () => {
+    expect(TEMPLATES.length).toBe(13);
     for (const t of TEMPLATES) {
       expect(t.slots.length).toBeGreaterThan(0);
       const { errors } = validateSlotData(t, structuredClone(t.sampleData));
@@ -43,7 +43,7 @@ describe("templates (spec 3.6)", () => {
     expect(errors.length).toBeGreaterThan(0);
     expect(errors.join(" ")).toContain("title");
   });
-  it("sample fills: lint zero errors + golden hash match (all 12)", { timeout: 900000 }, async () => {
+  it("sample fills: lint zero errors + golden hash match (all 13)", { timeout: 900000 }, async () => {
     const audioDir = await mkdtemp(join(tmpdir(), "animatic-tpl-"));
     for (const t of TEMPLATES) {
       const { scene, adjustments } = await fillTemplate(t.id, structuredClone(t.sampleData), { seed: 7, fps: 30, audioDir });
