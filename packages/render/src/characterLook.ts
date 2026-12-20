@@ -1,6 +1,7 @@
 import { mixHex, type FrameCharacter } from "@animatic/core";
 import type { SkiaCtx } from "./skiaTypes.js";
 import { limb, circle, ellipseAt, pathFromPoints } from "./drawHelpers.js";
+import { craftInk, craftWidth } from "./craft.js";
 
 /** Studio-only hair styles handled by the look renderer (legacy styles keep their original path). */
 export const STUDIO_HAIR_STYLES = new Set(["bun", "curly", "long", "cap"]);
@@ -25,7 +26,7 @@ function hairArc(ctx: SkiaCtx, c: Vec, R: number, a0: number, fill: string, oute
   for (let i = 14; i >= 0; i--) { const a = start + (sweep * i) / 14; pts.push({ x: c.x + Math.cos(a) * R * inner, y: c.y + Math.sin(a) * R * inner }); }
   pathFromPoints(ctx, pts, true);
   ctx.fillStyle = fill; ctx.fill();
-  if (line) { ctx.strokeStyle = line; ctx.lineWidth = lw; ctx.stroke(); }
+  if (line) { ctx.strokeStyle = line; ctx.lineWidth = craftWidth(lw); ctx.stroke(); }
 }
 
 /** Hair silhouettes drawn behind the head (bun knot, long side curtains, curls). */
@@ -104,7 +105,7 @@ export function drawStudioHeadShape(ctx: SkiaCtx, fc: FrameCharacter, skin: stri
   const pts = outline.map(([x, y]) => ({ x: center.x + right.x * x * R + dir.x * y * R, y: center.y + right.y * x * R + dir.y * y * R }));
   pathFromPoints(ctx, pts, true);
   ctx.fillStyle = skin; ctx.fill();
-  ctx.strokeStyle = line; ctx.lineWidth = lw; ctx.lineJoin = "round"; ctx.stroke();
+  ctx.strokeStyle = line; ctx.lineWidth = craftWidth(lw); ctx.lineJoin = "round"; ctx.stroke();
   return true;
 }
 
@@ -124,7 +125,7 @@ export function drawStudioGarment(ctx: SkiaCtx, fc: FrameCharacter): void {
   const role = (r: string) => bones[fc.roles[r] ?? r] ?? bones[r];
   const hips = role("hips"), torso = role("torso");
   if (!hips || !torso) return;
-  const line = fc.colors["line"] ?? "#20242c";
+  const line = craftInk(fc.colors["line"] ?? "#20242c");
   const limbW = (fc.params["limbWidth"] as number) ?? fc.lineWeight;
   const torsoW = (fc.params["torsoWidth"] as number) ?? fc.height * 0.2;
   const dirv = norm({ x: torso.tip.x - torso.origin.x, y: torso.tip.y - torso.origin.y });
@@ -133,7 +134,7 @@ export function drawStudioGarment(ctx: SkiaCtx, fc: FrameCharacter): void {
   const p = (t: number, off: number): Vec => ({ x: torso.origin.x + dirv.x * len * t + perp.x * torsoW * off, y: torso.origin.y + dirv.y * len * t + perp.y * torsoW * off });
   const fillPoly = (pts: Vec[], fill: string, stroke?: string, lw = Math.max(1.2, limbW * 0.3)) => {
     pathFromPoints(ctx, pts, true); ctx.fillStyle = fill; ctx.fill();
-    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = craftWidth(lw); ctx.stroke(); }
   };
   const outfitColor = fc.colors[outfit] ?? fc.colors["shirt"] ?? "#3b82f6";
   if (outfit === "jacket") {
@@ -166,7 +167,7 @@ export function drawStudioGarment(ctx: SkiaCtx, fc: FrameCharacter): void {
 
 /** Turban, earrings, necklace, scarf, apron and wristwatch overlays, called after the face is drawn. */
 export function drawStudioAccessories(ctx: SkiaCtx, fc: FrameCharacter): void {
-  const line = fc.colors["line"] ?? "#20242c";
+  const line = craftInk(fc.colors["line"] ?? "#20242c");
   const jewelry = fc.colors["jewelry"] ?? "#fbbf24";
   const limbW = (fc.params["limbWidth"] as number) ?? fc.lineWeight;
   const torsoW = (fc.params["torsoWidth"] as number) ?? fc.height * 0.2;
@@ -213,7 +214,7 @@ export function drawStudioAccessories(ctx: SkiaCtx, fc: FrameCharacter): void {
       const pts = [tp(0.42, -0.3), tp(0.42, 0.3), tp(-0.62, 0.42), tp(-0.62, -0.42)];
       pathFromPoints(ctx, pts, true);
       ctx.fillStyle = apronColor; ctx.fill();
-      ctx.strokeStyle = line; ctx.lineWidth = Math.max(1.2, limbW * 0.3); ctx.stroke();
+      ctx.strokeStyle = line; ctx.lineWidth = craftWidth(Math.max(1.2, limbW * 0.3)); ctx.stroke();
       fillTie(ctx, tp(0.4, -0.3), tp(0.4, -0.56), line, limbW);
       fillTie(ctx, tp(0.4, 0.3), tp(0.4, 0.56), line, limbW);
     }
@@ -224,7 +225,7 @@ export function drawStudioAccessories(ctx: SkiaCtx, fc: FrameCharacter): void {
       const tail = [tp(0.9, 0.03), tp(0.9, 0.26), tp(0.14, 0.36), tp(0.1, 0.12)];
       pathFromPoints(ctx, tail, true);
       ctx.fillStyle = scarfColor; ctx.fill();
-      ctx.strokeStyle = line; ctx.lineWidth = Math.max(1.2, limbW * 0.28); ctx.stroke();
+      ctx.strokeStyle = line; ctx.lineWidth = craftWidth(Math.max(1.2, limbW * 0.28)); ctx.stroke();
       const stripe = [tp(0.52, 0.11), tp(0.52, 0.31), tp(0.44, 0.33), tp(0.44, 0.13)];
       pathFromPoints(ctx, stripe, true);
       ctx.fillStyle = mixHex(scarfColor, "#ffffff", 0.25); ctx.fill();

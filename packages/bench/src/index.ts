@@ -3,9 +3,10 @@ import { cubicBezier, EASINGS, type SceneDocument } from "@animatic/core";
 import { fft as coreFft } from "@animatic/lipsync";
 import { solveTwoBoneIK } from "@animatic/rig";
 import { stepSpringChain, initSpringChain } from "@animatic/core";
-import { parseScene, renderFrame, SceneBuilder } from "@animatic/core";
+import { parseScene, renderFrame, SceneBuilder, scalarTrack } from "@animatic/core";
 import { applyPostFx, renderFrameToCanvas, canvasToRaw } from "@animatic/render";
 import { buildStudioLook } from "@animatic/character";
+import { applyOverlapPolish, applyTextureToRaw, generateTexture, TextureSchema, LineStyleSchema } from "@animatic/craft";
 
 export interface BenchResult { name: string; kind: "micro" | "macro"; opsPerSec: number; msPerOp: number; detail?: string }
 export interface BenchReport { machine: { platform: string; arch: string; node: string; cores: number }; results: BenchResult[]; rssMB: number }
@@ -107,6 +108,54 @@ export function microBenchmarks(scale = 1): BenchResult[] {
     for (let i = 0; i < iters; i++) applyPostFx(raw, w, h, stack, i);
     const ms = Math.max(0.001, performance.now() - t0);
     out.push({ name: "postfxStackV3", kind: "micro", opsPerSec: (iters / ms) * 1000, msPerOp: ms / iters, detail: `${iters} frames 480x270 bloom+posterize` });
+  }
+  // Craft texture composite (v4 P3): cached procedural overlay onto 480x270 RGBA.
+  {
+    const w = 480, h = 270;
+    const raw = Buffer.alloc(w * h * 4);
+    for (let i = 0; i < raw.length; i += 4) { raw[i] = (i / 4) % 255; raw[i + 1] = (i / 13) % 255; raw[i + 2] = (i / 29) % 255; raw[i + 3] = 255; }
+    const spec = TextureSchema.parse({ kind: "paper", seed: 7, opacity: 0.45, strength: 0.6 });
+    const overlay = generateTexture(spec, w, h);
+    const iters = Math.max(4, Math.round(16 * s));
+    let sink = 0;
+    const r = timeIt(() => { const out = applyTextureToRaw(raw, w, h, spec, overlay); sink += out[0]!; }, iters);
+    out.push({ name: "craftTextureComposite", kind: "micro", ...r, detail: `${iters} frames 480x270 paper overlay sink=${sink}` });
+  }
+  // Craft scene render (v4 P3): paper texture + tapered/rough/inked line polish at 320x180.
+  {
+    const scene = parseScene({
+      version: 3, name: "bench-craft", seed: 3,
+      settings: { width: 320, height: 180, fps: 30, background: { color: "#f8fafc" } },
+      style: {
+        texture: TextureSchema.parse({ kind: "paper", seed: 5, opacity: 0.35, strength: 0.6 }),
+        lines: LineStyleSchema.parse({ weight: 1.5, taper: 0.5, roughness: 1.5, ink: "#1f2937", seed: 4 }),
+      },
+      nodes: [
+        { id: "card", type: "shape", transform: { x: 30, y: 30 }, shape: { kind: "rect", points: [[0, 0], [240, 0], [240, 110], [0, 110]], fill: "#fde68a", stroke: "#1f2937" } },
+        { id: "wave", type: "shape", transform: { x: 0, y: 0 }, shape: { kind: "polyline", points: [[20, 150], [80, 120], [140, 155], [200, 125], [290, 150]], fill: "#1f2937", strokeWidth: 5 } },
+      ],
+    });
+    const fs = renderFrame(scene, 0.5);
+    const iters = Math.max(4, Math.round(20 * s));
+    const r = timeIt(() => { canvasToRaw(renderFrameToCanvas(fs, { width: 320, height: 180 })); }, iters);
+    out.push({ name: "skiaDrawCraft", kind: "micro", ...r, detail: `${iters} frames 320x180 paper+line polish` });
+  }
+  // Craft overlap resampler (v4 P3): 3 rotation tracks, 2s @ 24fps.
+  {
+    const scene = parseScene({
+      version: 3, name: "bench-overlap", seed: 2,
+      settings: { width: 320, height: 180, fps: 24, background: { color: "#ffffff" } },
+      tracks: [
+        scalarTrack("hero.head.rot", [{ t: 0, v: 0 }, { t: 0.8, v: 0.8 }, { t: 1.6, v: 0.1 }, { t: 2, v: 0 }]),
+        scalarTrack("hero.torso.rot", [{ t: 0, v: 0 }, { t: 1, v: 0.4 }, { t: 2, v: 0 }]),
+        scalarTrack("hero.arm_L.rot", [{ t: 0, v: 0 }, { t: 0.6, v: -0.7 }, { t: 1.4, v: 0.2 }, { t: 2, v: 0 }]),
+        scalarTrack("hero.arm_R.rot", [{ t: 0, v: 0 }, { t: 0.7, v: 0.7 }, { t: 1.5, v: -0.2 }, { t: 2, v: 0 }]),
+      ],
+    });
+    const iters = Math.max(5, Math.round(80 * s));
+    let sink = 0;
+    const r = timeIt(() => { const res = applyOverlapPolish(scene, { omega: 14, damping: 0.45, lag: 0.04 }); sink += res.keys; }, iters);
+    out.push({ name: "overlapPolish", kind: "micro", ...r, detail: `${iters} scenes 3 rotation tracks sink=${sink}` });
   }
   return out;
 }

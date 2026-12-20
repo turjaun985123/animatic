@@ -282,6 +282,8 @@ importers:
 
   packages/core: {}
 
+  packages/craft: {}
+
   packages/eval: {}
 
   packages/farm: {}

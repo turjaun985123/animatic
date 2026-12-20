@@ -9,65 +9,86 @@
     {
       "name": "fft1024",
       "kind": "micro",
-      "opsPerSec": 41828.46527031675,
-      "msPerOp": 0.023907164500000008,
+      "opsPerSec": 39803.88466808495,
+      "msPerOp": 0.025123176,
       "detail": "sink=40524.67"
     },
     {
       "name": "easingEval",
       "kind": "micro",
-      "opsPerSec": 35427826.43199266,
-      "msPerOp": 0.00002822640000000007,
+      "opsPerSec": 34636370.925745435,
+      "msPerOp": 0.000028871384999999917,
       "detail": "sink=383381.51"
     },
     {
       "name": "ikTwoBone",
       "kind": "micro",
-      "opsPerSec": 885551.1090066475,
-      "msPerOp": 0.0011292403000000006,
+      "opsPerSec": 662954.1455500589,
+      "msPerOp": 0.0015083999499999976,
       "detail": "sink=454670.02"
     },
     {
       "name": "springStep",
       "kind": "micro",
-      "opsPerSec": 1692565.6002459587,
-      "msPerOp": 0.0005908190500000018,
+      "opsPerSec": 1300230.1667441176,
+      "msPerOp": 0.0007690945999999997,
       "detail": "sink=1073964.28"
     },
     {
       "name": "renderFrameEval",
       "kind": "micro",
-      "opsPerSec": 32063.896933809738,
-      "msPerOp": 0.03118772499999996,
+      "opsPerSec": 33176.63822783607,
+      "msPerOp": 0.030141691666667234,
       "detail": "nodes=240"
     },
     {
       "name": "skiaDraw640",
       "kind": "micro",
-      "opsPerSec": 290.7921790590451,
-      "msPerOp": 3.4388820333333343,
+      "opsPerSec": 291.5684214721832,
+      "msPerOp": 3.4297266999999994,
       "detail": "30 frames"
     },
     {
       "name": "skiaDrawStudioChar",
       "kind": "micro",
-      "opsPerSec": 509.875326508863,
-      "msPerOp": 1.9612637599999994,
+      "opsPerSec": 459.61685438169724,
+      "msPerOp": 2.175725259999999,
       "detail": "50 frames 640x360 studio look"
     },
     {
       "name": "skiaDrawLookV3",
       "kind": "micro",
-      "opsPerSec": 606.7857303312236,
-      "msPerOp": 1.648028208333334,
+      "opsPerSec": 585.0117075467977,
+      "msPerOp": 1.709367499999999,
       "detail": "24 frames 320x180 v3 look+light+lens"
     },
     {
       "name": "postfxStackV3",
       "kind": "micro",
-      "opsPerSec": 140.7595168872974,
-      "msPerOp": 7.104315375000006,
+      "opsPerSec": 129.7702731196265,
+      "msPerOp": 7.7059250625,
       "detail": "16 frames 480x270 bloom+posterize"
+    },
+    {
+      "name": "craftTextureComposite",
+      "kind": "micro",
+      "opsPerSec": 150.00837984311914,
+      "msPerOp": 6.666294249999993,
+      "detail": "16 frames 480x270 paper overlay sink=0"
+    },
+    {
+      "name": "skiaDrawCraft",
+      "kind": "micro",
+      "opsPerSec": 195.10423765818896,
+      "msPerOp": 5.125465299999997,
+      "detail": "20 frames 320x180 paper+line polish"
+    },
+    {
+      "name": "overlapPolish",
+      "kind": "micro",
+      "opsPerSec": 7696.996199127191,
+      "msPerOp": 0.12992081249999785,
+      "detail": "80 scenes 3 rotation tracks sink=23680"
     },
     {
       "name": "macroRender640",
@@ -75,10 +96,10 @@
       "frames": 60,
       "width": 640,
       "height": 360,
-      "opsPerSec": 776.0376943237188,
-      "msPerOp": 1.2885972,
+      "opsPerSec": 847.9556573460369,
+      "msPerOp": 1.1793069500000002,
       "detail": "60 frames @640x360 (raster only, no encode)"
     }
   ],
-  "rssMB": 253
+  "rssMB": 303
 }

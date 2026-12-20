@@ -2,6 +2,7 @@ import { mouthGeometry } from "@animatic/assets";
 import { mixHex, type FrameCharacter, type FrameNode } from "@animatic/core";
 import type { SkiaCtx } from "./skiaTypes.js";
 import { limb, circle, ellipseAt, pathFromPoints, beginLimbBatch, flushLimbBatch } from "./drawHelpers.js";
+import { craftInk, craftWidth } from "./craft.js";
 import {
   isStudioHair, hasAccessory, drawStudioHairBack, drawStudioHairFront, drawStudioHeadShape,
   drawStudioBindi, drawStudioGarment, drawStudioAccessories,
@@ -25,7 +26,7 @@ export function drawMouth(ctx: SkiaCtx, fc: FrameCharacter, hasJawTrack: boolean
     // closed lips: gentle line
     const a = { x: c.x - head.right.x * w, y: c.y - head.right.y * w };
     const b = { x: c.x + head.right.x * w, y: c.y + head.right.y * w };
-    limb(ctx, a, b, Math.max(1.5, R * 0.06), fc.colors["line"] ?? "#20242c");
+    limb(ctx, a, b, Math.max(1.5, R * 0.06), craftInk(fc.colors["line"] ?? "#20242c"));
     return;
   }
   const hgt = R * (0.06 + jawEff * 0.34 + round * 0.10);
@@ -42,7 +43,7 @@ export function drawMouth(ctx: SkiaCtx, fc: FrameCharacter, hasJawTrack: boolean
     ellipseAt(ctx, tc, w * 0.55, hgt * 0.4, rot, "#f472b6");
   }
   // lip outline
-  ellipseAt(ctx, c, w, hgt, rot, undefined, fc.colors["line"] ?? "#20242c", Math.max(1.5, R * 0.05));
+  ellipseAt(ctx, c, w, hgt, rot, undefined, craftInk(fc.colors["line"] ?? "#20242c"), Math.max(1.5, R * 0.05));
   // mouth-corner action units: small ticks angled up (smile) or down (frown)
   const cornerUp = auM["mouthCornerUp"] ?? 0;
   const cornerDown = auM["mouthCornerDown"] ?? 0;
@@ -51,14 +52,14 @@ export function drawMouth(ctx: SkiaCtx, fc: FrameCharacter, hasJawTrack: boolean
       const edge = { x: c.x + head.right.x * side * w, y: c.y + head.right.y * side * w };
       const lift = (cornerUp - cornerDown) * R * 0.16;
       const tip = { x: edge.x + head.right.x * side * R * 0.1 + head.dir.x * lift, y: edge.y + head.right.y * side * R * 0.1 + head.dir.y * lift };
-      limb(ctx, edge, tip, Math.max(1.2, R * 0.045), fc.colors["line"] ?? "#20242c");
+      limb(ctx, edge, tip, Math.max(1.2, R * 0.045), craftInk(fc.colors["line"] ?? "#20242c"));
     }
   }
 }
 export function drawFace(ctx: SkiaCtx, fc: FrameCharacter, hasJawTrack: boolean): void {
   const head = fc.head;
   const R = head.radius;
-  const line = fc.colors["line"] ?? "#20242c";
+  const line = craftInk(fc.colors["line"] ?? "#20242c");
   const blink = Math.min(1, Math.max(0, fc.blink));
   const eyeR = R * 0.09;
   const au = fc.au ?? {};
@@ -145,7 +146,7 @@ export function drawCharacter(ctx: SkiaCtx, node: FrameNode, hasJawTrack: boolea
   const bones = fc.bones;
   const role = (r: string) => bones[fc.roles[r] ?? r] ?? bones[r];
   const hips = role("hips"), torsoB = role("torso"), headB = role("head");
-  const line = fc.colors["line"] ?? "#20242c";
+  const line = craftInk(fc.colors["line"] ?? "#20242c");
   const skin = fc.colors["skin"] ?? line;
   const shirt = fc.colors["shirt"] ?? line;
   const pants = fc.colors["pants"] ?? line;
@@ -228,7 +229,7 @@ export function drawCharacter(ctx: SkiaCtx, node: FrameNode, hasJawTrack: boolea
       const pp = (base: { x: number; y: number }, off: number) => ({ x: base.x + perpV.x * off, y: base.y + perpV.y * off });
       pathFromPoints(ctx, [pp(hips.origin, -waistW), pp(hips.origin, waistW), pp(hemCenter, hemW), pp(hemCenter, -hemW)], true);
       ctx.fillStyle = outfitColor; ctx.fill();
-      ctx.strokeStyle = line; ctx.lineWidth = Math.max(1.5, fc.lineWeight * 0.35); ctx.stroke();
+      ctx.strokeStyle = line; ctx.lineWidth = craftWidth(Math.max(1.5, fc.lineWeight * 0.35)); ctx.stroke();
       // feet below the hem
       for (const side of ["L", "R"] as const) {
         const ft = role(`foot_${side}`);
@@ -247,13 +248,13 @@ export function drawCharacter(ctx: SkiaCtx, node: FrameNode, hasJawTrack: boolea
       tgrad.addColorStop(0.55, outfitColor);
       tgrad.addColorStop(1, mixHex(outfitColor, "#000000", 0.2));
       ctx.fillStyle = tgrad; ctx.fill();
-      ctx.strokeStyle = line; ctx.lineWidth = Math.max(1.5, fc.lineWeight * 0.4); ctx.stroke();
+      ctx.strokeStyle = line; ctx.lineWidth = craftWidth(Math.max(1.5, fc.lineWeight * 0.4)); ctx.stroke();
       if (outfit === "sari") {
         const pallu = [p(torsoB.tip, -sw * 0.65), p(torsoB.tip, sw * 0.08), p(hips.origin, hw * 0.46), p(hips.origin, -hw * 0.28)];
         pathFromPoints(ctx, pallu, true);
         ctx.fillStyle = outfitColor; ctx.fill();
         ctx.strokeStyle = fc.colors["sariBorder"] ?? mixHex(outfitColor, "#ffd166", 0.55);
-        ctx.lineWidth = Math.max(2, fc.lineWeight * 0.34); ctx.stroke();
+        ctx.lineWidth = craftWidth(Math.max(2, fc.lineWeight * 0.34)); ctx.stroke();
       }
       void dirv;
     }
@@ -306,7 +307,7 @@ export function drawCharacter(ctx: SkiaCtx, node: FrameNode, hasJawTrack: boolea
         const inner = { x: base.x + fc.head.right.x * side * R * 0.3, y: base.y + fc.head.right.y * side * R * 0.3 };
         pathFromPoints(ctx, [base, tip, inner], true);
         ctx.fillStyle = "#e7e5e4"; ctx.fill();
-        ctx.strokeStyle = line; ctx.lineWidth = Math.max(1.2, R * 0.04); ctx.stroke();
+        ctx.strokeStyle = line; ctx.lineWidth = craftWidth(Math.max(1.2, R * 0.04)); ctx.stroke();
       }
     }
     // hair band (arc over the top of the head, oriented by head axes)

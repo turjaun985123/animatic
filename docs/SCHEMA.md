@@ -4562,3 +4562,173 @@ Type: union
                           },
                           
 ```
+
+### `set_texture`
+
+| Field | Type | Required |
+|---|---|---|
+| kind | string | no |
+| opacity | number | no |
+| strength | number | no |
+| scale | number | no |
+| seed | integer | no |
+| blend | string | no |
+| color | string | no |
+| angle | number | no |
+| density | number | no |
+| clear | boolean | no |
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "kind": {
+      "type": "string",
+      "enum": [
+        "paper",
+        "canvas",
+        "halftone",
+        "watercolor",
+        "grunge",
+        "scanlines"
+      ]
+    },
+    "opacity": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "strength": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "scale": {
+      "type": "number",
+      "minimum": 0.25,
+      "maximum": 8
+    },
+    "seed": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000000000
+    },
+    "blend": {
+      "type": "string",
+      "enum": [
+        "normal",
+        "multiply",
+        "screen",
+        "overlay",
+        "soft-light"
+      ]
+    },
+    "color": {
+      "type": "string",
+      "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
+    },
+    "angle": {
+      "type": "number",
+      "minimum": -360,
+      "maximum": 360
+    },
+    "density": {
+      "type": "number",
+      "minimum": 0.1,
+      "maximum": 4
+    },
+    "clear": {
+      "type": "boolean"
+    }
+  }
+}
+```
+
+### `set_line_style`
+
+| Field | Type | Required |
+|---|---|---|
+| weight | number | no |
+| taper | number | no |
+| roughness | number | no |
+| ink | string | no |
+| seed | integer | no |
+| clear | boolean | no |
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "weight": {
+      "type": "number",
+      "minimum": 0.25,
+      "maximum": 4
+    },
+    "taper": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "roughness": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 12
+    },
+    "ink": {
+      "type": "string",
+      "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
+    },
+    "seed": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000000000
+    },
+    "clear": {
+      "type": "boolean"
+    }
+  }
+}
+```
+
+### `polish_overlap`
+
+| Field | Type | Required |
+|---|---|---|
+| omega | number | no |
+| damping | number | no |
+| lag | number | no |
+| suffix | string | no |
+| fps | number | no |
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "omega": {
+      "type": "number",
+      "minimum": 0.5,
+      "maximum": 60
+    },
+    "damping": {
+      "type": "number",
+      "minimum": 0.05,
+      "maximum": 1
+    },
+    "lag": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "suffix": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "fps": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 120
+    }
+  }
+}
+```

@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { parseScene, renderFrame } from "@animatic/core";
-import { renderFrameToCanvas, canvasToRaw } from "./canvas.js";
+import { renderFrameToCanvas, canvasToRaw, applyCraftTexture } from "./canvas.js";
 import { encoderArgsFor } from "./ffmpeg.js";
 
 interface RangeArgs { scenePath: string; outputPath: string; startFrame: number; frameCount: number; width: number; height: number; fps: number; crf: number; encoderPreset: string; encoder?: string; grade?: string; grain?: number; motionBlur?: number; postfx?: Array<Record<string, unknown>>; lineBoil?: number; stepped?: number; cacheDir?: string }
@@ -41,7 +41,7 @@ async function main(): Promise<void> {
     let canvas;
     if (blur > 0.001) {
       const dt = (blur / args.fps) / 2;
-      const subs = [t - dt, t, t + dt].map((tt) => renderFrameToCanvas(renderFrame(scene, Math.max(0, tt)), { width: args.width, height: args.height, lineBoil, frameIndex: f }));
+      const subs = [t - dt, t, t + dt].map((tt) => renderFrameToCanvas(renderFrame(scene, Math.max(0, tt)), { width: args.width, height: args.height, lineBoil, frameIndex: f, skipCraftTexture: true }));
       canvas = subs[0]!;
       const c2 = canvas.getContext("2d") as unknown as { globalAlpha: number; drawImage(img: unknown, x: number, y: number): void };
       c2.globalAlpha = 0.5;
@@ -50,6 +50,7 @@ async function main(): Promise<void> {
       try { c2.drawImage(subs[2], 0, 0); } catch { /* noop */ }
       c2.globalAlpha = 1;
       applyGradeGrain(canvas, args.width, args.height, grade, grain, f);
+      applyCraftTexture(canvas, args.width, args.height, scene.style);
     } else {
       canvas = renderFrameToCanvas(renderFrame(scene, t), { width: args.width, height: args.height, grade, grain, frameIndex: f, lineBoil });
     }

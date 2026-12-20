@@ -1,7 +1,7 @@
 # Animatic — Agent Guide
 
 Written for an LLM agent (possibly without vision). Everything you need to go
-from a text brief to a finished MP4 using only the tool API. The same 80 tools
+from a text brief to a finished MP4 using only the tool API. The same 83 tools
 are exposed over MCP (stdio), the CLI, the HTTP API and in-process via
 `createFullExecutor` / `registerAllTools` (single source of truth). Full
 generated tool list: [CAPABILITIES.md](CAPABILITIES.md); schemas:
@@ -39,7 +39,7 @@ fix from suggested patches → `render_final`. Never render final with lint erro
 | `run_lipsync_qa {character?}` | mouth offset / closed-on-speech / flicker per line |
 | `run_motion_qa` | foot-slide / jitter / too-fast subset of lint |
 | `list_capabilities` | full tool list + actions + skills (call this first) |
-| `save_scene` / `load_scene {path}` | JSON persistence (v1 auto-migrates to v2) |
+| `save_scene` / `load_scene {path}` | JSON persistence (v1/v2 auto-migrate to v3, backward compatible) |
 
 ## v3 craft + pipeline tools (all on the same executor)
 
@@ -61,6 +61,9 @@ fix from suggested patches → `render_final`. Never render final with lint erro
 | `add_light {id, kind?, x?, y?, color?, intensity?, radius?, spread?, direction?, softness?, mode?}` | Add a scene v3 camera-aware light node (`ambient`/`point`/`spot`); intensity/radius/spread/direction/color can be keyed with tracks. |
 | `set_camera_lens {camera?, vignette?, dof?, focusY?, focusRange?, bloom?, bloomRadius?, clear?}` | Set camera lens effects; track `<camera>.lens.<field>` (e.g. `camera.lens.vignette`). `clear:true` removes lens. |
 | `style_node {id, blendMode?, filter?, mask?, fillGradient?, clear?}` | Apply scene v3 look styling to a drawable node: blend mode, CSS-like filter/dropShadow, local rect/ellipse/polygon mask, shape gradient fill (`null`/`clear:true` resets). |
+| `set_texture {kind?, opacity?, strength?, scale?, seed?, blend?, color?, angle?, density?, clear?}` | Deterministic procedural texture overlay (`paper`, `canvas`, `halftone`, `watercolor`, `grunge`, `scanlines`) composited after grade/grain under captions; skipped for transparent output; `clear:true` removes it. |
+| `set_line_style {weight?, taper?, roughness?, ink?, seed?, clear?}` | Craft line polish: stroke weight multiplier, open-path taper, deterministic roughness and ink color override for shape and character line-colored outlines; `clear:true` resets. |
+| `polish_overlap {omega?, damping?, lag?, suffix?, fps?}` | Follow-through/overlap polish for plain scalar rotation tracks (`.rot` suffix by default): deterministic damped-spring resampling with settle tail; clipped/looped/offset/time-scaled tracks are skipped; undoable. |
 
 Every tool validates input with zod and returns either `{ok:true,result}` or
 `{ok:false,error:{code,message,hint,details?}}`. **Read `hint` — it tells you the fix.**

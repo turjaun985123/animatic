@@ -6,6 +6,20 @@
   single-file build) with browser Studio canvas/timeline, 74-tool console,
   Motion NL planner, repo docs and clone/export helpers. Wired as pnpm
   workspace app via root scripts `web:dev`, `web:build`, `web:preview`.
+- Phase 3 (craft polish): new `@animatic/craft` package with deterministic
+  procedural textures (`paper`, `canvas`, `halftone`, `watercolor`, `grunge`,
+  `scanlines`), line polish (`weight`, `taper`, `roughness`, `ink`) and
+  scene-level overlap/follow-through spring resampling of plain scalar
+  rotation tracks (`.rot` suffix, optional lag, bounded settle tail). New tools
+  `set_texture`, `set_line_style`, `polish_overlap` (83 tools). `FrameState`
+  carries a shallow copy of `scene.style`; renderer applies cached textures
+  after grade/grain and before captions (skipped for transparent output, once
+  after deferred grade in the motion-blur path) and line polish to shape and
+  character strokes. Legacy scenes lack craft style keys so all legacy goldens
+  remain byte-identical. New bench cases `skiaDrawCraft`,
+  `craftTextureComposite`, `overlapPolish`; baseline refreshed. Suite: 34 files
+  / 283 tests, coverage 80.56/64.88/80.39/84.13. SVG export still omits craft
+  texture/line fields.
 - Phase 2 (look/light): scene schema **v3** adds optional node `blendMode`,
   `filter` (blur/brightness/contrast/saturate/hueRotate/grayscale/sepia/
   dropShadow), `mask` (rect/ellipse/polygon), shape `fillGradient`

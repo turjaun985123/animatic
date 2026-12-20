@@ -11,7 +11,7 @@ cut are listed explicitly as DEFERRED/FAIL rather than omitted.
 | P0 | Audit, SGS, Look Reel, profile, frozen briefs | **PASS** | `docs/AUDIT_V3.md`, `eval/baseline-v3/`, `bench/results/render-profile.json`, 75 tools, `tests/sgs.test.ts` |
 | P1 | Studio Character v2, renderer looks, determinism fix | **PASS (core scope)** | `packages/character`, `packages/render/src/characterLook.ts`, `tests/character.test.ts`, 77 tools |
 | P2 | Scene v3 look/light (blend/filter/mask/gradient/light/lens) | **PASS (core scope)** | `packages/core/src/schemas.ts`, `packages/render/src/look.ts`, `tests/look.test.ts`, 80 tools; perf target below still FAIL |
-| P3 | Craft package (texture/line/overlap polish) | NOT STARTED | — |
+| P3 | Craft package (texture/line/overlap polish) | **PASS (core scope)** | `packages/craft`, `packages/render/src/craft.ts`, `tests/craft.test.ts`, 83 tools; SVG/visual limitations below |
 | P4 | Acting v2 (16 metrics + micro-performance) | NOT STARTED | — |
 | P5 | Closure + voice adapters | NOT STARTED | — |
 | P6 | Shot grammar + animatic gate | NOT STARTED | — |
@@ -170,12 +170,89 @@ captions (captions stay crisp); SVG export does not implement v3 look/light
 fields; post-FX throughput still misses the ≥3.5× target (0.18× realtime
 sequential) and remains dominated by blur buffer transfer/combine.
 
-## Known issues carried into P3
+## Phase 3 — Craft polish (texture / line / overlap)
 
-- Post-FX stack still dominates frame time (53.9%); ≥3.5× realtime target not
-  met. Next perf work should keep optimizing or move work into the pipeline;
-  bench with a real character+postfx case.
-- SVG export lacks v3 look/light filters, lights, lens and gradient fills.
+Delivered:
+
+- **New package `@animatic/craft`**:
+  - `schemas.ts`: strict zod `TextureSchema` (6 kinds, opacity/strength/scale/
+    seed/blend/color/angle/density), `LineStyleSchema` (weight/taper/roughness/
+    ink/seed), `OverlapOptionsSchema` (omega/damping/lag/suffix/fps) and safe
+    parse helpers used at renderer boundaries.
+  - `textures.ts` + `noise.ts`: deterministic integer-hash noise and procedural
+    RGBA overlays for `paper`, `canvas`, `halftone`, `watercolor`, `grunge` and
+    `scanlines` (seed affects all six; no wall clock or mutable global PRNG),
+    plus deterministic CPU `applyTextureToRaw` across `normal`, `multiply`,
+    `screen`, `overlay` and `soft-light`.
+  - `lines.ts`: taper profile, deterministic vertex-anchored edge roughness and
+    ribbon outline generation for variable-width open strokes.
+  - `overlap.ts`: pure `applyOverlapPolish` second-order damped-spring
+    resampler (4 fixed substeps/frame, optional lag) over plain scalar tracks
+    whose target ends with the requested suffix (default `.rot`), with a
+    bounded settle tail to the authored final key. Clipped, looped, offset and
+    time-scaled tracks are skipped; the input scene is never mutated and
+    provenance is stored in `style.overlap`.
+- **Evaluator/renderer integration** (`packages/core/src/sceneEval.ts`,
+  `packages/render/src/craft.ts`, `canvas.ts`, `characterDraw.ts`,
+  `characterLook.ts`, `drawHelpers.ts`, `ffmpeg.ts`, `rangeCli.ts`):
+  - `FrameState` carries a shallow copy of `scene.style` (optional field; no
+    scene schema version bump — scenes stay v3).
+  - `renderFrameToCanvas` resolves `style.lines` and `style.texture`. Line
+    `weight` scales shape/character stroke widths, `ink` overrides line-colored
+    outlines, `roughness` roughens shape strokes and `taper` ribbons open shape
+    strokes. Textures are cached (bounded to 8 size/spec variants), composited
+    after grade/grain and before screen-space captions, skipped for
+    `transparentBg`, and applied once after deferred grade on the motion-blur
+    stream/range paths.
+  - Legacy scenes/looks without `style.lines`/`style.texture` take the original
+    draw path; **all legacy golden tests remain byte-identical** and no golden
+    hash update was needed.
+- **Tools (83 total):** `set_texture`, `set_line_style` and `polish_overlap` in
+  `packages/agent/src/toolsCraft.ts`, registered on the single-source executor
+  with zod validation, undo snapshots and structured failures (`VALIDATION`,
+  `NO_ROTATION_TRACKS`, `NO_POLISHABLE_TRACKS`). SGS `styleFeatureCount`
+  recognizes texture/lines/overlap style metadata. `docs/SCHEMA.md` and
+  `docs/CAPABILITIES.md` regenerated.
+- **Bench:** added `craftTextureComposite` (480×270 cached paper overlay:
+  150.0 ops/s / 6.666 ms), `skiaDrawCraft` (320×180 paper + line polish:
+  195.1 ops/s / 5.125 ms) and `overlapPolish` (3 rotation tracks, 2 s @ 24 fps:
+  7697.0 ops/s / 0.130 ms) on this 12-core machine; `bench/results/baseline.json`
+  refreshed with the 25% regression tolerance unchanged.
+- **Tests/verification:** new `tests/craft.test.ts` (13 tests) covers schema
+  defaults/validation, all six deterministic texture generators and blend
+  modes, roughness/taper/ribbon determinism, overlap purity/lag/settle/skip
+  behavior, renderer texture equality to CPU compositing, transparent-output
+  skipping, line weight/ink/taper/rough rendering, the deferred-grade
+  motion-blur path, and tool happy/failure/undo paths.
+  - `pnpm typecheck` ✓, `pnpm lint` ✓, `pnpm test:coverage`: **34 files / 283
+    tests passed**; coverage **80.56% statements / 64.88% branches / 80.39%
+    functions / 84.13% lines** (thresholds unchanged 77/60/76/80).
+  - `pnpm audit` ✓ (0 vulnerabilities), `git grep -i docker` empty ✓.
+  - `pnpm gen:schema` idempotent; schema docs list 83 tools.
+
+Honest limitations for P3: texture overlays are screen-space CPU RGBA
+composites (≈6.7 ms per 480×270 frame with a warm cached overlay; not
+re-profiled at 1080×1920, so the P2 ≥3.5× throughput **FAIL** stands);
+roughness/taper apply to shape strokes only (character strokes get weight and
+ink); ink overrides line-colored outlines, not accent strokes; overlap polish
+handles only plain scalar tracks (default `.rot` suffix), skips
+clipped/looped/offset/time-scaled tracks, and replaces authored easing with
+dense per-frame spring keys plus a settle tail that can extend the last key up
+to 1.5 s past the authored end; SVG export omits craft texture/line fields;
+textures and line polish are procedural, not hand-painted artwork.
+
+## Known issues carried into P4
+
+- Post-FX stack still dominates base frame time (53.9% in the P2 profile);
+  the ≥3.5× realtime target is not met. Craft textures add a CPU screen-space
+  composite cost on top (~6.7 ms per 480×270 frame warm). Next perf work should
+  keep optimizing or move work into the pipeline and profile craft at delivery
+  resolution.
+- SVG export lacks v3 look/light filters, lights, lens and gradient fills, and
+  omits craft texture/line fields.
+- Craft scope limits: character line polish supports weight/ink only; overlap
+  polish only rewrites plain scalar rotation tracks and may append a settle
+  tail; texture overlays are screen-space composites (not per-node materials).
 - Lipsync closure 0.53, real-speech corpus, neural aligner adapter, and
   hand-verified Bangla lexicon coverage remain from v3 unless later phases
   address them.

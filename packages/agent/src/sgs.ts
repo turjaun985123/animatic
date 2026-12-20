@@ -140,6 +140,9 @@ function styleFeatureCount(scene: SceneDocument): { count: number; names: string
   if (typeof style["grain"] === "number" && (style["grain"] as number) > 0) names.push("grain");
   if (Array.isArray(style["postfx"]) && (style["postfx"] as unknown[]).length) names.push("postfx");
   if (typeof style["stylePack"] === "string" && style["stylePack"]) names.push("stylePack");
+  if (style["texture"] && typeof style["texture"] === "object") names.push("texture");
+  if (style["lines"] && typeof style["lines"] === "object") names.push("lines");
+  if (style["overlap"] && typeof style["overlap"] === "object") names.push("overlap");
   return { count: names.length, names };
 }
 function nodeFeatureCount(scene: SceneDocument): { features: number; shapes: number; texts: number; particles: number; v3Nodes: number; colors: number } {

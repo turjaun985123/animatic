@@ -6,7 +6,7 @@ import { dirname, join, resolve } from "node:path";
 import { existsSync } from "node:fs";
 import { promisify } from "node:util";
 import { parseScene, renderFrame, type SceneDocument } from "@animatic/core";
-import { renderFrameToCanvas, canvasToRaw, canvasToPng, applyGradeGrain } from "./canvas.js";
+import { renderFrameToCanvas, canvasToRaw, canvasToPng, applyGradeGrain, applyCraftTexture } from "./canvas.js";
 import { applyPostFx, type PostFxStep } from "./postfx.js";
 import { sceneContentHash, frameCacheKey, cacheRead, cacheWrite, fxCacheKey } from "./cache.js";
 import { renderFrameToSvg } from "./svg.js";
@@ -225,7 +225,7 @@ export async function streamFrames(scene: SceneDocument, startFrame: number, fra
     if (blur > 0.001) {
       // 3-tap shutter blend (deterministic subframe accumulation)
       const dt = (blur / fps) / 2;
-      const subs = [t - dt, t, t + dt].map((tt) => renderFrameToCanvas(renderFrame(scene, Math.max(0, tt)), { width, height, lineBoil, frameIndex: f, transparentBg: fx.transparentBg }));
+      const subs = [t - dt, t, t + dt].map((tt) => renderFrameToCanvas(renderFrame(scene, Math.max(0, tt)), { width, height, lineBoil, frameIndex: f, transparentBg: fx.transparentBg, skipCraftTexture: true }));
       canvas = subs[1]!;
       const mctx = canvas.getContext("2d") as unknown as { globalAlpha: number; drawImage(img: unknown, x: number, y: number): void };
       const weights = [0.25, 0, 0.25];
@@ -241,7 +241,10 @@ export async function streamFrames(scene: SceneDocument, startFrame: number, fra
     } else {
       canvas = renderFrameToCanvas(renderFrame(scene, t), { width, height, grade, grain, frameIndex: f, lineBoil, transparentBg: fx.transparentBg });
     }
-    if (blur > 0.001) applyGradeGrain(canvas, width, height, grade, grain, f);
+    if (blur > 0.001) {
+      applyGradeGrain(canvas, width, height, grade, grain, f);
+      applyCraftTexture(canvas, width, height, scene.style, { transparentBg: fx.transparentBg });
+    }
     let raw = canvasToRaw(canvas);
     if (postfx && postfx.length) raw = applyPostFx(raw, width, height, postfx, f);
     if (fx.cacheDir) await cacheWrite(fx.cacheDir, cacheKey, raw);

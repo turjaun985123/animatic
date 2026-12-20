@@ -38,7 +38,8 @@
       "@animatic/batch": ["packages/batch/src/index.ts"],
       "@animatic/localize": ["packages/localize/src/index.ts"],
       "@animatic/farm": ["packages/farm/src/index.ts"],
-      "@animatic/character": ["packages/character/src/index.ts"]
+      "@animatic/character": ["packages/character/src/index.ts"],
+      "@animatic/craft": ["packages/craft/src/index.ts"]
     }
   },
   "include": ["packages/**/src/**/*.ts", "tests/**/*.ts", "tools/**/*.ts", "examples/**/*.ts", "projects/**/*.ts", "vitest.config.ts"],

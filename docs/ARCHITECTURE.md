@@ -16,6 +16,8 @@ of `(scene, t)`. Time is an input, never a side effect.
 | `audio` | procedural seeded music, SFX/foley synthesis, BS.1770 loudness + normalization/ducking, captions (SRT/VTT/ASS) |
 | `physics` | deterministic rigid bodies + verlet ragdoll |
 | `render` | skia-canvas backend, SVG backend, streaming ffmpeg pipeline (raw RGBA → stdin, audio mux), GPU-encode probing with software fallback, Shorts/YouTube presets, parallel range rendering, contact sheets / previews, frame hashing |
+| `character` | Studio Character v2 specs: curated looks, outfits, hair, accessories, hands, face shapes, pure restyling |
+| `craft` | deterministic procedural textures, line polish (weight/taper/roughness/ink) and scene-level rotation overlap/follow-through resampling |
 | `assets` | built-in characters (incl. Bangladeshi presets), mouth art sets, props, backgrounds, style packs, SVG/Lottie importers |
 | `autorig` | raster/flat-SVG auto-rigging, Rig Doctor (RD001–RD013), character sheets, rig DNA format |
 | `acting` | face v3 (25 AUs, 16 emotions, VAD blends), blink model, hand grips, 8-metric acting critic + transactional repair |
@@ -36,17 +38,18 @@ of `(scene, t)`. Time is an input, never a side effect.
 Every front end — CLI, REST/HTTP API, MCP stdio server, planner loop and the
 generated schema/capabilities docs — goes through one place:
 `packages/agent/src/executor.ts` (`createFullExecutor` / `registerAllTools`).
-It registers the base tools, planner tools, v2 tools, audio tools and the 12
-v3 pipeline tools (`packages/agent/src/toolsPipeline.ts`), exposing 74 tools
-total. `registerV2Tools(createExecutor(...))` remains at 56 tools for existing
-v2 callers.
+It registers the base tools, planner tools, v2 tools, audio tools, the 12
+v3 pipeline tools (`packages/agent/src/toolsPipeline.ts`) and the v4 studio
+grade/character/look/craft tools, exposing 83 tools total.
+`registerV2Tools(createExecutor(...))` remains at 56 tools for existing v2
+callers.
 
 ## Data flow
 
 ```mermaid
 flowchart LR
   Brief["Text brief / tool calls"] --> Planner["agent/planner.ts<br/>LLMClient + local planner"]
-  Planner --> Exec["agent/executor.ts<br/>createFullExecutor (74 tools)"]
+  Planner --> Exec["agent/executor.ts<br/>createFullExecutor (83 tools)"]
   Exec --> Tools["agent/tools.ts<br/>zod-validated tool API"]
   Exec --> Pipe["agent/toolsPipeline.ts<br/>v3 craft + pipeline tools"]
   Tools --> Scene["Scene JSON (core/schemas)<br/>+ RFC6902 patches"]

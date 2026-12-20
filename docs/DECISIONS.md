@@ -174,3 +174,29 @@ Ambiguities resolved in the simplest extensible way (per mission instructions).
     `CHANGELOG.md`. Render profile improved from 0.12× to ~0.18× realtime
     (stack ~191→~70 ms/frame) but remains **FAIL** vs the ≥3.5× throughput
     target; this is reported honestly, not hidden by loosening thresholds.
+31. **Craft polish is a separate pure package, additive on scene style.**
+    `@animatic/craft` owns three deterministic primitives: procedural texture
+    overlays (`paper`, `canvas`, `halftone`, `watercolor`, `grunge`, `scanlines`
+    generated from integer hash noise, never wall-clock/PRNG global state),
+    line polish (weight multiplier, open-path taper, deterministic edge
+    roughness, ink color override) and scene-level overlap polish (damped
+    spring resampling of scalar rotation tracks with optional lag). No scene
+    schema version bump: the existing open `scene.style` record stores
+    validated `texture` and `lines` specs; `FrameState` carries a shallow copy
+    of `scene.style` so every render entry point resolves the same craft style
+    without core importing craft. Renderer applies craft lines to shape strokes
+    and character outline/limb strokes (`line.weight` scales widths,
+    `line.ink` overrides line-colored outlines, `roughness` applies to shape
+    strokes and `taper` to open shape strokes), and composites cached texture
+    overlays after grade/grain and before screen-space captions (skipped for
+    transparent-alpha output and applied once after deferred grade on the
+    motion-blur stream path).
+    Legacy scenes lack these style keys, so all legacy goldens stay
+    byte-identical. Overlap polish stores its parameters in `style.overlap`
+    for provenance and never mutates the input scene; it only rewrites plain
+    scalar tracks ending in `.rot` (or the requested suffix) with 2+ keys,
+    integrating a second-order spring and appending a bounded settle tail to
+    the authored final key value.
+    Three tools are added: `set_texture`, `set_line_style`, `polish_overlap`
+    (83 tools total). SVG export still omits craft texture/line fields, logged
+    as a limitation.

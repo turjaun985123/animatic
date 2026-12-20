@@ -175,3 +175,25 @@ Light/lens values can be animated with tracks (`key.light.intensity`,
 `camera.lens.vignette`, etc.). `style_node {id, clear: true}` resets node look
 properties; pass `filter: null`, `mask: null` or `fillGradient: null` to clear
 one field.
+
+## Recipe — Craft polish: texture, line style, overlap (v4 P3)
+
+```
+add_character {id: "hero", look: "rafi-student", x: 200, y: 300}
+add_action {character: "hero", action: "wave", at: 0.2}
+set_texture {kind: "paper", opacity: 0.35, strength: 0.55, seed: 7, blend: "multiply"}
+set_line_style {weight: 1.35, taper: 0.45, roughness: 1.4, ink: "#1f2937", seed: 3}
+polish_overlap {omega: 14, damping: 0.45, lag: 0.04}
+render_preview
+```
+
+Textures (`paper, canvas, halftone, watercolor, grunge, scanlines`) composite
+over the graded frame under screen-space captions and are skipped for
+transparent output; `set_texture {clear: true}` and `set_line_style {clear: true}`
+reset. Line polish scales stroke widths and overrides line-colored outlines;
+roughness applies to shape strokes and taper to open shape strokes. Overlap
+polish rewrites plain scalar tracks whose target ends with `.rot` (choose another
+`suffix` if needed), adds a damped settle tail back to the authored final pose,
+and skips clipped/looped/offset/time-scaled tracks; `undo` reverts it. Direct
+API: `@animatic/craft` (`generateTexture`, `applyTextureToRaw`,
+`roughenPolyline`, `ribbonOutline`, `applyOverlapPolish`).

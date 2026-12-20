@@ -1,11 +1,16 @@
 import { Canvas, Image } from "skia-canvas";
 import { colorToCss, type FrameState, type FrameNode, type Mat3 } from "@animatic/core";
+import { ribbonOutline, roughenPolyline } from "@animatic/craft";
 
 import type { SkiaCtx } from "./skiaTypes.js";
 import { pathFromPoints } from "./drawHelpers.js";
 import { drawCharacter } from "./characterDraw.js";
 import { applyGradeGrain, GRADE_PRESETS } from "./postfx.js";
 import { applyLensEffects, applyNodeAppearance, applyNodeMask, backgroundGradient, drawLights, shapeFillStyle } from "./look.js";
+import {
+  applyCraftTexture, craftInk, craftWidth, getCraftLineStyle, hasCraftLineEffect,
+  resolveCraftLineStyle, setCraftLineStyle,
+} from "./craft.js";
 export { applyGradeGrain, GRADE_PRESETS };
 export type { GradePreset } from "./postfx.js";
 const imageCache = new Map<string, unknown>();
@@ -19,7 +24,7 @@ function loadImage(src: string): unknown | null {
     return img;
   } catch { return null; }
 }
-export interface RenderCanvasOptions { width?: number; height?: number; guides?: boolean; grade?: string; grain?: number; frameIndex?: number; lineBoil?: number; transparentBg?: boolean }
+export interface RenderCanvasOptions { width?: number; height?: number; guides?: boolean; grade?: string; grain?: number; frameIndex?: number; lineBoil?: number; transparentBg?: boolean; /** Caller will composite the craft texture after deferred grade/grain (motion-blur path). */ skipCraftTexture?: boolean }
 let boilCtx = { amount: 0, frame: 0 };
 function boilOffset(i: number): { x: number; y: number } {
   if (boilCtx.amount <= 0) return { x: 0, y: 0 };
@@ -45,6 +50,8 @@ export function renderFrameToCanvas(fs: FrameState, opts: RenderCanvasOptions = 
   const v = fs.view;
   const viewScaled: Mat3 = [v[0] * sx, v[1] * sy, v[2] * sx, v[3] * sy, v[4] * sx, v[5] * sy];
   ctx.setTransform(viewScaled[0], viewScaled[1], viewScaled[2], viewScaled[3], viewScaled[4], viewScaled[5]);
+  const prevLineStyle = setCraftLineStyle(resolveCraftLineStyle(fs.style));
+  try {
   for (const node of fs.nodes) {
     if (!node.visible) continue;
     ctx.save();
@@ -143,6 +150,9 @@ export function renderFrameToCanvas(fs: FrameState, opts: RenderCanvasOptions = 
     }
     ctx.restore();
   }
+  } finally {
+    setCraftLineStyle(prevLineStyle);
+  }
   ctx.restore();
   // v3 lighting + camera lens effects (screen space, before overlays/grade)
   drawLights(ctx, fs, outW, outH);
@@ -163,6 +173,8 @@ export function renderFrameToCanvas(fs: FrameState, opts: RenderCanvasOptions = 
     ctx.restore();
   }
   applyGradeGrain(canvas, outW, outH, opts.grade, opts.grain, opts.frameIndex ?? Math.round(fs.t * fs.fps));
+  // v4 craft texture overlay: after grade/grain, before screen-space captions
+  if (!opts.skipCraftTexture) applyCraftTexture(canvas, outW, outH, fs.style, { transparentBg: opts.transparentBg });
   // screen-space captions (always visible regardless of camera): dark bar + text
   for (const node of fs.nodes) {
     if (node.type !== "text" || !node.screenSpace || !node.visible || !node.text) continue;
@@ -200,15 +212,44 @@ function drawShapePath(ctx: SkiaCtx, node: FrameNode): void {
   });
   ctx.lineCap = "round"; ctx.lineJoin = "round";
   const closed = shape.kind === "polygon" || shape.kind === "rect" || shape.kind === "ellipse" || shape.kind === "path";
+  const craft = getCraftLineStyle();
+  const polished = hasCraftLineEffect(craft);
+  // Fill always uses the unpolished geometry.
   pathFromPoints(ctx, pts, closed);
   if ((shape.fill || shape.fillGradient) && closed) { ctx.fillStyle = shapeFillStyle(ctx, shape, node); ctx.fill(); }
   const strokeColor = shape.stroke ?? (shape.kind === "polyline" || shape.kind === "line" ? shape.fill : undefined);
-  if (strokeColor) {
+  if (!strokeColor) return;
+  if (!polished) {
     ctx.strokeStyle = colorToCss(strokeColor, node.opacity);
     ctx.lineWidth = shape.strokeWidth ?? 3;
     ctx.stroke();
+    return;
   }
+  const style = craft!;
+  const baseWidth = shape.strokeWidth ?? 3;
+  const width = craftWidth(baseWidth);
+  const cssColor = colorToCss(craftInk(strokeColor), node.opacity);
+  let strokePts = style.roughness > 0 ? roughenPolyline(pts, style, closed) : pts;
+  if (style.taper > 0 && !closed) {
+    const ribbon = ribbonOutline(strokePts, width, style.taper);
+    if (ribbon.length >= 3) {
+      pathFromPoints(ctx, ribbon, true);
+      ctx.fillStyle = cssColor;
+      ctx.fill();
+      return;
+    }
+  }
+  if (style.roughness > 0) {
+    pathFromPoints(ctx, strokePts, closed);
+  } else {
+    strokePts = pts;
+    pathFromPoints(ctx, strokePts, closed);
+  }
+  ctx.strokeStyle = cssColor;
+  ctx.lineWidth = width;
+  ctx.stroke();
 }
+export { applyCraftTexture };
 export function canvasToPng(canvas: Canvas): Buffer { return canvas.toBufferSync("png") as Buffer; }
 /** Decode an image file/buffer to raw RGBA pixels (for auto-rig ingest). */
 export async function decodeImageToPixels(src: Buffer | string): Promise<{ width: number; height: number; data: Uint8ClampedArray }> {

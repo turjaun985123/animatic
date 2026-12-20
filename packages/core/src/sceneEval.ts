@@ -44,6 +44,8 @@ export interface FrameState {
   channels: Record<string, TrackValue>;
   lights: FrameLight[];
   lens: FrameLens;
+  /** Shallow copy of scene.style so render entry points resolve craft/look style without core importing render packages. */
+  style?: Record<string, unknown>;
 }
 export type ChannelMap = Map<string, TrackValue>;
 /** Action-unit-lite facial channels (v2): `<char>.<au>` scalar tracks. */
@@ -600,6 +602,7 @@ export function renderFrame(scene: SceneDocument, t: number): FrameState {
     },
     nodes, overlay, channels: Object.fromEntries(map),
     lights, lens,
+    style: { ...scene.style },
   };
 }
 export function screenPoint(fs: FrameState, p: Vec2): Vec2 { return applyMat(fs.view, p); }
