@@ -197,3 +197,46 @@ polish rewrites plain scalar tracks whose target ends with `.rot` (choose anothe
 and skips clipped/looped/offset/time-scaled tracks; `undo` reverts it. Direct
 API: `@animatic/craft` (`generateTexture`, `applyTextureToRaw`,
 `roughenPolyline`, `ribbonOutline`, `applyOverlapPolish`).
+
+## Recipe — Part-Kit Character Studio & 2.5D multiplane scene (v4 extension)
+
+```
+list_part_catalog {}
+create_part_scene {
+  backdrop: "dhaka-riverfront", angle: "eye-level", aspect: "16:9", seed: 17,
+  title: "ঢাকার সকাল · 2.5D", subtitle: "Part-Kit Character Studio",
+  cast: [
+    {id: "h", template: "haripada-babu-pro", x: 360, depth: 120, headYaw: -0.2},
+    {id: "a", template: "ayesha-sari-pro", x: 640, depth: 0},
+    {id: "r", template: "rafi-street-student", x: 920, depth: -110, headYaw: 0.25}
+  ],
+  lines: [{who: "h", text: "সুপ্রভাত, ঢাকা!"}]
+}
+render_preview
+```
+
+Build or restyle individual characters and move them through depth or camera
+angles:
+
+```
+add_part_character {id: "hero", template: "nusrat-artist-coral", x: 420, y: 560, depth: 60, hand: {poseR: "peace"}, leg: {footStyle: "sneaker"}}
+edit_character_parts {character: "hero", head: {shape: "heart", hairStyle: "ponytail"}, mouth: {set: "vis15", style: "soft"}}
+set_scene_angle {angle: "three-quarter-left", turnHeads: true}
+animate_depth_move {character: "hero", toX: 700, toDepth: -80, duration: 3.2}
+set_head_angle {character: "hero", yaw: 0.6, pitch: 0.1, at: 3.4, duration: 0.5}
+render_preview
+```
+
+Scene angles (`eye-level`, `three-quarter-left/right`, `side-profile`,
+`low-angle`, `high-angle`, `birds-eye`, `worms-eye`, `dutch-tilt`,
+`over-the-shoulder`, `diagonal-raking`, `intimate-closeup`) set camera
+yaw/pitch/zoom/rot and enable `depth25d` back-to-front plane sorting; depth
+values are world px (`>0` farther/smaller, `<0` closer/larger). Backdrops:
+`dhaka-riverfront`, `stage-night`, `studio-office`, `market-alley`. Cast
+templates come from `CHARACTER_TEMPLATES` (12 part-built characters with
+explicit head/mouth/hand/leg specs); unknown templates/speakers are rejected.
+Direct API: `@animatic/character` (`buildPartCharacter`, `customizePartCharacter`,
+`CHARACTER_TEMPLATES`), `@animatic/core` (`projectMatrix25D`,
+`depthPerspectiveScale`), `@animatic/motion` (`SCENE_ANGLE_PRESETS`,
+`applySceneAngle`, `moveDepthTracks`, `headTurnTracks`), `@animatic/templates`
+(`buildScene25D`). See `docs/PARTKIT_AND_2_5D.md`.

@@ -4732,3 +4732,899 @@ Type: union
   }
 }
 ```
+
+### `list_part_catalog`
+
+| Field | Type | Required |
+|---|---|---|
+
+```json
+{
+  "type": "object",
+  "properties": {}
+}
+```
+
+### `add_part_character`
+
+| Field | Type | Required |
+|---|---|---|
+| id | string | yes |
+| template | string | no |
+| spec | object | no |
+| x | number | no |
+| y | number | no |
+| depth | number | no |
+| flipX | boolean | no |
+| head | object | no |
+| mouth | object | no |
+| hand | object | no |
+| leg | object | no |
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "template": {
+      "type": "string",
+      "minLength": 1
+    },
+    "spec": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "default": "humanoid",
+          "type": "string",
+          "minLength": 1
+        },
+        "height": {
+          "type": "number",
+          "minimum": 40,
+          "maximum": 2000
+        },
+        "outfit": {
+          "type": "string",
+          "enum": [
+            "shirt",
+            "kurta",
+            "panjabi",
+            "sari",
+            "robe",
+            "jacket",
+            "hoodie",
+            "dress"
+          ]
+        },
+        "accessories": {
+          "maxItems": 12,
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "palette": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "head": {
+          "type": "object",
+          "properties": {
+            "shape": {
+              "type": "string",
+              "enum": [
+                "round",
+                "oval",
+                "square",
+                "heart",
+                "pear",
+                "chibi",
+                "broad"
+              ]
+            },
+            "size": {
+              "type": "number",
+              "minimum": 0.65,
+              "maximum": 1.7
+            },
+            "jawWidth": {
+              "type": "number",
+              "minimum": 0.7,
+              "maximum": 1.35
+            },
+            "cheek": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "nose": {
+              "type": "string",
+              "enum": [
+                "button",
+                "bridge",
+                "hook",
+                "soft",
+                "broad",
+                "small"
+              ]
+            },
+            "ears": {
+              "type": "string",
+              "enum": [
+                "round",
+                "small",
+                "pointed",
+                "none"
+              ]
+            },
+            "hairStyle": {
+              "type": "string",
+              "enum": [
+                "side",
+                "tuft",
+                "ponytail",
+                "bald",
+                "hood",
+                "bun",
+                "curly",
+                "long",
+                "cap",
+                "braid",
+                "curtain",
+                "fringe"
+              ]
+            },
+            "hairVolume": {
+              "type": "number",
+              "minimum": 0.75,
+              "maximum": 1.55
+            },
+            "eyeStyle": {
+              "type": "string",
+              "enum": [
+                "dot",
+                "oval"
+              ]
+            },
+            "ageLines": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "mouth": {
+          "type": "object",
+          "properties": {
+            "set": {
+              "type": "string",
+              "enum": [
+                "vis9",
+                "vis15"
+              ]
+            },
+            "style": {
+              "type": "string",
+              "enum": [
+                "classic",
+                "soft",
+                "wide",
+                "pout",
+                "bold",
+                "thin"
+              ]
+            },
+            "width": {
+              "type": "number",
+              "minimum": 0.7,
+              "maximum": 1.5
+            },
+            "thickness": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "corner": {
+              "type": "string",
+              "enum": [
+                "neutral",
+                "smile",
+                "smirk",
+                "frown"
+              ]
+            },
+            "lipColor": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$"
+            }
+          },
+          "additionalProperties": false
+        },
+        "hand": {
+          "type": "object",
+          "properties": {
+            "variant": {
+              "type": "string",
+              "enum": [
+                "five",
+                "mitten"
+              ]
+            },
+            "pose": {
+              "type": "string",
+              "enum": [
+                "fist",
+                "open",
+                "point",
+                "pinch",
+                "grip",
+                "thumbsUp",
+                "peace",
+                "relaxed"
+              ]
+            },
+            "poseL": {
+              "type": "string",
+              "enum": [
+                "fist",
+                "open",
+                "point",
+                "pinch",
+                "grip",
+                "thumbsUp",
+                "peace",
+                "relaxed"
+              ]
+            },
+            "poseR": {
+              "type": "string",
+              "enum": [
+                "fist",
+                "open",
+                "point",
+                "pinch",
+                "grip",
+                "thumbsUp",
+                "peace",
+                "relaxed"
+              ]
+            },
+            "fingerLength": {
+              "type": "number",
+              "minimum": 0.7,
+              "maximum": 1.5
+            },
+            "palmWidth": {
+              "type": "number",
+              "minimum": 0.8,
+              "maximum": 1.4
+            },
+            "cuff": {
+              "type": "string",
+              "enum": [
+                "none",
+                "rolled",
+                "buttoned",
+                "wristband",
+                "cuff"
+              ]
+            },
+            "sleeve": {
+              "type": "string",
+       
+```
+
+### `edit_character_parts`
+
+| Field | Type | Required |
+|---|---|---|
+| character | string | yes |
+| head | object | no |
+| mouth | object | no |
+| hand | object | no |
+| leg | object | no |
+| outfit | string | no |
+| accessories | array | no |
+| palette | object | no |
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "character": {
+      "type": "string",
+      "minLength": 1
+    },
+    "head": {
+      "type": "object",
+      "properties": {
+        "shape": {
+          "type": "string",
+          "enum": [
+            "round",
+            "oval",
+            "square",
+            "heart",
+            "pear",
+            "chibi",
+            "broad"
+          ]
+        },
+        "size": {
+          "type": "number",
+          "minimum": 0.65,
+          "maximum": 1.7
+        },
+        "jawWidth": {
+          "type": "number",
+          "minimum": 0.7,
+          "maximum": 1.35
+        },
+        "cheek": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "nose": {
+          "type": "string",
+          "enum": [
+            "button",
+            "bridge",
+            "hook",
+            "soft",
+            "broad",
+            "small"
+          ]
+        },
+        "ears": {
+          "type": "string",
+          "enum": [
+            "round",
+            "small",
+            "pointed",
+            "none"
+          ]
+        },
+        "hairStyle": {
+          "type": "string",
+          "enum": [
+            "side",
+            "tuft",
+            "ponytail",
+            "bald",
+            "hood",
+            "bun",
+            "curly",
+            "long",
+            "cap",
+            "braid",
+            "curtain",
+            "fringe"
+          ]
+        },
+        "hairVolume": {
+          "type": "number",
+          "minimum": 0.75,
+          "maximum": 1.55
+        },
+        "eyeStyle": {
+          "type": "string",
+          "enum": [
+            "dot",
+            "oval"
+          ]
+        },
+        "ageLines": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "mouth": {
+      "type": "object",
+      "properties": {
+        "set": {
+          "type": "string",
+          "enum": [
+            "vis9",
+            "vis15"
+          ]
+        },
+        "style": {
+          "type": "string",
+          "enum": [
+            "classic",
+            "soft",
+            "wide",
+            "pout",
+            "bold",
+            "thin"
+          ]
+        },
+        "width": {
+          "type": "number",
+          "minimum": 0.7,
+          "maximum": 1.5
+        },
+        "thickness": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "corner": {
+          "type": "string",
+          "enum": [
+            "neutral",
+            "smile",
+            "smirk",
+            "frown"
+          ]
+        },
+        "lipColor": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "hand": {
+      "type": "object",
+      "properties": {
+        "variant": {
+          "type": "string",
+          "enum": [
+            "five",
+            "mitten"
+          ]
+        },
+        "pose": {
+          "type": "string",
+          "enum": [
+            "fist",
+            "open",
+            "point",
+            "pinch",
+            "grip",
+            "thumbsUp",
+            "peace",
+            "relaxed"
+          ]
+        },
+        "poseL": {
+          "type": "string",
+          "enum": [
+            "fist",
+            "open",
+            "point",
+            "pinch",
+            "grip",
+            "thumbsUp",
+            "peace",
+            "relaxed"
+          ]
+        },
+        "poseR": {
+          "type": "string",
+          "enum": [
+            "fist",
+            "open",
+            "point",
+            "pinch",
+            "grip",
+            "thumbsUp",
+            "peace",
+            "relaxed"
+          ]
+        },
+        "fingerLength": {
+          "type": "number",
+          "minimum": 0.7,
+          "maximum": 1.5
+        },
+        "palmWidth": {
+          "type": "number",
+          "minimum": 0.8,
+          "maximum": 1.4
+        },
+        "cuff": {
+          "type": "string",
+          "enum": [
+            "none",
+            "rolled",
+            "buttoned",
+            "wristband",
+            "cuff"
+          ]
+        },
+        "sleeve": {
+          "type": "string",
+          "enum": [
+            "short",
+            "threeQuarter",
+            "long"
+          ]
+        },
+        "gloves": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "leg": {
+      "type": "object",
+      "properties": {
+        "footStyle": {
+          "type": "string",
+          "enum": [
+            "shoe",
+            "sneaker",
+            "boot",
+            "sandal",
+            "loafer",
+            "barefoot"
+          ]
+        },
+        "stance": {
+          "type": "string",
+          "enum": [
+            "neutral",
+            "wide",
+            "narrow"
+          ]
+        },
+        "legScale": {
+          "type": "number",
+          "minimum": 0.78,
+          "maximum": 1.3
+        },
+        "footScale": {
+          "type": "number",
+          "minimum": 0.8,
+          "maximum": 1.4
+        },
+        "trouserFit": {
+          "type": "string",
+          "enum": [
+            "slim",
+            "regular",
+            "loose",
+            "cuffed"
+          ]
+        },
+        "crease": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "outfit": {
+      "type": "string"
+    },
+    "accessories": {
+      "maxItems": 12,
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "palette": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^(#[0-9a-fA-F]{3,8}|rgba?\\([\\d.,\\s%]+\\))$"
+      }
+    }
+  },
+  "required": [
+    "character"
+  ]
+}
+```
+
+### `set_scene_angle`
+
+| Field | Type | Required |
+|---|---|---|
+| angle | string | yes |
+| zoom | number | no |
+| yaw | number | no |
+| pitch | number | no |
+| focal | number | no |
+| turnHeads | boolean | no |
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "angle": {
+      "type": "string",
+      "minLength": 1
+    },
+    "zoom": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "yaw": {
+      "type": "number"
+    },
+    "pitch": {
+      "type": "number"
+    },
+    "focal": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "turnHeads": {
+      "default": true,
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "angle"
+  ]
+}
+```
+
+### `animate_depth_move`
+
+| Field | Type | Required |
+|---|---|---|
+| character | string | yes |
+| toX | number | yes |
+| toDepth | number | yes |
+| fromX | number | no |
+| fromDepth | number | no |
+| at | number | no |
+| duration | number | no |
+| withWalkCycle | boolean | no |
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "character": {
+      "type": "string",
+      "minLength": 1
+    },
+    "toX": {
+      "type": "number"
+    },
+    "toDepth": {
+      "type": "number",
+      "minimum": -1200,
+      "maximum": 4000
+    },
+    "fromX": {
+      "type": "number"
+    },
+    "fromDepth": {
+      "type": "number",
+      "minimum": -1200,
+      "maximum": 4000
+    },
+    "at": {
+      "default": 0,
+      "type": "number",
+      "minimum": 0
+    },
+    "duration": {
+      "default": 3,
+      "type": "number",
+      "minimum": 0.2
+    },
+    "withWalkCycle": {
+      "default": true,
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "character",
+    "toX",
+    "toDepth"
+  ]
+}
+```
+
+### `set_head_angle`
+
+| Field | Type | Required |
+|---|---|---|
+| character | string | yes |
+| yaw | number | yes |
+| pitch | number | no |
+| fromYaw | number | no |
+| at | number | no |
+| duration | number | no |
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "character": {
+      "type": "string",
+      "minLength": 1
+    },
+    "yaw": {
+      "type": "number",
+      "minimum": -1,
+      "maximum": 1
+    },
+    "pitch": {
+      "default": 0,
+      "type": "number",
+      "minimum": -1,
+      "maximum": 1
+    },
+    "fromYaw": {
+      "type": "number",
+      "minimum": -1,
+      "maximum": 1
+    },
+    "at": {
+      "default": 0,
+      "type": "number",
+      "minimum": 0
+    },
+    "duration": {
+      "default": 0.6,
+      "type": "number",
+      "minimum": 0.05
+    }
+  },
+  "required": [
+    "character",
+    "yaw"
+  ]
+}
+```
+
+### `create_part_scene`
+
+| Field | Type | Required |
+|---|---|---|
+| name | string | no |
+| backdrop | string | no |
+| angle | string | no |
+| aspect | string | no |
+| title | string | no |
+| subtitle | string | no |
+| duration | number | no |
+| seed | number | string | no |
+| cast | array | no |
+| lines | array | no |
+| replace | boolean | no |
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string"
+    },
+    "backdrop": {
+      "type": "string",
+      "enum": [
+        "dhaka-riverfront",
+        "stage-night",
+        "studio-office",
+        "market-alley"
+      ]
+    },
+    "angle": {
+      "type": "string"
+    },
+    "aspect": {
+      "type": "string",
+      "enum": [
+        "16:9",
+        "9:16"
+      ]
+    },
+    "title": {
+      "type": "string"
+    },
+    "subtitle": {
+      "type": "string"
+    },
+    "duration": {
+      "type": "number",
+      "minimum": 1
+    },
+    "seed": {
+      "type": [
+        "number",
+        "string"
+      ]
+    },
+    "cast": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "template": {
+            "type": "string"
+          },
+          "x": {
+            "type": "number"
+          },
+          "y": {
+            "type": "number"
+          },
+          "depth": {
+            "type": "number"
+          },
+          "flipX": {
+            "type": "boolean"
+          },
+          "headYaw": {
+            "type": "number"
+          },
+          "height": {
+            "type": "number"
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "type": "string"
+                },
+                "at": {
+                  "type": "number"
+                },
+                "duration": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            }
+          }
+        },
+        "required": [
+          "id",
+          "template"
+        ]
+      }
+    },
+    "lines": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "who": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "who",
+          "text"
+        ]
+      }
+    },
+    "replace": {
+      "default": true,
+      "type": "boolean"
+    }
+  }
+}
+```

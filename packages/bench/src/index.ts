@@ -3,9 +3,9 @@ import { cubicBezier, EASINGS, type SceneDocument } from "@animatic/core";
 import { fft as coreFft } from "@animatic/lipsync";
 import { solveTwoBoneIK } from "@animatic/rig";
 import { stepSpringChain, initSpringChain } from "@animatic/core";
-import { parseScene, renderFrame, SceneBuilder, scalarTrack } from "@animatic/core";
+import { parseScene, renderFrame, SceneBuilder, scalarTrack, projectMatrix25D, type Mat3 } from "@animatic/core";
 import { applyPostFx, renderFrameToCanvas, canvasToRaw } from "@animatic/render";
-import { buildStudioLook } from "@animatic/character";
+import { buildStudioLook, buildCharacterFromTemplate } from "@animatic/character";
 import { applyOverlapPolish, applyTextureToRaw, generateTexture, TextureSchema, LineStyleSchema } from "@animatic/craft";
 
 export interface BenchResult { name: string; kind: "micro" | "macro"; opsPerSec: number; msPerOp: number; detail?: string }
@@ -156,6 +156,51 @@ export function microBenchmarks(scale = 1): BenchResult[] {
     let sink = 0;
     const r = timeIt(() => { const res = applyOverlapPolish(scene, { omega: 14, damping: 0.45, lag: 0.04 }); sink += res.keys; }, iters);
     out.push({ name: "overlapPolish", kind: "micro", ...r, detail: `${iters} scenes 3 rotation tracks sink=${sink}` });
+  }
+  // 2.5D projection (Main Repo Extensions): 8 depth layers projected per iteration.
+  {
+    const m: Mat3 = [1, 0, 0, 1, 320, 180];
+    const iters = Math.max(500, Math.round(120000 * s));
+    let sink = 0;
+    const r = timeIt(() => {
+      for (let i = 0; i < 8; i++) {
+        const p = projectMatrix25D(m, { depth: (i - 4) * 120, yaw: 0.22, pitch: 0.08, camX: 320, camY: 180 });
+        sink += p[4]!;
+      }
+    }, iters);
+    out.push({ name: "projectMatrix25D", kind: "micro", ...r, detail: `8 depth layers/op sink=${sink.toFixed(0)}` });
+  }
+  // 2.5D scene evaluation: depth-sorted multiplane nodes + yaw/pitch camera.
+  {
+    const scene = parseScene({
+      version: 3, name: "bench-25d", seed: 4,
+      settings: { width: 640, height: 360, fps: 30, background: { color: "#e2e8f0" } },
+      nodes: [
+        { id: "cam", type: "camera", zoom: 1, yaw: 0.25, pitch: 0.1 },
+        { id: "sky", type: "group", depth: 900, children: [
+          { id: "sky-card", type: "shape", transform: { x: 0, y: 0 }, shape: { kind: "rect", points: [[-200, -120], [840, -120], [840, 520], [-200, 520]], fill: "#93c5fd" } },
+        ] },
+        ...([120, 40, 0, -60, -140].map((d, i) => ({
+          id: `card-${i}`, type: "shape", depth: d, transform: { x: 120 + i * 100, y: 200 + (i % 2) * 30 },
+          shape: { kind: "rect", points: [[0, 0], [70, 0], [70, 90], [0, 90]], fill: ["#f97316", "#22c55e", "#3b82f6", "#a855f7", "#ef4444"][i]! },
+        }))),
+      ],
+    });
+    const iters = Math.max(5, Math.round(120 * s));
+    let sink = 0;
+    const r = timeIt(() => { const fs = renderFrame(scene, 0.5); sink += fs.nodes.length; }, iters);
+    out.push({ name: "scene25dEval", kind: "micro", ...r, detail: `nodes=${sink} depth+yaw+pitch` });
+  }
+  // Part-Kit character render: part-built rig + parts on Skia at 640x360.
+  {
+    const def = buildCharacterFromTemplate("haripada-babu-pro");
+    const scene = SceneBuilder.create({ width: 640, height: 360, fps: 30, background: "#e2e8f0", duration: 2 })
+      .character("hero", def, { x: 320, y: 340 })
+      .build();
+    const fs = renderFrame(scene, 0.4);
+    const iters = Math.max(5, Math.round(50 * s));
+    const r = timeIt(() => { canvasToRaw(renderFrameToCanvas(fs, { width: 640, height: 360 })); }, iters);
+    out.push({ name: "skiaDrawPartKit", kind: "micro", ...r, detail: `${iters} frames 640x360 part-kit character` });
   }
   return out;
 }

@@ -24,3 +24,4 @@ export * from "./sgs.js";
 export * from "./toolsStudioGrade.js";
 export * from "./toolsCharacter.js";
 export * from "./toolsCraft.js";
+export * from "./toolsPartStudio.js";

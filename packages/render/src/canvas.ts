@@ -187,10 +187,14 @@ export function renderFrameToCanvas(fs: FrameState, opts: RenderCanvasOptions = 
     ctx.textBaseline = "alphabetic";
     const tx = node.decomposed.x * scaleX, ty = node.decomposed.y * scaleY;
     try {
-      const w = ctx.measureText(node.text).width;
-      const bx = ctx.textAlign === "center" ? tx - w / 2 : ctx.textAlign === "right" ? tx - w : tx;
-      ctx.fillStyle = "rgba(0,0,0,0.55)";
-      ctx.fillRect(bx - 18 * scaleX, ty - fontPx - 10 * scaleY, w + 36 * scaleX, fontPx + 24 * scaleY);
+      // Center-aligned screen-space text is a caption and gets a dark backing plate;
+      // left/right-aligned screen-space text (titles, credits) stays unplated.
+      if ((node.align ?? "center") === "center") {
+        const w = ctx.measureText(node.text).width;
+        const bx = ctx.textAlign === "center" ? tx - w / 2 : ctx.textAlign === "right" ? tx - w : tx;
+        ctx.fillStyle = "rgba(0,0,0,0.55)";
+        ctx.fillRect(bx - 18 * scaleX, ty - fontPx - 10 * scaleY, w + 36 * scaleX, fontPx + 24 * scaleY);
+      }
     } catch { /* measureText unavailable: draw text only */ }
     ctx.fillStyle = colorToCss(node.fill ?? "#ffffff");
     ctx.fillText(node.text, tx, ty);

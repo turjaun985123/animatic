@@ -31,12 +31,12 @@ const PIPELINE_TOOLS = [
 ];
 
 describe("full executor + v3 pipeline agent tools", () => {
-  it("createFullExecutor exposes the complete 83-tool surface and matches registerAllTools", async () => {
+  it("createFullExecutor exposes the complete 90-tool surface and matches registerAllTools", async () => {
     const workDir = await mkdtemp(join(tmpdir(), "animatic-full-exec-"));
     const full = createFullExecutor(workDir);
     const assembled = registerAllTools(createExecutor(workDir));
-    expect(full.tools.size).toBe(83);
-    expect(assembled.tools.size).toBe(83);
+    expect(full.tools.size).toBe(90);
+    expect(assembled.tools.size).toBe(90);
     const names = [...full.tools.keys()].sort();
     expect(names).toEqual([...assembled.tools.keys()].sort());
     for (const name of PIPELINE_TOOLS) expect(names).toContain(name);

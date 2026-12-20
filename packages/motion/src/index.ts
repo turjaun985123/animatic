@@ -18,3 +18,5 @@ export * from "./edit.js";
 export * from "./graph.js";
 export * from "./camera2.js";
 export * from "./textFx.js";
+export * from "./sceneAngles.js";
+export * from "./depthMotion.js";

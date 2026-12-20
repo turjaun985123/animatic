@@ -1,7 +1,7 @@
 # Animatic — Agent Guide
 
 Written for an LLM agent (possibly without vision). Everything you need to go
-from a text brief to a finished MP4 using only the tool API. The same 83 tools
+from a text brief to a finished MP4 using only the tool API. The same 90 tools
 are exposed over MCP (stdio), the CLI, the HTTP API and in-process via
 `createFullExecutor` / `registerAllTools` (single source of truth). Full
 generated tool list: [CAPABILITIES.md](CAPABILITIES.md); schemas:
@@ -64,6 +64,18 @@ fix from suggested patches → `render_final`. Never render final with lint erro
 | `set_texture {kind?, opacity?, strength?, scale?, seed?, blend?, color?, angle?, density?, clear?}` | Deterministic procedural texture overlay (`paper`, `canvas`, `halftone`, `watercolor`, `grunge`, `scanlines`) composited after grade/grain under captions; skipped for transparent output; `clear:true` removes it. |
 | `set_line_style {weight?, taper?, roughness?, ink?, seed?, clear?}` | Craft line polish: stroke weight multiplier, open-path taper, deterministic roughness and ink color override for shape and character line-colored outlines; `clear:true` resets. |
 | `polish_overlap {omega?, damping?, lag?, suffix?, fps?}` | Follow-through/overlap polish for plain scalar rotation tracks (`.rot` suffix by default): deterministic damped-spring resampling with settle tail; clipped/looped/offset/time-scaled tracks are skipped; undoable. |
+
+## Part-Kit Character Studio & 2.5D tools
+
+| Tool | Purpose |
+|---|---|
+| `list_part_catalog {}` | Catalog of Part-Kit enums (7 head shapes, 6 noses, mouth/viseme styles, 8 hand poses, cuffs/sleeves, 6 shoe styles, trouser fits, hair/outfits), 12 `CHARACTER_TEMPLATES` with full part specs, 12 scene-angle presets and 4 2.5D backdrops. |
+| `add_part_character {id, template?, spec?, x?, y?, depth?, flipX?, head?, mouth?, hand?, leg?}` | Add a deeply customizable Part-Kit character from one of the 12 templates with head/mouth/hand/leg overrides and optional 2.5D depth. |
+| `edit_character_parts {character, head?, mouth?, hand?, leg?, outfit?, accessories?, palette?}` | Restyle head/mouth/hand/leg/outfit/accessories/palette on an existing character, preserving its id, transform and tracks. |
+| `set_scene_angle {angle, zoom?, yaw?, pitch?, focal?, turnHeads?}` | Apply one of 12 scene/camera angle presets (eye-level, three-quarter, side-profile, low/high angle, birds/worms-eye, dutch tilt, over-the-shoulder, diagonal raking, intimate closeup) with optional head turns. |
+| `animate_depth_move {character, toX, toDepth, fromX?, fromDepth?, at?, duration?, withWalkCycle?}` | Animate a character through 2.5D depth (x/y/depth perspective tracks + synchronized no-slide walk cycle). |
+| `set_head_angle {character, yaw, pitch?, fromYaw?, at?, duration?}` | Animate a 2.5D head yaw/pitch turn (0 = front, ±1 = profile, pitch -1…+1). |
+| `create_part_scene {name?, backdrop?, angle?, aspect?, title?, subtitle?, duration?, seed?, cast?, lines?, replace?}` | One-call multiplane 2.5D scene: 4 depth-layered backdrops, Part-Kit cast, lip-synced dialogue, subtitles and angle presets. Validates templates/speakers/duplicate ids strictly. |
 
 Every tool validates input with zod and returns either `{ok:true,result}` or
 `{ok:false,error:{code,message,hint,details?}}`. **Read `hint` — it tells you the fix.**

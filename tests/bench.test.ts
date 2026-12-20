@@ -18,6 +18,9 @@ describe("benchmark harness", () => {
     expect(results.map((r) => r.name)).toContain("skiaDrawCraft");
     expect(results.map((r) => r.name)).toContain("craftTextureComposite");
     expect(results.map((r) => r.name)).toContain("overlapPolish");
+    expect(results.map((r) => r.name)).toContain("projectMatrix25D");
+    expect(results.map((r) => r.name)).toContain("scene25dEval");
+    expect(results.map((r) => r.name)).toContain("skiaDrawPartKit");
   });
   it("compareBaseline detects regressions and ignores improvements", () => {
     const baseline: BenchResult[] = [{ name: "x", kind: "micro", opsPerSec: 1000, msPerOp: 1 }];

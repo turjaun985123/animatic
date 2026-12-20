@@ -127,7 +127,7 @@ export const ParticlesEmitterSchema = z.object({
 });
 export type ParticlesEmitterDef = z.infer<typeof ParticlesEmitterSchema>;
 const NodeBase = z.object({
-  id: z.string(), name: z.string().optional(), z: z.number().optional(),
+  id: z.string(), name: z.string().optional(), z: z.number().optional(), depth: z.number().optional(),
   transform: TransformSchema.optional(), opacity: z.number().min(0).max(1).optional(),
   visible: z.boolean().optional(),
   blendMode: BlendModeSchema.optional(),
@@ -135,7 +135,7 @@ const NodeBase = z.object({
   mask: NodeMaskSchema.optional(),
 });
 export interface NodeBaseT {
-  id: string; name?: string; z?: number; transform?: Partial<Transform>; opacity?: number; visible?: boolean;
+  id: string; name?: string; z?: number; depth?: number; transform?: Partial<Transform>; opacity?: number; visible?: boolean;
   blendMode?: BlendMode; filter?: NodeFilterDef; mask?: NodeMaskDef;
 }
 export interface GroupNodeT extends NodeBaseT { type: "group"; children: SceneNode[] }
@@ -143,7 +143,7 @@ export interface SpriteNodeT extends NodeBaseT { type: "sprite"; src?: string; s
 export interface ShapeNodeT extends NodeBaseT { type: "shape"; shape: ShapeDef }
 export interface TextNodeT extends NodeBaseT { type: "text"; text: string; fontSize: number; fill?: string | { r: number; g: number; b: number; a?: number }; align: "left" | "center" | "right"; fontFamily?: string; weight?: string; screenSpace?: boolean; path?: Array<[number, number]> }
 export interface CharacterNodeT extends NodeBaseT { type: "character"; character: CharacterDef; flipX?: boolean }
-export interface CameraNodeT extends NodeBaseT { type: "camera"; zoom: number; lens?: CameraLensDef }
+export interface CameraNodeT extends NodeBaseT { type: "camera"; zoom: number; yaw?: number; pitch?: number; lens?: CameraLensDef }
 export interface LightNodeT extends NodeBaseT { type: "light"; light: LightDef }
 export interface OverlayNodeT extends NodeBaseT { type: "overlay" }
 export interface ParticlesNodeT extends NodeBaseT { type: "particles"; emitter: ParticlesEmitterDef }
@@ -171,7 +171,7 @@ export const TextNodeSchema: z.ZodType<TextNodeT> = NodeBase.extend({
 export const CharacterNodeSchema: z.ZodType<CharacterNodeT> = NodeBase.extend({
   type: z.literal("character"), character: CharacterDefSchema, flipX: z.boolean().optional(),
 }) as unknown as z.ZodType<CharacterNodeT>;
-export const CameraNodeSchema: z.ZodType<CameraNodeT> = NodeBase.extend({ type: z.literal("camera"), zoom: z.number().positive().default(1), lens: CameraLensSchema.optional() }) as unknown as z.ZodType<CameraNodeT>;
+export const CameraNodeSchema: z.ZodType<CameraNodeT> = NodeBase.extend({ type: z.literal("camera"), zoom: z.number().positive().default(1), yaw: z.number().optional(), pitch: z.number().optional(), lens: CameraLensSchema.optional() }) as unknown as z.ZodType<CameraNodeT>;
 export const LightNodeSchema: z.ZodType<LightNodeT> = NodeBase.extend({ type: z.literal("light"), light: LightDefSchema }) as unknown as z.ZodType<LightNodeT>;
 export const OverlayNodeSchema: z.ZodType<OverlayNodeT> = NodeBase.extend({ type: z.literal("overlay") }) as unknown as z.ZodType<OverlayNodeT>;
 export const ParticlesNodeSchema: z.ZodType<ParticlesNodeT> = NodeBase.extend({ type: z.literal("particles"), emitter: ParticlesEmitterSchema }) as unknown as z.ZodType<ParticlesNodeT>;

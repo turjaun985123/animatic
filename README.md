@@ -23,7 +23,7 @@ the fallback). Rasterization is skia-canvas (CPU).
 corepack enable
 pnpm install
 
-# typecheck + lint + full test suite (243 tests, 30 files: unit, property, determinism, E2E tool flow)
+# typecheck + lint + full test suite (299 tests, 35 files: unit, property, determinism, E2E tool flow)
 pnpm typecheck
 pnpm lint
 pnpm test
@@ -35,12 +35,14 @@ npx tsx examples/run-e2e.ts 1
 # v3 acceptance clips (autorig, motion-nl, batch, studio replay, farm) and v2 acceptance clips
 pnpm examples:v3
 pnpm examples:v2
+# Part-Kit Character Studio + 2.5D depth API example
+npx tsx examples/run-partkit.ts
 
 # browser Studio UI (React + Vite, apps/studio-web)
 pnpm web:dev
 pnpm web:build
 
-# list every capability the agent has (74 tools, actions, characters, viseme sets)
+# list every capability the agent has (90 tools, actions, characters, viseme sets)
 npx tsx packages/agent/src/cli.ts tools
 
 # QA a scene file (exit 1 on errors)
@@ -80,7 +82,7 @@ npx tsx packages/agent/src/mcp.ts /path/to/workdir
 ```
 
 `createFullExecutor` / `registerAllTools` is the single source of truth for the
-74-tool surface across the CLI, HTTP API, MCP server, planner and generated
+90-tool surface across the CLI, HTTP API, MCP server, planner and generated
 schema docs. It exposes every tool (`create_project`, `add_character`,
 `add_dialogue`, `add_action`, `describe_frame`, `lint_scene`, `render_final`,
 `plan_motion`, `fill_template`, `batch_run`, `render_farm`, …) over stdio with
@@ -93,20 +95,22 @@ reference: [docs/CAPABILITIES.md](docs/CAPABILITIES.md) and
 ## Layout
 
 ```
-packages/core       math, time, easing/springs, tracks, timeline, scene JSON + zod, RFC 6902 patch, pure evaluator
+packages/core       math, time, easing/springs, tracks, timeline, scene JSON + zod, RFC 6902 patch, pure evaluator, 2.5D multiplane projection
 packages/rig        bones, FK/2-bone IK/FABRIK, spring bones, poses, procedural characters
-packages/motion     Movement Core: locomotion (no foot slide), gestures, idle, principles, state machine, steering, camera, transitions
+packages/motion     Movement Core: locomotion (no foot slide), gestures, idle, principles, state machine, steering, camera, transitions; scene angles, depth movement, head turns
 packages/lipsync    Lip-Sync Core: WAV/DSP, G2P (12 language packs), 3 aligners + artifact contract, visemes, coarticulation, QA/auto-tune, TTS adapters
-packages/render     skia-canvas + SVG backends, ffmpeg streaming pipeline (GPU encode by default), parallel ranges, previews, postfx
+packages/render     skia-canvas + SVG backends, v3 look/light, craft polish, Part-Kit character renderer, ffmpeg streaming pipeline (GPU encode by default), parallel ranges, previews, postfx
+packages/character  Studio Character v2 looks + Part-Kit Character Studio (part builder, 12 templates, part schemas)
+packages/craft      deterministic procedural textures, line polish (weight/taper/roughness/ink), overlap resampling
 packages/audio      procedural music, SFX/foley, loudness (BS.1770), captions (SRT/VTT/ASS)
 packages/physics    deterministic rigid bodies + verlet ragdoll
 packages/assets     built-in characters, mouth art, props, backgrounds, style packs, importers
-packages/agent      tool API + unified executor, MCP server, CLI, planner loop, QA critic, skill registry, v3 pipeline tools
+packages/agent      tool API + unified executor, MCP server, CLI, planner loop, QA critic, skill registry, v3 pipeline tools, Part-Kit/2.5D studio tools
 packages/autorig    raster/flat-SVG auto-rigging, Rig Doctor (RD001–RD013), character sheets, DNA
 packages/motion-nl  natural-language motion: 158-verb registry, parser, timing-graph compiler, retrieval
 packages/acting     face v3 (25 AUs, 16 emotions, VAD blends), blink model, hand grips, acting critic + repair
 packages/studio     transaction-log editing server, panels API, offline single-file preview UI
-packages/templates  13 templates (incl. bangladesh-starter), 4 presets, typed slots, captions, duration auto-fit, golden hashes
+packages/templates  13 templates (incl. bangladesh-starter), 2.5D scene studio, 4 presets, typed slots, captions, duration auto-fit, golden hashes
 packages/brand      brand kit lint (BR001–BR006) + series registry
 packages/collab     canonical serialization, semantic merge, comments, approval gates
 packages/publish    9 publish profiles, metadata, thumbnail picker, dry-run uploads, A/B variants
@@ -116,15 +120,16 @@ packages/farm       GOP-aligned range cache, retries/quarantine, hash-identical 
 packages/eval       100-brief eval harness + report comparison
 packages/bench      micro benchmarks + baseline compare
 apps/studio-web     standalone browser Studio UI (React 19 + Vite + Tailwind v4 single-file build)
-examples/           E2E acceptance clips (run-e2e.ts, run-e2e-v2.ts, run-e2e-v3.ts)
+examples/           E2E acceptance clips (run-e2e.ts, run-e2e-v2.ts, run-e2e-v3.ts) + Part-Kit/2.5D example (run-partkit.ts)
 projects/           yamdoot-vs-kerani example Short
-tools/              schema/capabilities doc generator
+tools/              schema/capabilities doc generator + Part-Kit showcase renderer
 tests/              unit/property/determinism/golden/agent/E2E tests
-docs/               ARCHITECTURE, AGENT_GUIDE, SCHEMA (generated), CAPABILITIES (generated), V3_REPORT, CHANGELOG, limitations
+docs/               ARCHITECTURE, AGENT_GUIDE, SCHEMA (generated), CAPABILITIES (generated), V4_REPORT, PARTKIT_AND_2_5D, V3_REPORT, CHANGELOG, limitations
 ```
 
 Docs: [ARCHITECTURE](docs/ARCHITECTURE.md) · [AGENT_GUIDE](docs/AGENT_GUIDE.md) ·
 [SCHEMA](docs/SCHEMA.md) · [CAPABILITIES](docs/CAPABILITIES.md) ·
+[V4_REPORT](docs/V4_REPORT.md) · [PARTKIT_AND_2_5D](docs/PARTKIT_AND_2_5D.md) ·
 [V3_REPORT](docs/V3_REPORT.md) · [CHANGELOG](docs/CHANGELOG.md) ·
 [KNOWN_LIMITATIONS_V3](docs/KNOWN_LIMITATIONS_V3.md) · [DECISIONS](docs/DECISIONS.md) ·
 [FINAL_REPORT_V2](FINAL_REPORT_V2.md)
@@ -142,7 +147,7 @@ the H.264 encode. Identical pixels either way — determinism is by frame hash.
 ## Browser Studio UI
 
 `apps/studio-web` is a self-contained React 19 + Vite + Tailwind v4 browser UI
-for Animatic: Studio canvas/timeline, 74-tool console, Motion NL planner, repo
+for Animatic: Studio canvas/timeline, tool console, Motion NL planner, repo
 docs and clone/export helpers. It embeds a lightweight browser-side evaluator
 and Canvas 2D renderer (deterministic PRNG, templates, lip-sync, motion parser)
 so the UI runs without a server; the Node `@animatic/*` packages remain the

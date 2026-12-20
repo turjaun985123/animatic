@@ -13,4 +13,5 @@ export * from "./builder.js";
 export * from "./springSim.js";
 export * from "./skin.js";
 export * from "./sceneEval.js";
+export * from "./depth25d.js";
 export * from "./layout.js";

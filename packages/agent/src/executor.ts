@@ -12,8 +12,9 @@ import { registerStudioGradeTools } from "./toolsStudioGrade.js";
 import { registerCharacterTools } from "./toolsCharacter.js";
 import { registerLookTools } from "./toolsLook.js";
 import { registerCraftTools } from "./toolsCraft.js";
+import { registerPartStudioTools } from "./toolsPartStudio.js";
 
-/** Register every tool family (v1 base + planner + v2 + audio + v3 pipeline + v4 studio grade/character/look/craft) onto an executor. */
+/** Register every tool family (v1 base + planner + v2 + audio + v3 pipeline + v4 studio grade/character/look/craft/part studio) onto an executor. */
 export function registerAllTools<T extends ToolExecutor>(executor: T): T {
   registerPlannerTools(executor);
   registerV2Tools(executor);
@@ -23,6 +24,7 @@ export function registerAllTools<T extends ToolExecutor>(executor: T): T {
   registerCharacterTools(executor);
   registerLookTools(executor);
   registerCraftTools(executor);
+  registerPartStudioTools(executor);
   return executor;
 }
 

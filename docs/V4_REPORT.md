@@ -12,6 +12,7 @@ cut are listed explicitly as DEFERRED/FAIL rather than omitted.
 | P1 | Studio Character v2, renderer looks, determinism fix | **PASS (core scope)** | `packages/character`, `packages/render/src/characterLook.ts`, `tests/character.test.ts`, 77 tools |
 | P2 | Scene v3 look/light (blend/filter/mask/gradient/light/lens) | **PASS (core scope)** | `packages/core/src/schemas.ts`, `packages/render/src/look.ts`, `tests/look.test.ts`, 80 tools; perf target below still FAIL |
 | P3 | Craft package (texture/line/overlap polish) | **PASS (core scope)** | `packages/craft`, `packages/render/src/craft.ts`, `tests/craft.test.ts`, 83 tools; SVG/visual limitations below |
+| PK | Part-Kit Character Studio + 2.5D depth engine (extension port) | **PASS (engine integration)** | `docs/PARTKIT_AND_2_5D.md`, `packages/character/src/part*.ts`, `packages/core/src/depth25d.ts`, `packages/render/src/partKitDraw.ts`, `packages/templates/src/scene25d.ts`, `tests/partkit25d.test.ts`, 90 tools; procedural 2.5D / SVG limits below |
 | P4 | Acting v2 (16 metrics + micro-performance) | NOT STARTED | — |
 | P5 | Closure + voice adapters | NOT STARTED | — |
 | P6 | Shot grammar + animatic gate | NOT STARTED | — |
@@ -240,6 +241,77 @@ clipped/looped/offset/time-scaled tracks, and replaces authored easing with
 dense per-frame spring keys plus a settle tail that can extend the last key up
 to 1.5 s past the authored end; SVG export omits craft texture/line fields;
 textures and line polish are procedural, not hand-painted artwork.
+
+## Part-Kit Character Studio & 2.5D depth engine (v4 extension integration)
+
+Ported the attached Part-Kit/2.5D extension (which was built on an older
+scene-v2 fork) manually onto the current v4 codebase without overwriting P2
+look/light or P3 craft changes:
+
+- **Part-Kit Character Studio (`@animatic/character`)**: part schemas
+  (`partSchema.ts`: 7 head shapes, 6 nose styles, ears/hair, 6 mouth styles
+  with vis9/vis15, 8 hand poses + five-finger/mitten variants, cuffs/sleeves,
+  6 foot styles, trouser fits/stances, outfits, palette), `buildPartCharacter`
+  / `customizePartCharacter` with idempotent rest-pose baking and FK finger
+  bones, and 12 `CHARACTER_TEMPLATES` (Haripada/Ayesha/Rafi/Nusrat and 8 more
+  roles). Unknown templates are rejected even when a partial spec is supplied.
+- **Part-Kit renderer (`@animatic/render`)**: `partKitDraw.ts` draws heads
+  with 2.5D yaw/pitch feature projection, mouths clipped to interior with
+  teeth/tongue, parametric hands per pose, trousers/feet aligned to ground,
+  and dispatches only when `params.partKit === true`; legacy character params
+  keep the original path. The renderer honors P3 craft `weight`/`ink` hooks.
+- **2.5D depth engine (`@animatic/core`)**: pure pinhole helpers
+  `projectMatrix25D`, `projectPoint25D`, `depthPerspectiveScale`,
+  `DEFAULT_FOCAL_LENGTH`; optional node `depth` and camera `yaw`/`pitch`
+  without a schema version bump. `sceneEval.ts` projects each rendered leaf
+  once from raw parent matrices (fixing double projection in the fork),
+  propagates depth through groups, sorts planes back-to-front when
+  `style.depth25d` is set, carries `headYaw`/`headPitch`, and preserves P2
+  lights/lens/blend/filter/mask. Depth=0 with yaw=pitch=0 returns legacy
+  matrices unchanged.
+- **Motion & templates (`@animatic/motion`, `@animatic/templates`)**:
+  12 `SCENE_ANGLE_PRESETS` + `applySceneAngle` + `animateSceneAngleTracks`,
+  `headTurnTracks`, `moveDepthTracks`, and `buildScene25D` with 4
+  depth-layered backdrops (`dhaka-riverfront`, `stage-night`, `studio-office`,
+  `market-alley`), cast/casting overrides, lip-synced dialogue, multi-shot
+  angle transitions, captions, and screen-space titles/subtitles (plates only
+  on center-aligned captions).
+- **Tools (90 total):** 7 new tools in `packages/agent/src/toolsPartStudio.ts`
+  registered on the single executor — `list_part_catalog`,
+  `add_part_character`, `edit_character_parts`, `set_scene_angle`,
+  `animate_depth_move`, `set_head_angle`, `create_part_scene` — with zod
+  validation, undo snapshots and structured failures
+  (`TEMPLATE_NOT_FOUND`, `INVALID_PART_SPEC`, `INVALID_PART_PATCH`,
+  `ANGLE_NOT_FOUND`, `CHARACTER_NOT_FOUND`, `SCENE25D_BUILD_FAILED`).
+  `docs/SCHEMA.md` / `docs/CAPABILITIES.md` regenerated.
+- **Bench:** added `projectMatrix25D` (8 depth layers/projection:
+  2,930,220 ops/s), `scene25dEval` (depth-sorted eval + yaw/pitch:
+  18,971 ops/s), `skiaDrawPartKit` (640×360 Part-Kit character: 571.2 ops/s /
+  1.751 ms) on this 12-core machine; `bench/results/baseline.json` refreshed
+  (25% regression tolerance unchanged).
+- **Tests/verification:** new `tests/partkit25d.test.ts` (16 tests) covers
+  schema/enum validation, 12 templates with explicit parts, hand rest-pose/
+  idempotence, legs/feet, vis15 mouth pixels, headYaw/headPitch pixels,
+  Part-Kit renderer craft weight/ink + identity baseline, 2.5D projection
+  identity/scaling, depth sorting, all 12 angle presets, depth walk, all 4
+  backdrops, determinism/random-access sampling, strict unknown-template/
+  duplicate-id/unknown-speaker rejection, and all 7 tools end-to-end including
+  structured failures.
+  - `pnpm typecheck` ✓, `pnpm lint` ✓, `pnpm test:coverage`: **35 files / 299
+    tests passed**; coverage **80.64% statements / 64.97% branches / 80.58%
+    functions / 84.16% lines** (thresholds unchanged 77/60/76/80).
+  - `pnpm audit` ✓ (0 vulnerabilities); no Docker files in packages/apps/tools.
+  - `pnpm gen:schema` idempotent; schema docs list 90 tools.
+  - Legacy goldens unchanged (no golden edits); visual previews checked titles,
+    depth scaling/parallax and angle transition.
+
+Honest limitations for Part-Kit/2.5D: it is a procedural pinhole multiplane
+system (no WebGL, real 3D meshes, perspective-correct per-pixel texturing or
+occlusion between intersecting 3D geometry); characters remain vector
+primitives, not painted art; SVG export still lacks v3 look/light and 2.5D
+fields; Part-Kit depth moves pair depth perspective with procedural limb
+tracks rather than full 3D gait IK; the captured showcase frames are checked
+locally only (not an SGS re-certification).
 
 ## Known issues carried into P4
 

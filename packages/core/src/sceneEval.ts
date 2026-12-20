@@ -1,4 +1,5 @@
 import type { SceneDocument, SceneNode, CharacterDef, ShapeDef, ParticlesEmitterDef, BlendMode, NodeFilterDef, NodeMaskDef } from "./schemas.js";
+import { DEFAULT_FOCAL_LENGTH, projectMatrix25D } from "./depth25d.js";
 import { Mulberry32 } from "./prng.js";
 import { deformFFD, autoWeights, deformLBS } from "./skin.js";
 import { evaluateTrack, type Track, type TrackValue } from "./tracks.js";
@@ -15,11 +16,12 @@ export interface FrameCharacter {
   head: { center: Vec2; dir: Vec2; right: Vec2; radius: number; mouthCenter: Vec2; eyeL: Vec2; eyeR: Vec2; browL: Vec2; browR: Vec2 };
   mouth: { viseme: string; jaw: number; lipWidth: number; lipRound: number; teeth: number };
   blink: number; gaze: Vec2; brow: number; flipX: boolean;
+  headYaw?: number; headPitch?: number;
   au: Record<string, number>;
   root: Vec2;
 }
 export interface FrameNode {
-  id: string; name: string; type: string; z: number; visible: boolean; opacity: number;
+  id: string; name: string; type: string; z: number; depth?: number; visible: boolean; opacity: number;
   matrix: Mat3; decomposed: { x: number; y: number; rot: number; scaleX: number; scaleY: number };
   bbox: Rect; shape?: ShapeDef & { pointsWorld: Vec2[] }; text?: string; fontSize?: number; fill?: Color;
   align?: string; src?: string; character?: FrameCharacter; zoom?: number; screenSpace?: boolean; fontFamily?: string; weight?: string;
@@ -216,17 +218,77 @@ function evalBones(def: CharacterDef, rootMat: Mat3, map: ChannelMap, nodeId: st
   }
   return bones;
 }
+interface Projection25DContext { yaw: number; pitch: number; camX: number; camY: number; focal: number }
+function findFirstCamera(nodes: SceneNode[]): Extract<SceneNode, { type: "camera" }> | null {
+  for (const n of nodes) {
+    if (n.type === "camera") return n;
+    if (n.type === "group") { const f = findFirstCamera(n.children); if (f) return f; }
+  }
+  return null;
+}
+function nodeTreeHas25D(nodes: SceneNode[]): boolean {
+  for (const n of nodes) {
+    if (n.depth !== undefined) return true;
+    if (n.type === "camera" && ((n.yaw ?? 0) !== 0 || (n.pitch ?? 0) !== 0 || n.yaw !== undefined || n.pitch !== undefined)) return true;
+    if (n.type === "group" && nodeTreeHas25D(n.children)) return true;
+  }
+  return false;
+}
+function sceneHas25DPotential(scene: SceneDocument): boolean {
+  const sty = scene.style as Record<string, unknown> | undefined;
+  if (sty && (sty["depth25d"] === true || sty["projection"] === "perspective25d" || typeof sty["focalLength"] === "number")) return true;
+  if (nodeTreeHas25D(scene.nodes)) return true;
+  return scene.tracks.some((tr) => tr.target.endsWith(".depth") || tr.target.endsWith(".yaw") || tr.target.endsWith(".pitch"));
+}
+function readProjection25D(scene: SceneDocument, map: ChannelMap): Projection25DContext {
+  let yaw = 0, pitch = 0, camX = scene.settings.width / 2, camY = scene.settings.height / 2;
+  const cam = findFirstCamera(scene.nodes);
+  if (cam) {
+    yaw = numChan(map, cam.id, "yaw") ?? cam.yaw ?? 0;
+    pitch = numChan(map, cam.id, "pitch") ?? cam.pitch ?? 0;
+    const camPath = findPath(scene.nodes, cam.id);
+    if (camPath) {
+      let cm: Mat3 = [1, 0, 0, 1, 0, 0];
+      for (const n of camPath) cm = multiply(cm, transformToMat(applyTransformChannels(normalizeTransform(n.transform), map, n.id)));
+      const cd = decompose(cm);
+      camX = cd.x; camY = cd.y;
+    }
+  }
+  const focalRaw = (scene.style as Record<string, unknown> | undefined)?.["focalLength"];
+  const focal = typeof focalRaw === "number" && focalRaw > 50 ? focalRaw : DEFAULT_FOCAL_LENGTH;
+  return { yaw, pitch, camX, camY, focal };
+}
+function projectMatrixForDepth(raw: Mat3, depth: number, proj: Projection25DContext, foreshortenX?: boolean): Mat3 {
+  if (depth === 0 && proj.yaw === 0 && proj.pitch === 0) return raw;
+  return projectMatrix25D(raw, {
+    depth, yaw: proj.yaw, pitch: proj.pitch, camX: proj.camX, camY: proj.camY, focal: proj.focal,
+    ...(foreshortenX !== undefined ? { foreshortenX } : {}),
+  });
+}
 function characterBonesAt(scene: SceneDocument, nodeId: string, t: number, withSprings: boolean): FrameCharacter | null {
   const path = findPath(scene.nodes, nodeId); if (!path) return null;
   const node = path[path.length - 1]!;
   if (node.type !== "character") return null;
-  const map = sampleChannels(scene, t, new Set(path.map((n) => n.id)));
+  const needs25D = sceneHas25DPotential(scene);
+  const map = sampleChannels(scene, t, needs25D ? undefined : new Set(path.map((n) => n.id)));
   let world: Mat3 = [1, 0, 0, 1, 0, 0];
-  for (const n of path.slice(0, -1)) world = multiply(world, transformToMat(applyTransformChannels(normalizeTransform(n.transform), map, n.id)));
+  let inheritedDepth = 0;
+  for (const n of path.slice(0, -1)) {
+    world = multiply(world, transformToMat(applyTransformChannels(normalizeTransform(n.transform), map, n.id)));
+    if (needs25D) {
+      const d = numChan(map, n.id, "depth") ?? n.depth;
+      if (d !== undefined) inheritedDepth = d;
+    }
+  }
   let local = normalizeTransform(node.transform);
   local = applyTransformChannels(local, map, nodeId);
   local = applyTransformChannels(local, map, nodeId, "root.");
-  const rootMat = multiply(world, transformToMat(local));
+  const rawRoot = multiply(world, transformToMat(local));
+  let rootMat = rawRoot;
+  if (needs25D) {
+    const depth = numChan(map, nodeId, "depth") ?? node.depth ?? inheritedDepth;
+    rootMat = projectMatrixForDepth(rawRoot, depth, readProjection25D(scene, map), false);
+  }
   const overrides = withSprings ? springOverrides(scene, node as Extract<SceneNode, { type: "character" }>, map, t) : undefined;
   return buildFrameCharacter(node as Extract<SceneNode, { type: "character" }>, rootMat, map, overrides);
 }
@@ -246,7 +308,12 @@ function buildFrameCharacter(node: Extract<SceneNode, { type: "character" }>, ro
   const mouthCenter: Vec2 = { x: center.x - dir.x * headR * 0.42, y: center.y - dir.y * headR * 0.42 };
   const browOff = (side: number): Vec2 => { const b = (numChan(map, node.id, "brow") ?? 0.3); return { x: center.x + right.x * side * eyeDx + dir.x * (eyeUp + headR * (0.22 + b * 0.12)), y: center.y + right.y * side * eyeDx + dir.y * (eyeUp + headR * (0.22 + b * 0.12)) }; };
   const mouthV = chan(map, node.id, "mouth");
+  const py = (def.params as Record<string, unknown>)["headYaw"];
+  const pp = (def.params as Record<string, unknown>)["headPitch"];
+  const headYaw = numChan(map, node.id, "headYaw") ?? (typeof py === "number" ? py : 0);
+  const headPitch = numChan(map, node.id, "headPitch") ?? (typeof pp === "number" ? pp : 0);
   return {
+    ...(headYaw !== 0 ? { headYaw } : {}), ...(headPitch !== 0 ? { headPitch } : {}),
     kind: def.kind, height: def.height, lineWeight: def.lineWeight, colors: def.colors, params: def.params,
     mouthSet: def.mouthSet, eyeStyle: def.eyeStyle, bones, roles: def.roles,
     head: { center, dir, right, radius: headR, mouthCenter, eyeL: eyeOff(-1), eyeR: eyeOff(1), browL: browOff(-1), browR: browOff(1) },
@@ -453,12 +520,21 @@ export function renderFrame(scene: SceneDocument, t: number): FrameState {
   let overlay = { opacity: 0, wipe: 0, iris: 0, slideX: 0, slideY: 0, color: parseColor("#000000") };
   const lights: FrameLight[] = [];
   let lens: FrameLens = { vignette: 0, dof: 0, focusY: 0.5, focusRange: 0.25, bloom: 0, bloomRadius: 10 };
-  const walk = (list: SceneNode[], parentMat: Mat3, parentOpacity: number, parentVisible: boolean) => {
+  // 2.5D multiplane projection context (single-source camera yaw/pitch + focal length).
+  // Legacy projects have no depth/yaw/pitch => every projection call returns the raw matrix unchanged.
+  const proj = readProjection25D(scene, map);
+  const styleRec = (scene.style ?? {}) as Record<string, unknown>;
+  const depthStyle = styleRec["depth25d"] === true || styleRec["projection"] === "perspective25d";
+  const walk = (list: SceneNode[], parentRawMat: Mat3, parentOpacity: number, parentVisible: boolean, parentDepth = 0) => {
     const sorted = list.map((n, i) => ({ n, i })).sort((a, b) => ((a.n.z ?? 0) - (b.n.z ?? 0)) || (a.i - b.i));
     for (const { n } of sorted) {
       const localBase = normalizeTransform(n.transform);
       let local = applyTransformChannels(localBase, map, n.id);
-      const matrix = multiply(parentMat, transformToMat(local));
+      const myDepth = numChan(map, n.id, "depth") ?? n.depth ?? parentDepth;
+      const rawMatrix = multiply(parentRawMat, transformToMat(local));
+      const isScreenText = n.type === "text" && n.screenSpace === true;
+      const useProj = (myDepth !== 0 || proj.yaw !== 0 || proj.pitch !== 0) && n.type !== "camera" && n.type !== "overlay" && !isScreenText;
+      const matrix = useProj ? projectMatrixForDepth(rawMatrix, myDepth, proj, n.type !== "character") : rawMatrix;
       const visChan = chan(map, n.id, "visible");
       const visible = parentVisible && n.visible !== false && visChan !== false && visChan !== "false" && visChan !== 0;
       const opacity = parentOpacity * (numChan(map, n.id, "opacity") ?? n.opacity ?? 1);
@@ -501,10 +577,10 @@ export function renderFrame(scene: SceneDocument, t: number): FrameState {
         };
         continue;
       }
-      if (n.type === "group") { walk(n.children, matrix, opacity, visible); continue; }
+      if (n.type === "group") { walk(n.children, rawMatrix, opacity, visible, myDepth); continue; }
       const dec = decompose(matrix);
       const fn: FrameNode = {
-        id: n.id, name: n.name ?? n.id, type: n.type, z: n.z ?? 0, visible, opacity, matrix, decomposed: dec,
+        id: n.id, name: n.name ?? n.id, type: n.type, z: n.z ?? 0, ...(myDepth !== 0 || n.depth !== undefined ? { depth: myDepth } : {}), visible, opacity, matrix, decomposed: dec,
         bbox: rectFromPoints([applyMat(matrix, { x: 0, y: 0 })]),
         ...(n.blendMode && n.blendMode !== "normal" ? { blendMode: n.blendMode } : {}),
         ...(n.filter ? { filter: n.filter } : {}),
@@ -561,7 +637,8 @@ export function renderFrame(scene: SceneDocument, t: number): FrameState {
       if (n.type === "character") {
         let charLocal = local;
         charLocal = applyTransformChannels(charLocal, map, n.id, "root.");
-        const rootMat = multiply(parentMat, transformToMat(charLocal));
+        const rawRoot = multiply(parentRawMat, transformToMat(charLocal));
+        const rootMat = useProj ? projectMatrixForDepth(rawRoot, myDepth, proj, false) : rawRoot;
         const overrides = (n.character.springs?.length ?? 0) > 0 ? springOverrides(scene, n, map, t) : undefined;
         const fc = buildFrameCharacter(n, rootMat, map, overrides);
         fn.character = fc;
@@ -584,6 +661,11 @@ export function renderFrame(scene: SceneDocument, t: number): FrameState {
   })();
   const skinContexts = needsSkin ? buildSkinContexts(scene, t) : new Map<string, SkinContext>();
   walk(scene.nodes, [1, 0, 0, 1, 0, 0], 1, true);
+  if (depthStyle || nodes.some((nd) => nd.depth !== undefined)) {
+    const ordered = nodes.map((nd, i) => ({ nd, i }));
+    ordered.sort((a, b) => (((b.nd.depth ?? 0) - (a.nd.depth ?? 0)) || (a.nd.z - b.nd.z) || (a.i - b.i)));
+    nodes.splice(0, nodes.length, ...ordered.map((o) => o.nd));
+  }
   void cameraNode;
   const camDec = decompose(cameraWorld);
   const view: Mat3 = multiply(multiply(multiply([1, 0, 0, 1, width / 2, height / 2], [cameraZoom, 0, 0, cameraZoom, 0, 0]), [Math.cos(camDec.rot), -Math.sin(camDec.rot), Math.sin(camDec.rot), Math.cos(camDec.rot), 0, 0]), [1, 0, 0, 1, -camDec.x, -camDec.y]);

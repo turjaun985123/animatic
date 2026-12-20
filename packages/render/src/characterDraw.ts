@@ -7,6 +7,7 @@ import {
   isStudioHair, hasAccessory, drawStudioHairBack, drawStudioHairFront, drawStudioHeadShape,
   drawStudioBindi, drawStudioGarment, drawStudioAccessories,
 } from "./characterLook.js";
+import { drawPartKitCharacter } from "./partKitDraw.js";
 
 export function drawMouth(ctx: SkiaCtx, fc: FrameCharacter, hasJawTrack: boolean): void {
   const head = fc.head;
@@ -143,6 +144,10 @@ export function drawFace(ctx: SkiaCtx, fc: FrameCharacter, hasJawTrack: boolean)
 }
 export function drawCharacter(ctx: SkiaCtx, node: FrameNode, hasJawTrack: boolean): void {
   const fc = node.character!;
+  if (fc.params["partKit"] === true) {
+    drawPartKitCharacter(ctx, node, hasJawTrack);
+    return;
+  }
   const bones = fc.bones;
   const role = (r: string) => bones[fc.roles[r] ?? r] ?? bones[r];
   const hips = role("hips"), torsoB = role("torso"), headB = role("head");

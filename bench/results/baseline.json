@@ -9,86 +9,107 @@
     {
       "name": "fft1024",
       "kind": "micro",
-      "opsPerSec": 39803.88466808495,
-      "msPerOp": 0.025123176,
+      "opsPerSec": 42245.75207345319,
+      "msPerOp": 0.023671019,
       "detail": "sink=40524.67"
     },
     {
       "name": "easingEval",
       "kind": "micro",
-      "opsPerSec": 34636370.925745435,
-      "msPerOp": 0.000028871384999999917,
+      "opsPerSec": 35565229.29792461,
+      "msPerOp": 0.00002811734999999999,
       "detail": "sink=383381.51"
     },
     {
       "name": "ikTwoBone",
       "kind": "micro",
-      "opsPerSec": 662954.1455500589,
-      "msPerOp": 0.0015083999499999976,
+      "opsPerSec": 923356.5154297958,
+      "msPerOp": 0.0010830052999999992,
       "detail": "sink=454670.02"
     },
     {
       "name": "springStep",
       "kind": "micro",
-      "opsPerSec": 1300230.1667441176,
-      "msPerOp": 0.0007690945999999997,
+      "opsPerSec": 1719706.129737729,
+      "msPerOp": 0.0005814946999999989,
       "detail": "sink=1073964.28"
     },
     {
       "name": "renderFrameEval",
       "kind": "micro",
-      "opsPerSec": 33176.63822783607,
-      "msPerOp": 0.030141691666667234,
+      "opsPerSec": 29865.842634884128,
+      "msPerOp": 0.03348306666666664,
       "detail": "nodes=240"
     },
     {
       "name": "skiaDraw640",
       "kind": "micro",
-      "opsPerSec": 291.5684214721832,
-      "msPerOp": 3.4297266999999994,
+      "opsPerSec": 306.423788634754,
+      "msPerOp": 3.263454199999999,
       "detail": "30 frames"
     },
     {
       "name": "skiaDrawStudioChar",
       "kind": "micro",
-      "opsPerSec": 459.61685438169724,
-      "msPerOp": 2.175725259999999,
+      "opsPerSec": 475.45223019236516,
+      "msPerOp": 2.1032607200000006,
       "detail": "50 frames 640x360 studio look"
     },
     {
       "name": "skiaDrawLookV3",
       "kind": "micro",
-      "opsPerSec": 585.0117075467977,
-      "msPerOp": 1.709367499999999,
+      "opsPerSec": 676.7356280949721,
+      "msPerOp": 1.4776819166666684,
       "detail": "24 frames 320x180 v3 look+light+lens"
     },
     {
       "name": "postfxStackV3",
       "kind": "micro",
-      "opsPerSec": 129.7702731196265,
-      "msPerOp": 7.7059250625,
+      "opsPerSec": 135.82117431055218,
+      "msPerOp": 7.362622250000001,
       "detail": "16 frames 480x270 bloom+posterize"
     },
     {
       "name": "craftTextureComposite",
       "kind": "micro",
-      "opsPerSec": 150.00837984311914,
-      "msPerOp": 6.666294249999993,
+      "opsPerSec": 156.06190121182166,
+      "msPerOp": 6.407713812499999,
       "detail": "16 frames 480x270 paper overlay sink=0"
     },
     {
       "name": "skiaDrawCraft",
       "kind": "micro",
-      "opsPerSec": 195.10423765818896,
-      "msPerOp": 5.125465299999997,
+      "opsPerSec": 208.86469817954577,
+      "msPerOp": 4.7877885,
       "detail": "20 frames 320x180 paper+line polish"
     },
     {
       "name": "overlapPolish",
       "kind": "micro",
-      "opsPerSec": 7696.996199127191,
-      "msPerOp": 0.12992081249999785,
+      "opsPerSec": 7670.633726664238,
+      "msPerOp": 0.13036732500000028,
       "detail": "80 scenes 3 rotation tracks sink=23680"
+    },
+    {
+      "name": "projectMatrix25D",
+      "kind": "micro",
+      "opsPerSec": 2930220.3909104485,
+      "msPerOp": 0.0003412712583333331,
+      "detail": "8 depth layers/op sink=275210593"
+    },
+    {
+      "name": "scene25dEval",
+      "kind": "micro",
+      "opsPerSec": 18971.207240677406,
+      "msPerOp": 0.0527114583333334,
+      "detail": "nodes=720 depth+yaw+pitch"
+    },
+    {
+      "name": "skiaDrawPartKit",
+      "kind": "micro",
+      "opsPerSec": 571.2182325548242,
+      "msPerOp": 1.7506443999999988,
+      "detail": "50 frames 640x360 part-kit character"
     },
     {
       "name": "macroRender640",
@@ -96,10 +117,10 @@
       "frames": 60,
       "width": 640,
       "height": 360,
-      "opsPerSec": 847.9556573460369,
-      "msPerOp": 1.1793069500000002,
+      "opsPerSec": 873.152926841355,
+      "msPerOp": 1.1452747499999987,
       "detail": "60 frames @640x360 (raster only, no encode)"
     }
   ],
-  "rssMB": 303
+  "rssMB": 283
 }

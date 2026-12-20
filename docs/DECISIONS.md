@@ -200,3 +200,27 @@ Ambiguities resolved in the simplest extensible way (per mission instructions).
     Three tools are added: `set_texture`, `set_line_style`, `polish_overlap`
     (83 tools total). SVG export still omits craft texture/line fields, logged
     as a limitation.
+32. **Part-Kit Character Studio & 2.5D depth are opt-in extensions of the
+    existing scene model, ported onto v4 rather than replacing it.**
+    The attached part-kit/2.5D work came from an older scene-v2 fork, so it
+    was integrated module by module: `buildPartCharacter` /
+    `customizePartCharacter` / 12 `CHARACTER_TEMPLATES` in `@animatic/character`,
+    an opt-in part renderer (`params.partKit === true`) in
+    `packages/render/src/partKitDraw.ts` (legacy character params still take
+    the original `characterDraw.ts` path, and Part-Kit strokes honor P3 craft
+    `weight`/`ink`), optional node `depth` and camera `yaw`/`pitch` in the scene
+    v3 schemas (no version bump; absent/zero keeps legacy matrices identical),
+    pinhole projection + back-to-front depth sorting in `sceneEval.ts`
+    (projection applied once per rendered leaf from raw parent matrices, fixing
+    the fork's double projection), and `@animatic/motion` helpers for 12 scene
+    angle presets, depth movement and head turns plus `@animatic/templates`
+    `buildScene25D` (4 depth backdrops, dialogue lip-sync, screen-space titles
+    and captions). Unknown cast templates/speakers and duplicate cast ids are
+    rejected strictly. P2 look/light/lens and P3 craft behavior are preserved
+    on projected nodes. Seven new agent tools (`list_part_catalog`,
+    `add_part_character`, `edit_character_parts`, `set_scene_angle`,
+    `animate_depth_move`, `set_head_angle`, `create_part_scene`) bring the
+    unified executor to 90 tools. This is still a procedural pinhole/depth
+    engine (no WebGL, no 3D meshes); screen-space caption plates now apply
+    only to center-aligned text so left-aligned titles stay unplated. SVG
+    export still omits v3/2.5D look fields.

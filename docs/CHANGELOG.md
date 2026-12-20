@@ -6,6 +6,24 @@
   single-file build) with browser Studio canvas/timeline, 74-tool console,
   Motion NL planner, repo docs and clone/export helpers. Wired as pnpm
   workspace app via root scripts `web:dev`, `web:build`, `web:preview`.
+- Part-Kit Character Studio & 2.5D depth integration: ported the attached
+  extension onto the v4 base (scene stays v3, opt-in flags keep legacy
+  output): part builder/schemas + 12 templates in `@animatic/character`,
+  detailed part renderer `packages/render/src/partKitDraw.ts` (honors craft
+  line weight/ink; legacy params dispatch unchanged), optional node `depth`
+  and camera `yaw`/`pitch`, single-pass pinhole projection + depth sorting in
+  `sceneEval.ts`, `@animatic/motion` scene angles/depth motion/head turns,
+  `@animatic/templates` `buildScene25D` with 4 multiplane backdrops and
+  screen-space titles/captions (caption plates only for center-aligned text).
+  New tools `list_part_catalog`, `add_part_character`,
+  `edit_character_parts`, `set_scene_angle`, `animate_depth_move`,
+  `set_head_angle`, `create_part_scene` (90 tools). New bench cases
+  `projectMatrix25D`, `scene25dEval`, `skiaDrawPartKit`; baseline refreshed.
+  New tests `tests/partkit25d.test.ts` (16 tests, incl. Part-Kit craft hooks
+  and strict template/id validation). Full suite: 35 files /
+  299 tests, coverage 80.64/64.97/80.58/84.16; legacy golden hashes unchanged.
+  Docs: `docs/PARTKIT_AND_2_5D.md`. Still procedural pinhole 2.5D (no WebGL);
+  SVG export omits look/2.5D fields.
 - Phase 3 (craft polish): new `@animatic/craft` package with deterministic
   procedural textures (`paper`, `canvas`, `halftone`, `watercolor`, `grunge`,
   `scanlines`), line polish (`weight`, `taper`, `roughness`, `ink`) and
