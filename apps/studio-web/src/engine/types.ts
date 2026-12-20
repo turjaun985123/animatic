@@ -65,10 +65,22 @@ export interface CharacterNode {
   };
   features: {
     outfit: 'kurta' | 'sari' | 'shirt' | 'salwar' | 'stick' | 'blob';
-    hairStyle: 'side' | 'tuft' | 'ponytail' | 'none';
+    hairStyle: 'side' | 'tuft' | 'ponytail' | 'none' | string;
     mustache?: boolean;
     glasses?: boolean;
     ageLines?: boolean;
+  };
+  parts?: {
+    handPoseL?: string;
+    handPoseR?: string;
+    handVariant?: 'five' | 'mitten';
+    footStyle?: string;
+    headShape?: string;
+    headYaw?: number;
+    noseStyle?: string;
+    mouthStyle?: string;
+    lipColor?: string;
+    hairStyleOverride?: string;
   };
   visible: boolean;
 }

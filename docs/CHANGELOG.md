@@ -3,9 +3,17 @@
 ## 4.0.0-dev — v4 "Studio Grade" (in progress)
 
 - Studio Web UI: added `apps/studio-web` (React 19 + Vite 7 + Tailwind v4,
-  single-file build) with browser Studio canvas/timeline, 74-tool console,
-  Motion NL planner, repo docs and clone/export helpers. Wired as pnpm
-  workspace app via root scripts `web:dev`, `web:build`, `web:preview`.
+  single-file build) with browser Studio canvas/timeline, tool console, Motion
+  NL planner, repo docs and clone/export helpers. Wired as pnpm workspace app
+  via root scripts `web:dev`, `web:build`, `web:preview`. Merged the attached
+  Main Repo Build update: `MainRepoBuildView` (repo ZIP / patch / showcase
+  MP4+PNG downloads unpacked in-browser with `fflate`, interactive Part-Kit &
+  12 scene-angle lab, rendered gallery), `partKitShowcase.ts` metadata, 90-tool
+  directory (added studio-grade, look, craft and Part-Kit entries), and
+  browser preview support for part hand/head/foot/headYaw. Added
+  `tools/build-studio-bundle.ts` + `pnpm web:bundle` to regenerate the
+  embedded repo/gallery bundle deterministically; refreshed generated
+  `repoBundleBase64.ts`.
 - Part-Kit Character Studio & 2.5D depth integration: ported the attached
   extension onto the v4 base (scene stays v3, opt-in flags keep legacy
   output): part builder/schemas + 12 templates in `@animatic/character`,

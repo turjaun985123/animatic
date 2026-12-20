@@ -10,6 +10,7 @@ import { ToolsConsoleView } from './components/ToolsConsoleView';
 import { MotionNLView } from './components/MotionNLView';
 import { RepoDocsView } from './components/RepoDocsView';
 import { CloneModal } from './components/CloneModal';
+import MainRepoBuildView from './components/MainRepoBuildView';
 
 function timeStamp() {
   const d = new Date();
@@ -17,7 +18,7 @@ function timeStamp() {
 }
 
 export function App() {
-  const [activeTab, setActiveTab] = useState<ViewTab>('studio');
+  const [activeTab, setActiveTab] = useState<ViewTab>('main-repo');
   const [cloneOpen, setCloneOpen] = useState(false);
 
   // Versioned scene state with Undo/Redo stacks & RFC 6902 patch log
@@ -229,6 +230,7 @@ export function App() {
       />
 
       <main className="flex-1 flex min-h-0 overflow-hidden">
+        {activeTab === 'main-repo' && <MainRepoBuildView />}
         {activeTab === 'studio' && (
           <StudioView
             scene={scene}

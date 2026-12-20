@@ -187,4 +187,23 @@ export const ALL_74_TOOLS: ToolDef[] = [
   { name: 'publish_plan', category: 'Pipeline & Publish', inputs: 'profile, title, hashtags, lang', description: 'Dry-run publish pack: metadata, chapters, ranked thumbnails, A/B.' },
   { name: 'review_gate', category: 'Collab & Studio', inputs: 'comments, minScore, maxErrors', description: 'Approval gate checking score threshold & open comment patches.', runnable: true },
   { name: 'semantic_merge', category: 'Collab & Studio', inputs: 'base, ours, theirs, apply', description: 'Three-way semantic merge by node id + track time overlap.' },
+  // v4 look & craft tools (scene v3 lights/lens/filters + P3 textures/line/overlap):
+  { name: 'add_light', category: 'Scene & Core', inputs: 'id, kind, x, y, color, intensity, radius, spread, direction, softness, mode', description: 'Add a scene v3 light node (ambient/point/spot) with animatable position/intensity/radius/color.' },
+  { name: 'set_camera_lens', category: 'Scene & Core', inputs: 'camera, vignette, dof, focusY, focusRange, bloom, bloomRadius, clear', description: 'Set camera lens effects: vignette, depth-of-field blur with focus band and bloom.' },
+  { name: 'style_node', category: 'Scene & Core', inputs: 'id, blendMode, filter, mask, fillGradient, clear', description: 'Apply scene v3 look properties (blend, filter, mask, fillGradient) to one node.' },
+  { name: 'set_texture', category: 'QA & Perception', inputs: 'kind, opacity, strength, scale, seed, blend, color, angle, density, clear', description: 'Set deterministic procedural texture overlay (paper/canvas/halftone/watercolor/grunge/scanlines).', runnable: true },
+  { name: 'set_line_style', category: 'QA & Perception', inputs: 'weight, taper, roughness, ink, seed, clear', description: 'Set craft line polish: stroke weight, open-path taper, roughness and ink override.', runnable: true },
+  { name: 'polish_overlap', category: 'Motion & Acting', inputs: 'omega, damping, lag, suffix, fps', description: 'Apply damped-spring motion overlap/follow-through polish to scalar rotation tracks.' },
+  // Studio-grade & Character v2 tools on main repo:
+  { name: 'score_studio_grade', category: 'QA & Perception', inputs: 'scene, path, times, critic, lint', description: 'Deterministic Studio Grade Score (SGS 0–100) with 9 weighted subscores and suggestions.', runnable: true },
+  { name: 'list_character_looks', category: 'Scene & Core', inputs: '—', description: 'List Studio Character v2 catalog: 8 curated looks plus outfit/hair/accessory options.', runnable: true },
+  { name: 'apply_character_look', category: 'Scene & Core', inputs: 'character, look, outfit, hairStyle, accessories, hands, gloves, face, palette, height', description: 'Restyle a character with a curated studio look or part patch while keeping tracks.' },
+  // The 7 new Part-Kit Character & 2.5D Scene Studio tools added on main repo (90 tools total):
+  { name: 'list_part_catalog', category: 'Scene & Core', inputs: '—', description: 'List Part-Kit catalog: head/nose/mouth/hand/leg enums, 12 character templates, 12 angles, 4 backdrops.', runnable: true },
+  { name: 'add_part_character', category: 'Scene & Core', inputs: 'id, template, spec, x, y, depth, flipX, head, mouth, hand, leg', description: 'Add a Part-Kit character (from 12 templates + overrides) with 5-finger/mitten rig.' },
+  { name: 'edit_character_parts', category: 'Scene & Core', inputs: 'character, head, mouth, hand, leg, outfit, accessories, palette', description: 'Deeply rebuild head/mouth/hand/leg/outfit/accessories/parts in place while keeping transforms & tracks.' },
+  { name: 'set_scene_angle', category: 'Scene & Core', inputs: 'angle, zoom, yaw, pitch, focal, turnHeads', description: 'Apply one of 12 cinematic angle presets and enable 2.5D perspective projection.', runnable: true },
+  { name: 'animate_depth_move', category: 'Motion & Acting', inputs: 'character, toX, toDepth, fromX, fromDepth, at, duration, withWalkCycle', description: 'Animate character walking through 2.5D depth with perspective scaling & walk cycle.' },
+  { name: 'set_head_angle', category: 'Motion & Acting', inputs: 'character, yaw, pitch, fromYaw, at, duration', description: 'Animate 2.5D head yaw (-1..1) & pitch (-1..1) with spherical feature foreshortening.', runnable: true },
+  { name: 'create_part_scene', category: 'Pipeline & Publish', inputs: 'name, backdrop, angle, aspect, title, subtitle, duration, seed, cast, lines, replace', description: 'One-call multiplane 2.5D scene creation with Part-Kit cast, depth backdrops & Bangla lip-sync.' },
 ];

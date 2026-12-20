@@ -18,6 +18,7 @@ projects/yamdoot-vs-kerani/.env
 # Local secrets written by `elevenlabs onboard`
 /.env
 examples/out_v3/
+examples/out_partkit/
 .animatic-cache/
 .animatic-plugins/
 .animatic-audio/

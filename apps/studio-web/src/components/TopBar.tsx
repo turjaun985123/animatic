@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import type { TemplateId } from '../engine/types';
 
-export type ViewTab = 'studio' | 'tools' | 'motion-nl' | 'repo';
+export type ViewTab = 'main-repo' | 'studio' | 'tools' | 'motion-nl' | 'repo';
 
 interface TopBarProps {
   activeTab: ViewTab;
@@ -58,9 +58,10 @@ export const TopBar: React.FC<TopBarProps> = ({
     setTimeout(() => setHashCopied(false), 1200);
   };
 
-  const tabs: Array<{ id: ViewTab; label: string; icon: React.ReactNode }> = [
+  const tabs: Array<{ id: ViewTab; label: string; icon: React.ReactNode; badge?: string }> = [
+    { id: 'main-repo', label: 'Main Repo Build', icon: <Download className="w-3.5 h-3.5" />, badge: 'NEW' },
     { id: 'studio', label: 'Studio', icon: <Clapperboard className="w-3.5 h-3.5" /> },
-    { id: 'tools', label: '74 Tools', icon: <Terminal className="w-3.5 h-3.5" /> },
+    { id: 'tools', label: '90 Tools', icon: <Terminal className="w-3.5 h-3.5" /> },
     { id: 'motion-nl', label: 'Motion-NL', icon: <Sparkles className="w-3.5 h-3.5" /> },
     { id: 'repo', label: 'Repo & Docs', icon: <FolderGit2 className="w-3.5 h-3.5" /> },
   ];
@@ -127,6 +128,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             >
               {tab.icon}
               <span className="hidden sm:inline">{tab.label}</span>
+              {tab.badge && <span className={`text-[8px] font-bold px-1 py-0.2 rounded ${active ? 'bg-[#f29c4b] text-[#0c1215]' : 'bg-[#1d9a9c] text-[#0c1215]'}`}>{tab.badge}</span>}
             </button>
           );
         })}

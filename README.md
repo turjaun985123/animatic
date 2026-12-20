@@ -147,15 +147,20 @@ the H.264 encode. Identical pixels either way — determinism is by frame hash.
 ## Browser Studio UI
 
 `apps/studio-web` is a self-contained React 19 + Vite + Tailwind v4 browser UI
-for Animatic: Studio canvas/timeline, tool console, Motion NL planner, repo
-docs and clone/export helpers. It embeds a lightweight browser-side evaluator
-and Canvas 2D renderer (deterministic PRNG, templates, lip-sync, motion parser)
-so the UI runs without a server; the Node `@animatic/*` packages remain the
-source of truth for final renders, CLI, REST API and MCP.
+for Animatic: Studio canvas/timeline, 90-tool console, Motion NL planner, a
+Main Repo Build tab (embedded repo ZIP/patch/MP4/PNG downloads, interactive
+Part-Kit & 2.5D angle lab, rendered showcase gallery), repo docs and
+clone/export helpers. It embeds a lightweight browser-side evaluator and
+Canvas 2D renderer (deterministic PRNG, templates, lip-sync, motion parser,
+Part-Kit hand/head/foot/yaw preview) so the UI runs without a server; the Node
+`@animatic/*` packages remain the source of truth for final renders, CLI, REST
+API and MCP. `apps/studio-web/src/generated/repoBundleBase64.ts` is generated
+from the repo + showcase outputs by `tools/build-studio-bundle.ts`.
 
 ```bash
 pnpm install
-pnpm web:dev       # local dev server
+pnpm web:bundle    # refresh embedded Main Repo zip/gallery bundle
+pnpm web:dev       # local dev server (runs web:bundle first)
 pnpm web:build     # single-file production build in apps/studio-web/dist/
 pnpm web:preview   # preview the built app
 ```

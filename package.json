@@ -22,13 +22,15 @@
     "reel:look": "tsx tools/gen-look-reel.ts",
     "profile:render": "tsx tools/profile-render.ts",
     "cli": "tsx packages/agent/src/cli.ts",
-    "web:dev": "pnpm --filter animatic-studio-web dev",
-    "web:build": "pnpm --filter animatic-studio-web build",
+    "web:bundle": "tsx tools/build-studio-bundle.ts",
+    "web:dev": "pnpm web:bundle && pnpm --filter animatic-studio-web dev",
+    "web:build": "pnpm web:bundle && pnpm --filter animatic-studio-web build",
     "web:preview": "pnpm --filter animatic-studio-web preview"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
     "@vitest/coverage-v8": "4.1.12",
+    "fflate": "^0.8.4",
     "oxlint": "^1.98.0",
     "tsx": "^4.19.0",
     "typescript": "^5.9.0",

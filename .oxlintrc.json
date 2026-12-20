@@ -5,7 +5,10 @@
     "examples/out/**",
     "examples/out_v2/**",
     "examples/out_v3/**",
+    "examples/out_partkit/**",
     "examples/gallery/**",
-    "eval/results/**"
+    "eval/results/**",
+    "apps/studio-web/src/generated/**",
+    "apps/studio-web/dist/**"
   ]
 }

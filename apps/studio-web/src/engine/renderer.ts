@@ -364,6 +364,126 @@ function drawLimb(
   return { x1, y1, x2, y2 };
 }
 
+function drawHandPoseShape(
+  ctx: CanvasRenderingContext2D,
+  wx: number,
+  wy: number,
+  foreAngle: number,
+  poseName: string,
+  variant: string,
+  skin: string,
+  line: string,
+  sc: number
+) {
+  ctx.save();
+  ctx.translate(wx, wy);
+  // Align local +Y along forearm->hand direction (sin(a), cos(a)) using rotate
+  ctx.rotate(-foreAngle);
+  ctx.strokeStyle = line;
+  ctx.lineWidth = Math.max(1.2, 2.2 * sc);
+  ctx.fillStyle = skin;
+
+  if (variant === 'mitten') {
+    ctx.beginPath();
+    ctx.ellipse(0, 9 * sc, 9 * sc, 11 * sc, 0, 0, Math.PI * 2);
+    ctx.fill(); ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(7 * sc, 6 * sc, 4 * sc, 6.5 * sc, -0.5, 0, Math.PI * 2);
+    ctx.fill(); ctx.stroke();
+    ctx.restore();
+    return;
+  }
+
+  const capsule = (x1: number, y1: number, x2: number, y2: number, w: number) => {
+    ctx.strokeStyle = skin;
+    ctx.lineWidth = w;
+    ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+    ctx.strokeStyle = line;
+    ctx.lineWidth = Math.max(1, 1.3 * sc);
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+  };
+
+  const palm = (hw: number, hh: number) => {
+    ctx.fillStyle = skin; ctx.strokeStyle = line; ctx.lineWidth = Math.max(1.2, 1.8 * sc);
+    ctx.beginPath(); ctx.ellipse(0, hh * 0.6, hw, hh, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  };
+
+  if (poseName === 'open' || poseName === 'relaxed') {
+    const spread = poseName === 'open' ? 4.2 : 3.4;
+    const lift = poseName === 'open' ? 0 : 2;
+    for (let i = 0; i < 4; i++) {
+      const ox = (i - 1.5) * spread * sc * 0.9;
+      const len = (i === 1 ? 12 : i === 0 || i === 2 ? 11 : 9) * sc - lift * sc;
+      capsule(ox, 5 * sc, ox * 1.15, 5 * sc + len, 3.6 * sc);
+    }
+    palm(8.2 * sc, 7.2 * sc);
+    capsule(5 * sc, 2 * sc, 13 * sc, 8 * sc, 4 * sc);
+  } else if (poseName === 'point') {
+    palm(8 * sc, 7 * sc);
+    capsule(-4 * sc, 9 * sc, -4 * sc, 23 * sc, 4 * sc);
+    capsule(6 * sc, 2 * sc, -1 * sc, 11 * sc, 3.8 * sc);
+  } else if (poseName === 'thumbsUp') {
+    palm(8 * sc, 7.5 * sc);
+    capsule(4 * sc, -2 * sc, 4 * sc, -15 * sc, 5 * sc);
+  } else if (poseName === 'peace') {
+    palm(8 * sc, 7 * sc);
+    capsule(-3 * sc, 7 * sc, -10 * sc, 21 * sc, 3.8 * sc);
+    capsule(3 * sc, 7 * sc, 10 * sc, 21 * sc, 3.8 * sc);
+    capsule(6 * sc, 2 * sc, -2 * sc, 10 * sc, 3.8 * sc);
+  } else if (poseName === 'pinch') {
+    palm(7.5 * sc, 6.5 * sc);
+    capsule(-4 * sc, 7 * sc, -2 * sc, 15 * sc, 3.8 * sc);
+    capsule(6 * sc, 3 * sc, -2 * sc, 15 * sc, 4 * sc);
+  } else {
+    // fist / grip
+    palm(9 * sc, 8 * sc);
+    for (let i = 0; i < 3; i++) {
+      const kx = (-4 + i * 4) * sc;
+      capsule(kx, 10 * sc, kx, 13 * sc, 3.2 * sc);
+    }
+  }
+  ctx.restore();
+}
+
+function drawShoeShape(
+  ctx: CanvasRenderingContext2D,
+  ax: number,
+  ay: number,
+  style: string,
+  color: string,
+  skin: string,
+  line: string,
+  sc: number
+) {
+  ctx.save();
+  ctx.translate(ax - 2 * sc, ay);
+  ctx.fillStyle = style === 'barefoot' ? skin : color;
+  ctx.strokeStyle = line;
+  ctx.lineWidth = Math.max(1.2, 2 * sc);
+  ctx.beginPath();
+  ctx.moveTo(-6 * sc, -7 * sc);
+  ctx.lineTo(4 * sc, -7 * sc);
+  ctx.lineTo(15 * sc, -2 * sc);
+  ctx.quadraticCurveTo(17 * sc, 3 * sc, 13 * sc, 3 * sc);
+  ctx.lineTo(-7 * sc, 3 * sc);
+  ctx.closePath();
+  ctx.fill(); ctx.stroke();
+  if (style === 'sneaker') {
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(-6 * sc, 0, 21 * sc, 3.2 * sc);
+  } else if (style === 'boot') {
+    ctx.fillStyle = color;
+    ctx.fillRect(-6 * sc, -14 * sc, 11 * sc, 8 * sc);
+    ctx.strokeRect(-6 * sc, -14 * sc, 11 * sc, 8 * sc);
+  } else if (style === 'sandal') {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 3 * sc;
+    ctx.beginPath(); ctx.moveTo(0, -6 * sc); ctx.lineTo(6 * sc, 0); ctx.stroke();
+  }
+  ctx.restore();
+}
+
 function drawRigCharacter(
   ctx: CanvasRenderingContext2D,
   char: CharacterNode,
@@ -435,7 +555,7 @@ function drawRigCharacter(
   const bodyShiftX = Math.sin(pose.lean) * 28 * scale;
 
   // Back/left arm
-  drawLimb(
+  const lArm = drawLimb(
     ctx,
     bodyShiftX - 24 * scale,
     shoulderY + 8 * scale,
@@ -446,8 +566,13 @@ function drawRigCharacter(
     isNeon ? '#10252a' : char.colors.shirt,
     18 * scale,
     char.colors.skin,
-    9 * scale
+    char.parts ? 4 * scale : 9 * scale
   );
+  if (char.parts) {
+    const lx = bodyShiftX - 24 * scale, ly = shoulderY + 8 * scale;
+    const fx = (lArm.x2 - lx) / 80, fy = (lArm.y2 - ly) / 80;
+    drawHandPoseShape(ctx, lArm.x2, lArm.y2, Math.atan2(fx, fy), char.parts.handPoseL ?? 'relaxed', char.parts.handVariant ?? 'five', char.colors.skin, char.colors.line, scale * 0.85);
+  }
 
   // Legs (left & right)
   const lLeg = drawLimb(
@@ -474,8 +599,13 @@ function drawRigCharacter(
     isNeon ? '#14222b' : char.colors.pants,
     22 * scale,
     char.colors.shoe,
-    11 * scale
+    char.parts ? 3 * scale : 11 * scale
   );
+  if (char.parts) {
+    const fs = char.parts.footStyle ?? 'shoe';
+    drawShoeShape(ctx, lLeg.x2, lLeg.y2, fs, char.colors.shoe, char.colors.skin, char.colors.line, scale);
+    drawShoeShape(ctx, rLeg.x2, rLeg.y2, fs, char.colors.shoe, char.colors.skin, char.colors.line, scale);
+  }
 
   // Torso outfit (sari, kurta, salwar, shirt)
   ctx.save();
@@ -569,17 +699,26 @@ function drawRigCharacter(
     isNeon ? '#10252a' : char.colors.shirt,
     18 * scale,
     char.colors.skin,
-    9.5 * scale
+    char.parts ? 4 * scale : 9.5 * scale
   );
+  if (char.parts) {
+    const rx = bodyShiftX + 24 * scale, ry = shoulderY + 8 * scale;
+    const fx = (rArm.x2 - rx) / 80, fy = (rArm.y2 - ry) / 80;
+    drawHandPoseShape(ctx, rArm.x2, rArm.y2, Math.atan2(fx, fy), char.parts.handPoseR ?? 'relaxed', char.parts.handVariant ?? 'five', char.colors.skin, char.colors.line, scale * 0.85);
+  }
 
   // Neck
   ctx.fillStyle = char.colors.skin;
   ctx.fillRect(bodyShiftX - 8 * scale, shoulderY - 12 * scale, 16 * scale, 18 * scale);
 
   // Head group
+  const hYaw = char.parts?.headYaw ?? 0;
+  const hFore = hYaw !== 0 ? Math.max(0.35, Math.cos(hYaw * Math.PI * 0.45)) : 1;
+  const hShift = hYaw !== 0 ? Math.sin(hYaw * Math.PI * 0.5) * 11 * scale : 0;
   ctx.save();
-  ctx.translate(bodyShiftX, headCenterY);
+  ctx.translate(bodyShiftX + hShift, headCenterY);
   ctx.rotate(pose.headTilt);
+  if (hYaw !== 0) ctx.scale(hFore, 1);
 
   // Nusrat spring-animated ponytail behind head
   if (char.features.hairStyle === 'ponytail') {

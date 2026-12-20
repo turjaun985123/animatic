@@ -48,7 +48,7 @@ export const ToolsConsoleView: React.FC<ToolsConsoleViewProps> = ({ scene, curre
 
   return (
     <div className="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden bg-[#0c1215]">
-      {/* Left: Searchable 74-Tool Directory */}
+      {/* Left: Searchable 90-Tool Directory */}
       <div className="w-full lg:w-[390px] border-b lg:border-b-0 lg:border-r border-[#223238] bg-[#10171b] flex flex-col min-h-0 shrink-0">
         <div className="p-3 border-b border-[#223238] space-y-2.5">
           <div className="flex items-center justify-between">
@@ -83,7 +83,7 @@ export const ToolsConsoleView: React.FC<ToolsConsoleViewProps> = ({ scene, curre
                     : 'bg-[#141f24] border-[#213137] text-[#8ea5ab] hover:text-[#e6eff0]'
                 }`}
               >
-                {cat === 'All' ? 'All (74)' : cat.split(' ')[0]}
+                {cat === 'All' ? `All (${ALL_74_TOOLS.length})` : cat.split(' ')[0]}
               </button>
             ))}
           </div>
