@@ -140,3 +140,21 @@ reasons}`, `qa`, `determinism`, `frameRanges` and `suggestions` (valid tool
 calls such as `apply_postfx`, `add_action`, `add_dialogue`). Certification
 requires overall ≥85, every applicable subscore ≥70, zero lint errors and a
 stable determinism check; hero-ready requires ≥92.
+
+## Recipe — Studio Character looks (v4 P1)
+
+Cast from the curated studio catalog, then restyle in place:
+
+```
+list_character_looks {}
+add_character {id: "hero", look: "rafi-student", x: 200, y: 300}
+apply_character_look {character: "hero", look: "nadia-street"}
+apply_character_look {character: "hero", accessories: ["turban", "necklace"], palette: {accent: "#f97316"}}
+```
+
+Looks cover outfits (`shirt, kurta, panjabi, sari, robe, jacket, hoodie,
+dress`), hair (`side, tuft, ponytail, bald, hood, bun, curly, long, cap`),
+accessories (`glasses, mustache, beard, earrings, bindi, necklace, scarf,
+turban, watch, apron`), `hands: "five"` (20 finger bones) and face shapes
+(`round, oval, square`). Direct API: `buildStudioLook(id, overrides)` or
+`buildStudioCharacter(spec)` from `@animatic/character`.

@@ -1,7 +1,7 @@
 # Animatic — Agent Guide
 
 Written for an LLM agent (possibly without vision). Everything you need to go
-from a text brief to a finished MP4 using only the tool API. The same 75 tools
+from a text brief to a finished MP4 using only the tool API. The same 77 tools
 are exposed over MCP (stdio), the CLI, the HTTP API and in-process via
 `createFullExecutor` / `registerAllTools` (single source of truth). Full
 generated tool list: [CAPABILITIES.md](CAPABILITIES.md); schemas:
@@ -15,7 +15,7 @@ fix from suggested patches → `render_final`. Never render final with lint erro
 | Tool | Purpose |
 |---|---|
 | `create_project {width,height,fps,aspect?,background?,backgroundTo?}` | fresh scene (adds camera + overlay nodes). Aspects: `16:9`, `9:16`, `1:1`, `4:3` |
-| `add_character {id,kind,x,y,height?,colors?}` | `stickman` / `blob` / `humanoid`. `x,y` = ground point. Fully rigged (mouth/eye/brow slots) |
+| `add_character {id, kind?, preset?, look?, x, y, height?, colors?, outfit?, hairStyle?, accessories?, hands?, gloves?, face?}` | Add a rigged character: stickman/blob/humanoid, a Bangladeshi preset, or a Studio Character v2 look with outfit/hair/accessory/five-finger-hand styling. |
 | `add_prop {id,kind,x,y,scale?,color?}` | ball, box, pointer, microphone, chair, table, lamp, heart, star, arrow, coin, tree |
 | `set_background {kind?\|color?,gradientTo?}` | kinds: `studio`, `outdoors`, `room`, `stage` |
 | `set_camera {x,y,zoom,rot?,at?,duration?}` | static, or animated pan from current camera over `duration` starting at `at` |
@@ -56,6 +56,8 @@ fix from suggested patches → `render_final`. Never render final with lint erro
 | `publish_plan {profile?, title?, description?, hashtags?, …}` | Prepare metadata, ranked thumbnails, A/B variants and a dry-run upload manifest (never uploads). |
 | `review_gate {comments?, score?, minScore?, maxErrors?, applyCommentPatches?}` / `semantic_merge {base, ours, theirs, apply?}` | Approval gate/comments and three-way semantic scene merge. |
 | `score_studio_grade {scene?, path?, times?, critic?, lint?}` | Deterministic Studio Grade Score (0–100): 9 weighted subscores, QA + determinism checks, certification flags, frame ranges and actionable tool suggestions. Optional critic panel `{source, scores}` blends 60/40 with code metrics. |
+| `list_character_looks {}` | Studio Character v2 catalog: 8 curated looks + valid outfits, hair styles, accessories, hands and face shapes. |
+| `apply_character_look {character, look?, outfit?, hairStyle?, accessories?, hands?, gloves?, face?, palette?, height?}` | Restyle a character in place (curated look rebuild or style patch) without touching its node position or animation tracks. |
 
 Every tool validates input with zod and returns either `{ok:true,result}` or
 `{ok:false,error:{code,message,hint,details?}}`. **Read `hint` — it tells you the fix.**

@@ -2,6 +2,15 @@
 
 ## 4.0.0-dev — v4 "Studio Grade" (in progress)
 
+- Phase 1 (characters): new `@animatic/character` package with Studio
+  Character v2 (`buildStudioCharacter`, `customizeCharacter`,
+  `buildStudioLook`, 8 curated looks, 8 outfits, 9 hair styles, 10
+  accessories, five-finger hands, face shapes, palettes, builds). Renderer
+  support split into `packages/render/src/characterLook.ts` (legacy goldens
+  unchanged). New tools `list_character_looks`, `apply_character_look`; extended
+  `add_character` with `look`/style fields (77 tools). Fixed spring cache
+  out-of-order determinism bug in `packages/core/src/sceneEval.ts`; added
+  `skiaDrawStudioChar` bench case.
 - Phase 0: added deterministic Studio Grade Score (`score_studio_grade`,
   `packages/agent/src/sgs.ts`, re-export `packages/eval/src/sgs.ts`) with 9
   weighted subscores, QA/determinism checks, certification and actionable

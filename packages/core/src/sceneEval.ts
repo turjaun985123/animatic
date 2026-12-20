@@ -297,8 +297,8 @@ function springOverrides(scene: SceneDocument, node: Extract<SceneNode, { type: 
       }
       entry.main = state;
     } else {
-      let best = entry.checkpoints[0];
-      for (const c of entry.checkpoints) if (c.t <= t && (!best || c.t > best.t)) best = c;
+      let best: { t: number; state: SpringChainState } | undefined;
+      for (const c of entry.checkpoints) if (c.t <= t + 1e-9 && (!best || c.t > best.t)) best = c;
       state = best ? cloneChain(best.state) : initSpringChain(targetsAt(0)[0]!, targetsAt(0).slice(1));
       while (state.t < t - 1e-12) state = stepSpringChain(state, targetsAt(state.t + h), entry.lengths, opts, h);
     }

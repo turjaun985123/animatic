@@ -129,3 +129,19 @@ Ambiguities resolved in the simplest extensible way (per mission instructions).
     JS post-FX stack (bloom/posterize) at ~190 ms/frame (73% of frame time):
     sequential 0.12× realtime with stack, 0.43× without. Optimizing post-FX and
     measuring real throughput is a v4 performance task, not a tuned threshold.
+
+26. **Studio Character v2 lives in `@animatic/character`, not inside the rig.**
+    The rig stays the deterministic bone/animation substrate; the new package
+    owns validated specs (zod), styling (outfit, hair, accessories, hands,
+    face, palette, build proportions), 8 curated looks, and pure
+    `customizeCharacter` restyling. `add_character` accepts looks/styles, and
+    two new tools (`list_character_looks`, `apply_character_look`) preserve
+    node transforms and tracks. Five-finger hands reuse `attachHands`; legacy
+    characters with no new params render byte-identically (goldens unchanged).
+27. **Spring cache evaluation order bug fixed (determinism).** While testing
+    studio looks we found `springOverrides` seeded its checkpoint search with
+    `entry.checkpoints[0]` even when that checkpoint was later than the
+    requested time, so re-rendering an earlier time after a later time changed
+    the frame (violating cache-vs-cold determinism). The search now only
+    considers checkpoints with `t <= requested + 1e-9`. Regression tests cover
+    out-of-order/replayed times in `tests/character.test.ts`.

@@ -2,6 +2,10 @@ import { mouthGeometry } from "@animatic/assets";
 import { mixHex, type FrameCharacter, type FrameNode } from "@animatic/core";
 import type { SkiaCtx } from "./skiaTypes.js";
 import { limb, circle, ellipseAt, pathFromPoints, beginLimbBatch, flushLimbBatch } from "./drawHelpers.js";
+import {
+  isStudioHair, hasAccessory, drawStudioHairBack, drawStudioHairFront, drawStudioHeadShape,
+  drawStudioBindi, drawStudioGarment, drawStudioAccessories,
+} from "./characterLook.js";
 
 export function drawMouth(ctx: SkiaCtx, fc: FrameCharacter, hasJawTrack: boolean): void {
   const head = fc.head;
@@ -133,6 +137,7 @@ export function drawFace(ctx: SkiaCtx, fc: FrameCharacter, hasJawTrack: boolean)
       limb(ctx, base, tip, Math.max(1, R * 0.035), line);
     }
   }
+  drawStudioBindi(ctx, fc);
   drawMouth(ctx, fc, hasJawTrack);
 }
 export function drawCharacter(ctx: SkiaCtx, node: FrameNode, hasJawTrack: boolean): void {
@@ -145,6 +150,8 @@ export function drawCharacter(ctx: SkiaCtx, node: FrameNode, hasJawTrack: boolea
   const shirt = fc.colors["shirt"] ?? line;
   const pants = fc.colors["pants"] ?? line;
   const hairC = fc.colors["hair"] ?? line;
+  const studioHair = isStudioHair(fc);
+  const handTint = fc.params["gloves"] === true ? (fc.colors["glove"] ?? "#374151") : null;
   const limbW = (fc.params["limbWidth"] as number) ?? fc.lineWeight;
   const torsoW = (fc.params["torsoWidth"] as number) ?? fc.height * 0.2;
   ctx.save();
@@ -174,12 +181,12 @@ export function drawCharacter(ctx: SkiaCtx, node: FrameNode, hasJawTrack: boolea
     const shade = fc.kind !== "stickman";
     if (up && fo) limb(ctx, up.origin, fo.origin, width, upperColor, shade);
     if (fo && ha) limb(ctx, fo.origin, ha.origin, width * 0.9, foreColor, shade);
-    if (ha) circle(ctx, ha.tip, width * 0.75, fc.kind === "stickman" ? line : skin);
+    if (ha) circle(ctx, ha.tip, width * 0.75, handTint ?? (fc.kind === "stickman" ? line : skin));
     // fingers (v2 hand rig): every bone whose name contains "_finger" or "_thumb"
     for (const [bname, fb] of Object.entries(bones)) {
       if (!bname.includes("_finger") && !bname.includes("_thumb")) continue;
       if (!fb.parent?.startsWith((fc.roles[`hand_${side}`] ?? `hand_${side}`))) continue;
-      limb(ctx, fb.origin, fb.tip, Math.max(1.5, width * 0.34), fc.kind === "stickman" ? line : skin);
+      limb(ctx, fb.origin, fb.tip, Math.max(1.5, width * 0.34), handTint ?? (fc.kind === "stickman" ? line : skin));
     }
   };
   const legChain = (side: string, thighColor: string, shinColor: string, width: number) => {
@@ -199,9 +206,10 @@ export function drawCharacter(ctx: SkiaCtx, node: FrameNode, hasJawTrack: boolea
     const center = { x: ((hips?.origin.x ?? top.x) + top.x) / 2 + fc.head.dir.x * -6, y: ((hips?.origin.y ?? top.y) + top.y) / 2 };
     const bodyRx = torsoW * 0.72, bodyRy = Math.abs(top.y - (hips?.origin.y ?? top.y)) * 0.58 + fc.head.radius * 0.55;
     ellipseAt(ctx, center, bodyRx, bodyRy, 0, bodyC, line, Math.max(2, fc.lineWeight * 0.5));
-    limbChain("L", bodyC, skin, limbW);
-    limbChain("R", bodyC, skin, limbW);
+    limbChain("L", bodyC, handTint ?? skin, limbW);
+    limbChain("R", bodyC, handTint ?? skin, limbW);
     drawFace(ctx, fc, hasJawTrack);
+    drawStudioAccessories(ctx, fc);
   } else if (fc.kind === "humanoid") {
     const outfit = (fc.params["outfit"] as string) ?? "shirt";
     const outfitColor = fc.colors[outfit] ?? shirt;
@@ -211,12 +219,12 @@ export function drawCharacter(ctx: SkiaCtx, node: FrameNode, hasJawTrack: boolea
     flushLimbBatch(ctx); // legs under the robe skirt
     beginLimbBatch();
     // robe / kurta skirt over the thighs (yamdoot's long cloak, haripada's kurta)
-    if ((outfit === "robe" || outfit === "kurta" || outfit === "sari") && hips && torsoB) {
+    if ((outfit === "robe" || outfit === "kurta" || outfit === "sari" || outfit === "panjabi" || outfit === "dress") && hips && torsoB) {
       const tdir = { x: Math.cos(torsoB.rotWorld), y: Math.sin(torsoB.rotWorld) };
       const perpV = { x: -tdir.y, y: tdir.x };
-      const robeLen = legLen * (outfit === "robe" ? 0.92 : outfit === "sari" ? 0.72 : 0.52);
+      const robeLen = legLen * (outfit === "robe" ? 0.92 : outfit === "sari" ? 0.72 : outfit === "panjabi" ? 0.56 : outfit === "dress" ? 0.5 : 0.52);
       const hemCenter = { x: hips.origin.x - tdir.x * robeLen, y: hips.origin.y - tdir.y * robeLen };
-      const waistW = torsoW * 0.56, hemW = torsoW * (outfit === "robe" ? 0.92 : outfit === "sari" ? 0.82 : 0.72);
+      const waistW = torsoW * 0.56, hemW = torsoW * (outfit === "robe" ? 0.92 : outfit === "sari" ? 0.82 : outfit === "panjabi" ? 0.78 : outfit === "dress" ? 0.98 : 0.72);
       const pp = (base: { x: number; y: number }, off: number) => ({ x: base.x + perpV.x * off, y: base.y + perpV.y * off });
       pathFromPoints(ctx, [pp(hips.origin, -waistW), pp(hips.origin, waistW), pp(hemCenter, hemW), pp(hemCenter, -hemW)], true);
       ctx.fillStyle = outfitColor; ctx.fill();
@@ -249,6 +257,7 @@ export function drawCharacter(ctx: SkiaCtx, node: FrameNode, hasJawTrack: boolea
       }
       void dirv;
     }
+    drawStudioGarment(ctx, fc);
     // arms: outfit sleeves, skin forearms/hands
     for (const side of ["L", "R"] as const) {
       const up = role(`upperArm_${side}`), fo = role(`forearm_${side}`), ha = role(`hand_${side}`);
@@ -259,11 +268,11 @@ export function drawCharacter(ctx: SkiaCtx, node: FrameNode, hasJawTrack: boolea
         limb(ctx, fo.origin, mid, limbW * 0.8, outfitColor);
         limb(ctx, mid, ha.origin, limbW * 0.75, skin);
       }
-      if (ha) circle(ctx, ha.tip, limbW * 0.55, skin);
+      if (ha) circle(ctx, ha.tip, limbW * 0.55, handTint ?? skin);
       for (const [bname, fb] of Object.entries(bones)) {
         if (!bname.includes("_finger") && !bname.includes("_thumb")) continue;
         if (!fb.parent?.startsWith((fc.roles[`hand_${side}`] ?? `hand_${side}`))) continue;
-        limb(ctx, fb.origin, fb.tip, Math.max(1.5, limbW * 0.34), skin, true);
+        limb(ctx, fb.origin, fb.tip, Math.max(1.5, limbW * 0.34), handTint ?? skin, true);
       }
     }
     flushLimbBatch(ctx);
@@ -285,7 +294,10 @@ export function drawCharacter(ctx: SkiaCtx, node: FrameNode, hasJawTrack: boolea
       const ec = { x: headC.x + fc.head.right.x * side * R * 0.94, y: headC.y + fc.head.right.y * side * R * 0.94 };
       circle(ctx, ec, R * 0.16, skin, line, Math.max(1, R * 0.03));
     }
-    circle(ctx, headC, R, skin, line, Math.max(1.5, fc.lineWeight * 0.4));
+    drawStudioHairBack(ctx, fc, hairC, line);
+    if (!drawStudioHeadShape(ctx, fc, skin, line, Math.max(1.5, fc.lineWeight * 0.4))) {
+      circle(ctx, headC, R, skin, line, Math.max(1.5, fc.lineWeight * 0.4));
+    }
     // horns (yamdoot)
     if (fc.params["horns"]) {
       for (const side of [-1, 1]) {
@@ -298,7 +310,7 @@ export function drawCharacter(ctx: SkiaCtx, node: FrameNode, hasJawTrack: boolea
       }
     }
     // hair band (arc over the top of the head, oriented by head axes)
-    if (hairStyle !== "bald" && hairStyle !== "hood") {
+    if (hairStyle !== "bald" && hairStyle !== "hood" && !studioHair && !hasAccessory(fc, "turban")) {
       const a0 = Math.atan2(fc.head.dir.y, fc.head.dir.x);
       const pts: Array<{ x: number; y: number }> = [];
       const outer = R * 1.0, innerR = R * 0.66;
@@ -313,6 +325,7 @@ export function drawCharacter(ctx: SkiaCtx, node: FrameNode, hasJawTrack: boolea
         }
       }
     }
+    drawStudioHairFront(ctx, fc, hairC, line);
     drawFace(ctx, fc, hasJawTrack);
     // hair spring bones over the cap (tufts that bounce with motion)
     if (hairStyle !== "hood" && hairStyle !== "bald") {
@@ -320,6 +333,7 @@ export function drawCharacter(ctx: SkiaCtx, node: FrameNode, hasJawTrack: boolea
       let prevPt = hairBones[0]?.origin;
       for (const hb of hairBones) { if (prevPt && hb) limb(ctx, prevPt, hb.tip, limbW * 0.45, hairC); prevPt = hb?.tip; }
     }
+    drawStudioAccessories(ctx, fc);
   } else {
     // stickman
     legChain("L", line, line, limbW);

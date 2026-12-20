@@ -1085,6 +1085,7 @@ Type: union
 | id | string | yes |
 | kind | union | no |
 | preset | string | no |
+| look | string | no |
 | x | number | no |
 | y | number | no |
 | height | number | no |
@@ -1093,6 +1094,12 @@ Type: union
 | hair | boolean | no |
 | mouthSet | string | no |
 | lineWeight | number | no |
+| outfit | string | no |
+| hairStyle | string | no |
+| accessories | array | no |
+| hands | string | no |
+| gloves | boolean | no |
+| face | object | no |
 
 ```json
 {
@@ -1125,6 +1132,9 @@ Type: union
         "rafi",
         "nusrat"
       ]
+    },
+    "look": {
+      "type": "string"
     },
     "x": {
       "default": 200,
@@ -1162,6 +1172,85 @@ Type: union
     "lineWeight": {
       "type": "number",
       "exclusiveMinimum": 0
+    },
+    "outfit": {
+      "type": "string",
+      "enum": [
+        "shirt",
+        "kurta",
+        "panjabi",
+        "sari",
+        "robe",
+        "jacket",
+        "hoodie",
+        "dress"
+      ]
+    },
+    "hairStyle": {
+      "type": "string",
+      "enum": [
+        "side",
+        "tuft",
+        "ponytail",
+        "bald",
+        "hood",
+        "bun",
+        "curly",
+        "long",
+        "cap"
+      ]
+    },
+    "accessories": {
+      "maxItems": 12,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "glasses",
+          "mustache",
+          "beard",
+          "earrings",
+          "bindi",
+          "necklace",
+          "scarf",
+          "turban",
+          "watch",
+          "apron"
+        ]
+      }
+    },
+    "hands": {
+      "type": "string",
+      "enum": [
+        "mitten",
+        "five"
+      ]
+    },
+    "gloves": {
+      "type": "boolean"
+    },
+    "face": {
+      "type": "object",
+      "properties": {
+        "shape": {
+          "type": "string",
+          "enum": [
+            "round",
+            "oval",
+            "square"
+          ]
+        },
+        "ageLines": {
+          "type": "boolean"
+        },
+        "eyeStyle": {
+          "type": "string",
+          "enum": [
+            "dot",
+            "oval"
+          ]
+        }
+      }
     }
   },
   "required": [
@@ -3926,5 +4015,147 @@ Type: union
       "type": "boolean"
     }
   }
+}
+```
+
+### `list_character_looks`
+
+| Field | Type | Required |
+|---|---|---|
+
+```json
+{
+  "type": "object",
+  "properties": {}
+}
+```
+
+### `apply_character_look`
+
+| Field | Type | Required |
+|---|---|---|
+| character | string | yes |
+| look | string | no |
+| outfit | string | no |
+| hairStyle | string | no |
+| accessories | array | no |
+| hands | string | no |
+| gloves | boolean | no |
+| face | object | no |
+| palette | object | no |
+| height | number | no |
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "character": {
+      "type": "string",
+      "minLength": 1
+    },
+    "look": {
+      "type": "string",
+      "minLength": 1
+    },
+    "outfit": {
+      "type": "string",
+      "enum": [
+        "shirt",
+        "kurta",
+        "panjabi",
+        "sari",
+        "robe",
+        "jacket",
+        "hoodie",
+        "dress"
+      ]
+    },
+    "hairStyle": {
+      "type": "string",
+      "enum": [
+        "side",
+        "tuft",
+        "ponytail",
+        "bald",
+        "hood",
+        "bun",
+        "curly",
+        "long",
+        "cap"
+      ]
+    },
+    "accessories": {
+      "maxItems": 12,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "glasses",
+          "mustache",
+          "beard",
+          "earrings",
+          "bindi",
+          "necklace",
+          "scarf",
+          "turban",
+          "watch",
+          "apron"
+        ]
+      }
+    },
+    "hands": {
+      "type": "string",
+      "enum": [
+        "mitten",
+        "five"
+      ]
+    },
+    "gloves": {
+      "type": "boolean"
+    },
+    "face": {
+      "type": "object",
+      "properties": {
+        "shape": {
+          "type": "string",
+          "enum": [
+            "round",
+            "oval",
+            "square"
+          ]
+        },
+        "ageLines": {
+          "type": "boolean"
+        },
+        "eyeStyle": {
+          "type": "string",
+          "enum": [
+            "dot",
+            "oval"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "palette": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^(#[0-9a-fA-F]{3,8}|rgba?\\([\\d.,\\s%]+\\))$"
+      }
+    },
+    "height": {
+      "type": "number",
+      "minimum": 40,
+      "maximum": 2000
+    }
+  },
+  "required": [
+    "character"
+  ]
 }
 ```

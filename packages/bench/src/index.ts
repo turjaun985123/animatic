@@ -5,6 +5,7 @@ import { solveTwoBoneIK } from "@animatic/rig";
 import { stepSpringChain, initSpringChain } from "@animatic/core";
 import { renderFrame, SceneBuilder } from "@animatic/core";
 import { renderFrameToCanvas, canvasToRaw } from "@animatic/render";
+import { buildStudioLook } from "@animatic/character";
 
 export interface BenchResult { name: string; kind: "micro" | "macro"; opsPerSec: number; msPerOp: number; detail?: string }
 export interface BenchReport { machine: { platform: string; arch: string; node: string; cores: number }; results: BenchResult[]; rssMB: number }
@@ -67,6 +68,17 @@ export function microBenchmarks(scale = 1): BenchResult[] {
     const iters = Math.max(3, Math.round(30 * s));
     const r = timeIt(() => { canvasToRaw(renderFrameToCanvas(fs, { width: 640, height: 360 })); }, iters);
     out.push({ name: "skiaDraw640", kind: "micro", ...r, detail: `${iters} frames` });
+  }
+  // Studio character look (v4 P1): five-finger rig + outfit/hair/accessories on Skia.
+  {
+    const def = buildStudioLook("ayesha-teacher");
+    const scene = SceneBuilder.create({ width: 640, height: 360, fps: 30, background: "#e2e8f0", duration: 2 })
+      .character("hero", def, { x: 320, y: 340 })
+      .build();
+    const fs = renderFrame(scene, 0.4);
+    const iters = Math.max(5, Math.round(50 * s));
+    const r = timeIt(() => { canvasToRaw(renderFrameToCanvas(fs, { width: 640, height: 360 })); }, iters);
+    out.push({ name: "skiaDrawStudioChar", kind: "micro", ...r, detail: `${iters} frames 640x360 studio look` });
   }
   return out;
 }

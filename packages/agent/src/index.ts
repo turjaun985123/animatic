@@ -22,3 +22,4 @@ export * from "./toolsPipeline.js";
 export * from "./executor.js";
 export * from "./sgs.js";
 export * from "./toolsStudioGrade.js";
+export * from "./toolsCharacter.js";

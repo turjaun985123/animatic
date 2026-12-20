@@ -12,6 +12,7 @@ describe("benchmark harness", () => {
     }
     expect(results.map((r) => r.name)).toContain("fft1024");
     expect(results.map((r) => r.name)).toContain("ikTwoBone");
+    expect(results.map((r) => r.name)).toContain("skiaDrawStudioChar");
   });
   it("compareBaseline detects regressions and ignores improvements", () => {
     const baseline: BenchResult[] = [{ name: "x", kind: "micro", opsPerSec: 1000, msPerOp: 1 }];

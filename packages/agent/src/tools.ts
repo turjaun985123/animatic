@@ -22,6 +22,10 @@ import {
 import { describeFrame, describeTimeline, allNodeIds, type ActionMeta } from "./perceive.js";
 import { lintScene, summarizeIssues, type QAIssue } from "./qa.js";
 import { listSkills, listSkillNames } from "./skills.js";
+import {
+  buildStudioLook, customizeCharacter, getStudioLook, STUDIO_LOOKS,
+  OUTFITS, HAIR_STYLES, ACCESSORIES, HANDS, FACE_SHAPES, summarizeCharacterStyle,
+} from "@animatic/character";
 
 export interface ToolDef<I = unknown, O = unknown> {
   name: string; description: string;
@@ -120,13 +124,18 @@ export class ToolExecutor {
       },
     });
     this.add({
-      name: "add_character", description: "Add a rigged character. Choose kind stickman/blob/humanoid, or a Bangladeshi preset: haripada-babu, ayesha, rafi, nusrat.",
+      name: "add_character", description: "Add a rigged character. Choose kind stickman/blob/humanoid, a Bangladeshi preset (haripada-babu, ayesha, rafi, nusrat), or a studio look id (see list_character_looks). Optional studio styling: outfit, hairStyle, accessories, hands (mitten/five), gloves and face shape/ageLines.",
       inputSchema: z.object({
         id: z.string(), kind: z.enum(["stickman", "blob", "humanoid"]).or(z.string()).default("stickman"),
         preset: z.enum(["haripada-babu", "ayesha", "rafi", "nusrat"]).optional(),
+        look: z.string().optional(),
         x: z.number().default(200), y: z.number().default(0), height: z.number().positive().optional(),
         colors: z.record(z.string(), z.string()).optional(), seed: z.union([z.number(), z.string()]).optional(),
         hair: z.boolean().optional(), mouthSet: z.string().optional(), lineWeight: z.number().positive().optional(),
+        outfit: z.enum(OUTFITS).optional(), hairStyle: z.enum(HAIR_STYLES).optional(),
+        accessories: z.array(z.enum(ACCESSORIES)).max(12).optional(),
+        hands: z.enum(HANDS).optional(), gloves: z.boolean().optional(),
+        face: z.object({ shape: z.enum(FACE_SHAPES).optional(), ageLines: z.boolean().optional(), eyeStyle: z.enum(["dot", "oval"]).optional() }).optional(),
       }),
       execute: (_p, input) => {
         const s = P.scene;
@@ -134,13 +143,35 @@ export class ToolExecutor {
         if (input.mouthSet) {
           try { getVisemeSet(input.mouthSet); } catch { const skill = listSkills().find((k) => k.kind === "visemeSet" && k.name === input.mouthSet); if (!skill) throw new ToolError("UNKNOWN_VISEME_SET", `Unknown mouthSet "${input.mouthSet}"`, "Built-ins: vis9, vis15. Or register a visemeSet skill."); }
         }
-        const characterOptions = { height: input.height, colors: input.colors, seed: input.seed ?? 1, hair: input.hair, mouthSet: input.mouthSet ?? "vis9", lineWeight: input.lineWeight };
-        const def = input.preset
-          ? buildBangladeshiCharacter(input.preset, characterOptions)
-          : buildCharacterDef(input.kind ?? "stickman", { ...characterOptions, height: input.height ?? 180, colors: input.colors ?? {} });
+        const stylePatch = {
+          ...(input.outfit ? { outfit: input.outfit } : {}),
+          ...(input.hairStyle ? { hairStyle: input.hairStyle } : {}),
+          ...(input.accessories ? { accessories: input.accessories } : {}),
+          ...(input.hands ? { hands: input.hands } : {}),
+          ...(input.gloves !== undefined ? { gloves: input.gloves } : {}),
+          ...(input.face ? { face: input.face } : {}),
+        };
+        let def;
+        if (input.look !== undefined) {
+          if (!getStudioLook(input.look)) throw new ToolError("LOOK_NOT_FOUND", `Unknown studio look "${input.look}"`, `Available looks: ${STUDIO_LOOKS.map((l) => l.id).join(", ")}.`);
+          def = buildStudioLook(input.look, {
+            ...stylePatch,
+            ...(input.height !== undefined ? { height: input.height } : {}),
+            ...(input.colors ? { colors: input.colors } : {}),
+            ...(input.seed !== undefined ? { seed: input.seed } : {}),
+          });
+        } else {
+          const characterOptions = { height: input.height, colors: input.colors, seed: input.seed ?? 1, hair: input.hair, mouthSet: input.mouthSet ?? "vis9", lineWeight: input.lineWeight };
+          const base = input.preset
+            ? buildBangladeshiCharacter(input.preset, characterOptions)
+            : buildCharacterDef(input.kind ?? "stickman", { ...characterOptions, height: input.height ?? 180, colors: input.colors ?? {} });
+          def = Object.keys(stylePatch).length ? customizeCharacter(base, stylePatch) : base;
+        }
+        if (input.mouthSet) def.mouthSet = input.mouthSet;
+        if (input.lineWeight && input.look !== undefined) def.lineWeight = input.lineWeight;
         ensureCamera(s);
         s.nodes.push({ id: input.id, type: "character", character: def, transform: { x: input.x, y: input.y } } as never);
-        return { id: input.id, kind: def.kind, preset: input.preset, height: def.height, groundY: input.y, roles: Object.keys(def.roles) };
+        return { id: input.id, kind: def.kind, preset: input.preset, look: input.look ?? null, height: def.height, groundY: input.y, roles: Object.keys(def.roles), ...(input.look || Object.keys(stylePatch).length ? { style: summarizeCharacterStyle(def) } : {}) };
       },
     });
     this.add({
