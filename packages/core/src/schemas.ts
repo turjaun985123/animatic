@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { Transform } from "./mat.js";
 
-export const CURRENT_SCENE_VERSION = 2;
+export const CURRENT_SCENE_VERSION = 3;
 export const Vec2Schema = z.object({ x: z.number(), y: z.number() });
 export const ColorSchema = z.union([z.string(), z.object({ r: z.number(), g: z.number(), b: z.number(), a: z.number().optional() })]);
 export const TransformSchema = z.object({
@@ -46,11 +46,58 @@ export const CharacterDefSchema = z.object({
   rig: z.object({ bones: z.array(BoneDefSchema) }),
   springs: z.array(SpringDefSchema).default([]),
 });
+export const BLEND_MODES = ["normal", "multiply", "screen", "overlay", "darken", "lighten", "color-dodge", "color-burn", "hard-light", "soft-light", "difference", "exclusion", "hue", "saturation", "color", "luminosity", "add"] as const;
+export const BlendModeSchema = z.enum(BLEND_MODES);
+export const DropShadowSchema = z.object({
+  x: z.number().default(0), y: z.number().default(0), blur: z.number().min(0).max(80).default(4), color: z.string().default("#000000"),
+});
+export const NodeFilterSchema = z.object({
+  blur: z.number().min(0).max(80).optional(),
+  brightness: z.number().min(0).max(5).optional(),
+  contrast: z.number().min(0).max(5).optional(),
+  saturate: z.number().min(0).max(5).optional(),
+  hueRotate: z.number().min(-360).max(360).optional(),
+  grayscale: z.number().min(0).max(1).optional(),
+  sepia: z.number().min(0).max(1).optional(),
+  dropShadow: DropShadowSchema.optional(),
+});
+export const NodeMaskSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("rect"), x: z.number(), y: z.number(), w: z.number().positive(), h: z.number().positive(), rx: z.number().min(0).optional() }),
+  z.object({ kind: z.literal("ellipse"), cx: z.number(), cy: z.number(), rx: z.number().positive(), ry: z.number().positive() }),
+  z.object({ kind: z.literal("polygon"), points: z.array(z.tuple([z.number(), z.number()])).min(3) }),
+]);
+export const GradientStopSchema = z.object({ at: z.number().min(0).max(1), color: ColorSchema });
+export const FillGradientSchema = z.object({
+  kind: z.enum(["linear", "radial"]).default("linear"),
+  stops: z.array(GradientStopSchema).min(2),
+  from: z.tuple([z.number(), z.number()]).optional(),
+  to: z.tuple([z.number(), z.number()]).optional(),
+  center: z.tuple([z.number(), z.number()]).optional(),
+  radius: z.number().positive().optional(),
+});
+export const LightDefSchema = z.object({
+  kind: z.enum(["ambient", "point", "spot"]).default("point"),
+  color: z.string().default("#fff2cc"),
+  intensity: z.number().min(0).max(2).default(0.6),
+  radius: z.number().positive().default(320),
+  spread: z.number().positive().max(Math.PI * 2).default(Math.PI / 3),
+  direction: z.number().default(-Math.PI / 2),
+  softness: z.number().min(0).max(1).default(0.6),
+  mode: z.enum(["screen", "overlay", "soft-light", "multiply"]).default("screen"),
+});
+export const CameraLensSchema = z.object({
+  vignette: z.number().min(0).max(1).default(0),
+  dof: z.number().min(0).max(40).default(0),
+  focusY: z.number().min(0).max(1).default(0.5),
+  focusRange: z.number().min(0).max(1).default(0.25),
+  bloom: z.number().min(0).max(1).default(0),
+  bloomRadius: z.number().min(0).max(80).default(10),
+});
 export const ShapeDefSchema = z.object({
   kind: z.enum(["polyline", "polygon", "ellipse", "rect", "line", "path"]),
   points: z.array(z.tuple([z.number(), z.number()])).default([]),
   rx: z.number().optional(), ry: z.number().optional(),
-  fill: ColorSchema.optional(), stroke: ColorSchema.optional(), strokeWidth: z.number().optional(),
+  fill: ColorSchema.optional(), fillGradient: FillGradientSchema.optional(), stroke: ColorSchema.optional(), strokeWidth: z.number().optional(),
   skin: z.object({
     character: z.string(),
     bones: z.array(z.string()),
@@ -83,17 +130,30 @@ const NodeBase = z.object({
   id: z.string(), name: z.string().optional(), z: z.number().optional(),
   transform: TransformSchema.optional(), opacity: z.number().min(0).max(1).optional(),
   visible: z.boolean().optional(),
+  blendMode: BlendModeSchema.optional(),
+  filter: NodeFilterSchema.optional(),
+  mask: NodeMaskSchema.optional(),
 });
-export interface NodeBaseT { id: string; name?: string; z?: number; transform?: Partial<Transform>; opacity?: number; visible?: boolean }
+export interface NodeBaseT {
+  id: string; name?: string; z?: number; transform?: Partial<Transform>; opacity?: number; visible?: boolean;
+  blendMode?: BlendMode; filter?: NodeFilterDef; mask?: NodeMaskDef;
+}
 export interface GroupNodeT extends NodeBaseT { type: "group"; children: SceneNode[] }
 export interface SpriteNodeT extends NodeBaseT { type: "sprite"; src?: string; shape?: ShapeDef; tint?: string | { r: number; g: number; b: number; a?: number } }
 export interface ShapeNodeT extends NodeBaseT { type: "shape"; shape: ShapeDef }
 export interface TextNodeT extends NodeBaseT { type: "text"; text: string; fontSize: number; fill?: string | { r: number; g: number; b: number; a?: number }; align: "left" | "center" | "right"; fontFamily?: string; weight?: string; screenSpace?: boolean; path?: Array<[number, number]> }
 export interface CharacterNodeT extends NodeBaseT { type: "character"; character: CharacterDef; flipX?: boolean }
-export interface CameraNodeT extends NodeBaseT { type: "camera"; zoom: number }
+export interface CameraNodeT extends NodeBaseT { type: "camera"; zoom: number; lens?: CameraLensDef }
+export interface LightNodeT extends NodeBaseT { type: "light"; light: LightDef }
 export interface OverlayNodeT extends NodeBaseT { type: "overlay" }
 export interface ParticlesNodeT extends NodeBaseT { type: "particles"; emitter: ParticlesEmitterDef }
-export type SceneNode = GroupNodeT | SpriteNodeT | ShapeNodeT | TextNodeT | CharacterNodeT | CameraNodeT | OverlayNodeT | ParticlesNodeT;
+export type SceneNode = GroupNodeT | SpriteNodeT | ShapeNodeT | TextNodeT | CharacterNodeT | CameraNodeT | LightNodeT | OverlayNodeT | ParticlesNodeT;
+export type BlendMode = z.infer<typeof BlendModeSchema>;
+export type NodeFilterDef = z.infer<typeof NodeFilterSchema>;
+export type NodeMaskDef = z.infer<typeof NodeMaskSchema>;
+export type FillGradientDef = z.infer<typeof FillGradientSchema>;
+export type LightDef = z.infer<typeof LightDefSchema>;
+export type CameraLensDef = z.infer<typeof CameraLensSchema>;
 export type CharacterDef = z.infer<typeof CharacterDefSchema>;
 export type BoneDef = z.infer<typeof BoneDefSchema>;
 export type SpringDef = z.infer<typeof SpringDefSchema>;
@@ -111,11 +171,12 @@ export const TextNodeSchema: z.ZodType<TextNodeT> = NodeBase.extend({
 export const CharacterNodeSchema: z.ZodType<CharacterNodeT> = NodeBase.extend({
   type: z.literal("character"), character: CharacterDefSchema, flipX: z.boolean().optional(),
 }) as unknown as z.ZodType<CharacterNodeT>;
-export const CameraNodeSchema: z.ZodType<CameraNodeT> = NodeBase.extend({ type: z.literal("camera"), zoom: z.number().positive().default(1) }) as unknown as z.ZodType<CameraNodeT>;
+export const CameraNodeSchema: z.ZodType<CameraNodeT> = NodeBase.extend({ type: z.literal("camera"), zoom: z.number().positive().default(1), lens: CameraLensSchema.optional() }) as unknown as z.ZodType<CameraNodeT>;
+export const LightNodeSchema: z.ZodType<LightNodeT> = NodeBase.extend({ type: z.literal("light"), light: LightDefSchema }) as unknown as z.ZodType<LightNodeT>;
 export const OverlayNodeSchema: z.ZodType<OverlayNodeT> = NodeBase.extend({ type: z.literal("overlay") }) as unknown as z.ZodType<OverlayNodeT>;
 export const ParticlesNodeSchema: z.ZodType<ParticlesNodeT> = NodeBase.extend({ type: z.literal("particles"), emitter: ParticlesEmitterSchema }) as unknown as z.ZodType<ParticlesNodeT>;
 export const SceneNodeSchema: z.ZodType<SceneNode> = z.lazy(() => z.union([
-  GroupNodeSchema, SpriteNodeSchema, ShapeNodeSchema, TextNodeSchema, CharacterNodeSchema, CameraNodeSchema, OverlayNodeSchema, ParticlesNodeSchema,
+  GroupNodeSchema, SpriteNodeSchema, ShapeNodeSchema, TextNodeSchema, CharacterNodeSchema, CameraNodeSchema, LightNodeSchema, OverlayNodeSchema, ParticlesNodeSchema,
 ])) as z.ZodType<SceneNode>;
 
 export const MarkerSchema = z.object({ name: z.string(), t: z.number() });
@@ -126,7 +187,7 @@ export const DialogueSchema = z.object({
 });
 export const AudioTrackSchema = z.object({ id: z.string(), src: z.string(), start: z.number().default(0), gain: z.number().optional() });
 export const SceneSchema = z.object({
-  version: z.literal(2).default(2),
+  version: z.literal(3).default(3),
   name: z.string().default("scene"),
   seed: z.union([z.number(), z.string()]).default(1),
   settings: z.object({
@@ -149,12 +210,13 @@ export type Marker = z.infer<typeof MarkerSchema>;
 export type Clip = z.infer<typeof ClipSchema>;
 export type DialogueEntry = z.infer<typeof DialogueSchema>;
 
-/** Migrate v1 (flat nodes + width/height/fps at root) documents to v2. */
+/** Migrate v1 (flat nodes + width/height/fps at root) to v2, then v2 to v3. Idempotent and non-mutating. */
 export function migrateScene(doc: Record<string, unknown>): Record<string, unknown> {
   const version = typeof doc["version"] === "number" ? (doc["version"] as number) : 1;
   if (version >= CURRENT_SCENE_VERSION) return doc;
-  if (version === 1) {
-    const flat = (doc["nodes"] as Array<Record<string, unknown>> | undefined) ?? [];
+  let cur: Record<string, unknown> = doc;
+  if ((typeof cur["version"] === "number" ? cur["version"] : 1) < 2) {
+    const flat = ((cur["nodes"] as Array<Record<string, unknown>> | undefined) ?? []).map((n) => ({ ...n }));
     const byId = new Map<string, Record<string, unknown>>();
     const roots: Array<Record<string, unknown>> = [];
     for (const n of flat) byId.set(String(n["id"]), n);
@@ -166,19 +228,21 @@ export function migrateScene(doc: Record<string, unknown>): Record<string, unkno
     }
     const attach = (n: Record<string, unknown>): Record<string, unknown> => {
       const kids = childrenOf.get(String(n["id"]));
-      if (kids) n["children"] = kids.map(attach);
-      delete n["parent"];
-      return n;
+      const copy = { ...n };
+      if (kids) copy["children"] = kids.map(attach);
+      delete copy["parent"];
+      return copy;
     };
-    return {
-      version: 2, name: doc["name"] ?? "scene", seed: doc["seed"] ?? 1,
-      settings: { width: doc["width"] ?? 1280, height: doc["height"] ?? 720, fps: doc["fps"] ?? 30, background: doc["background"] ?? { color: "#ffffff" } },
-      duration: doc["duration"] ?? 0, nodes: roots.map(attach),
-      tracks: doc["tracks"] ?? [], clips: doc["clips"] ?? [], markers: doc["markers"] ?? [],
-      dialogue: doc["dialogue"] ?? [], audioTracks: doc["audioTracks"] ?? [], style: doc["style"] ?? {},
+    cur = {
+      version: 2, name: cur["name"] ?? "scene", seed: cur["seed"] ?? 1,
+      settings: { width: cur["width"] ?? 1280, height: cur["height"] ?? 720, fps: cur["fps"] ?? 30, background: cur["background"] ?? { color: "#ffffff" } },
+      duration: cur["duration"] ?? 0, nodes: roots.map(attach),
+      tracks: cur["tracks"] ?? [], clips: cur["clips"] ?? [], markers: cur["markers"] ?? [],
+      dialogue: cur["dialogue"] ?? [], audioTracks: cur["audioTracks"] ?? [], style: cur["style"] ?? {},
     };
   }
-  return doc;
+  if ((typeof cur["version"] === "number" ? cur["version"] : 2) < 3) cur = { ...cur, version: 3 };
+  return cur;
 }
 export function parseScene(doc: unknown): SceneDocument {
   const migrated = migrateScene((doc ?? {}) as Record<string, unknown>);

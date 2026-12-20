@@ -3,8 +3,8 @@ import { cubicBezier, EASINGS, type SceneDocument } from "@animatic/core";
 import { fft as coreFft } from "@animatic/lipsync";
 import { solveTwoBoneIK } from "@animatic/rig";
 import { stepSpringChain, initSpringChain } from "@animatic/core";
-import { renderFrame, SceneBuilder } from "@animatic/core";
-import { renderFrameToCanvas, canvasToRaw } from "@animatic/render";
+import { parseScene, renderFrame, SceneBuilder } from "@animatic/core";
+import { applyPostFx, renderFrameToCanvas, canvasToRaw } from "@animatic/render";
 import { buildStudioLook } from "@animatic/character";
 
 export interface BenchResult { name: string; kind: "micro" | "macro"; opsPerSec: number; msPerOp: number; detail?: string }
@@ -79,6 +79,34 @@ export function microBenchmarks(scale = 1): BenchResult[] {
     const iters = Math.max(5, Math.round(50 * s));
     const r = timeIt(() => { canvasToRaw(renderFrameToCanvas(fs, { width: 640, height: 360 })); }, iters);
     out.push({ name: "skiaDrawStudioChar", kind: "micro", ...r, detail: `${iters} frames 640x360 studio look` });
+  }
+  // Scene v3 look/light (v4 P2): gradient + blend/filter/mask + light + lens vignette/bloom.
+  {
+    const scene = parseScene({
+      version: 3, name: "bench-look", seed: 1,
+      settings: { width: 320, height: 180, fps: 30, background: { color: "#0f172a", gradientTo: "#4c1d95", gradientAngle: 60 } },
+      nodes: [
+        { id: "cam", type: "camera", zoom: 1, lens: { vignette: 0.3, bloom: 0.25, bloomRadius: 6 } },
+        { id: "card", type: "shape", blendMode: "screen", filter: { blur: 0.5 }, mask: { kind: "rect", x: 10, y: 10, w: 220, h: 120, rx: 12 }, transform: { x: 40, y: 20 }, shape: { kind: "rect", points: [[0, 0], [220, 0], [220, 120], [0, 120]], fillGradient: { kind: "linear", stops: [{ at: 0, color: "#f97316" }, { at: 1, color: "#38bdf8" }] } } },
+        { id: "key", type: "light", light: { kind: "point", color: "#fff2cc", intensity: 0.7, radius: 180 }, transform: { x: 160, y: 90 } },
+      ],
+    });
+    const fs = renderFrame(scene, 0.5);
+    const iters = Math.max(4, Math.round(24 * s));
+    const r = timeIt(() => { canvasToRaw(renderFrameToCanvas(fs, { width: 320, height: 180 })); }, iters);
+    out.push({ name: "skiaDrawLookV3", kind: "micro", ...r, detail: `${iters} frames 320x180 v3 look+light+lens` });
+  }
+  // Post-FX stack (v4 P2): bloom + posterize fast path at 480x270.
+  {
+    const w = 480, h = 270;
+    const raw = Buffer.alloc(w * h * 4);
+    for (let i = 0; i < raw.length; i += 4) { raw[i] = (i / 4) % 255; raw[i + 1] = (i / 13) % 255; raw[i + 2] = (i / 29) % 255; raw[i + 3] = 255; }
+    const stack = [{ effect: "bloom", threshold: 0.62, strength: 0.35, radius: 4 }, { effect: "posterize", levels: 24 }] as never;
+    const iters = Math.max(4, Math.round(16 * s));
+    const t0 = performance.now();
+    for (let i = 0; i < iters; i++) applyPostFx(raw, w, h, stack, i);
+    const ms = Math.max(0.001, performance.now() - t0);
+    out.push({ name: "postfxStackV3", kind: "micro", opsPerSec: (iters / ms) * 1000, msPerOp: ms / iters, detail: `${iters} frames 480x270 bloom+posterize` });
   }
   return out;
 }

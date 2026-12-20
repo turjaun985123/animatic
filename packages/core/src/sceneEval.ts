@@ -1,4 +1,4 @@
-import type { SceneDocument, SceneNode, CharacterDef, ShapeDef, ParticlesEmitterDef } from "./schemas.js";
+import type { SceneDocument, SceneNode, CharacterDef, ShapeDef, ParticlesEmitterDef, BlendMode, NodeFilterDef, NodeMaskDef } from "./schemas.js";
 import { Mulberry32 } from "./prng.js";
 import { deformFFD, autoWeights, deformLBS } from "./skin.js";
 import { evaluateTrack, type Track, type TrackValue } from "./tracks.js";
@@ -25,6 +25,16 @@ export interface FrameNode {
   align?: string; src?: string; character?: FrameCharacter; zoom?: number; screenSpace?: boolean; fontFamily?: string; weight?: string;
   particles?: Array<{ x: number; y: number; size: number; alpha: number; color: string; rot: number; shape: string }>;
   textPath?: Vec2[];
+  blendMode?: BlendMode; filter?: NodeFilterDef; mask?: NodeMaskDef;
+}
+export interface FrameLight {
+  id: string; kind: "ambient" | "point" | "spot"; color: Color;
+  intensity: number; radius: number; spread: number; direction: number; softness: number;
+  mode: "screen" | "overlay" | "soft-light" | "multiply";
+  position: Vec2;
+}
+export interface FrameLens {
+  vignette: number; dof: number; focusY: number; focusRange: number; bloom: number; bloomRadius: number;
 }
 export interface FrameState {
   t: number; width: number; height: number; fps: number;
@@ -32,6 +42,8 @@ export interface FrameState {
   view: Mat3; camera: { x: number; y: number; rot: number; zoom: number };
   nodes: FrameNode[]; overlay: { opacity: number; wipe: number; iris: number; slideX: number; slideY: number; color: Color };
   channels: Record<string, TrackValue>;
+  lights: FrameLight[];
+  lens: FrameLens;
 }
 export type ChannelMap = Map<string, TrackValue>;
 /** Action-unit-lite facial channels (v2): `<char>.<au>` scalar tracks. */
@@ -437,6 +449,8 @@ export function renderFrame(scene: SceneDocument, t: number): FrameState {
   let cameraWorld: Mat3 = [1, 0, 0, 1, width / 2, height / 2];
   let cameraZoom = 1;
   let overlay = { opacity: 0, wipe: 0, iris: 0, slideX: 0, slideY: 0, color: parseColor("#000000") };
+  const lights: FrameLight[] = [];
+  let lens: FrameLens = { vignette: 0, dof: 0, focusY: 0.5, focusRange: 0.25, bloom: 0, bloomRadius: 10 };
   const walk = (list: SceneNode[], parentMat: Mat3, parentOpacity: number, parentVisible: boolean) => {
     const sorted = list.map((n, i) => ({ n, i })).sort((a, b) => ((a.n.z ?? 0) - (b.n.z ?? 0)) || (a.i - b.i));
     for (const { n } of sorted) {
@@ -449,6 +463,30 @@ export function renderFrame(scene: SceneDocument, t: number): FrameState {
       if (n.type === "camera") {
         cameraNode = n; cameraWorld = matrix;
         cameraZoom = numChan(map, n.id, "zoom") ?? n.zoom ?? 1;
+        const l = n.lens;
+        const cl = (key: string, def: number): number => numChan(map, n.id, `lens.${key}`) ?? def;
+        lens = {
+          vignette: Math.max(0, Math.min(1, cl("vignette", l?.vignette ?? 0))),
+          dof: Math.max(0, Math.min(40, cl("dof", l?.dof ?? 0))),
+          focusY: Math.max(0, Math.min(1, cl("focusY", l?.focusY ?? 0.5))),
+          focusRange: Math.max(0, Math.min(1, cl("focusRange", l?.focusRange ?? 0.25))),
+          bloom: Math.max(0, Math.min(1, cl("bloom", l?.bloom ?? 0))),
+          bloomRadius: Math.max(0, Math.min(80, cl("bloomRadius", l?.bloomRadius ?? 10))),
+        };
+        continue;
+      }
+      if (n.type === "light") {
+        if (!visible) continue;
+        const center = applyMat(matrix, { x: 0, y: 0 });
+        const intensity = Math.max(0, Math.min(2, (numChan(map, n.id, "intensity") ?? n.light.intensity) * opacity));
+        lights.push({
+          id: n.id, kind: n.light.kind,
+          color: parseColor((chan(map, n.id, "color") as string) ?? n.light.color),
+          intensity, radius: Math.max(1, numChan(map, n.id, "radius") ?? n.light.radius),
+          spread: Math.max(0.01, numChan(map, n.id, "spread") ?? n.light.spread),
+          direction: numChan(map, n.id, "direction") ?? n.light.direction,
+          softness: n.light.softness, mode: n.light.mode, position: center,
+        });
         continue;
       }
       if (n.type === "overlay") {
@@ -466,6 +504,9 @@ export function renderFrame(scene: SceneDocument, t: number): FrameState {
       const fn: FrameNode = {
         id: n.id, name: n.name ?? n.id, type: n.type, z: n.z ?? 0, visible, opacity, matrix, decomposed: dec,
         bbox: rectFromPoints([applyMat(matrix, { x: 0, y: 0 })]),
+        ...(n.blendMode && n.blendMode !== "normal" ? { blendMode: n.blendMode } : {}),
+        ...(n.filter ? { filter: n.filter } : {}),
+        ...(n.mask ? { mask: n.mask } : {}),
       };
       if (n.type === "shape" || n.type === "sprite") {
         const shape = (n as Extract<SceneNode, { type: "shape" }>).shape ?? (n as Extract<SceneNode, { type: "sprite" }>).shape;
@@ -558,6 +599,7 @@ export function renderFrame(scene: SceneDocument, t: number): FrameState {
       angle: scene.settings.background.gradientAngle ?? 90,
     },
     nodes, overlay, channels: Object.fromEntries(map),
+    lights, lens,
   };
 }
 export function screenPoint(fs: FrameState, p: Vec2): Vec2 { return applyMat(fs.view, p); }

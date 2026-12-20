@@ -6,6 +6,19 @@
   single-file build) with browser Studio canvas/timeline, 74-tool console,
   Motion NL planner, repo docs and clone/export helpers. Wired as pnpm
   workspace app via root scripts `web:dev`, `web:build`, `web:preview`.
+- Phase 2 (look/light): scene schema **v3** adds optional node `blendMode`,
+  `filter` (blur/brightness/contrast/saturate/hueRotate/grayscale/sepia/
+  dropShadow), `mask` (rect/ellipse/polygon), shape `fillGradient`
+  (linear/radial), `light` nodes (`ambient`/`point`/`spot`) and camera `lens`
+  (`vignette`, `dof`, `focusY`, `focusRange`, `bloom`, `bloomRadius`), with
+  idempotent v1→v2→v3 migration and track support on light/lens channels.
+  Renderer split into `packages/render/src/look.ts`; background gradient angle
+  honored. New tools `add_light`, `set_camera_lens`, `style_node` (80 tools).
+  Post-FX fast path uses native Skia blur + u32/LUT posterize/bloom; intentional
+  golden updates: `D-postfx` (`tests/golden60.test.ts`) and `style-neon`
+  (`examples/gallery/manifest.json`) because the bloom blur kernel moved from
+  JS Gaussian to native Skia (see DECISIONS #30). New bench cases
+  `skiaDrawLookV3`, `postfxStackV3`; profile stack ~191→~70 ms/frame.
 - Phase 1 (characters): new `@animatic/character` package with Studio
   Character v2 (`buildStudioCharacter`, `customizeCharacter`,
   `buildStudioLook`, 8 curated looks, 8 outfits, 9 hair styles, 10

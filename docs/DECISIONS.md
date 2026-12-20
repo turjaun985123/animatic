@@ -145,3 +145,32 @@ Ambiguities resolved in the simplest extensible way (per mission instructions).
     the frame (violating cache-vs-cold determinism). The search now only
     considers checkpoints with `t <= requested + 1e-9`. Regression tests cover
     out-of-order/replayed times in `tests/character.test.ts`.
+
+
+28. **Scene v3 is additive look/light, with legacy output frozen.** Scene schema
+    version 3 adds optional per-node `blendMode`, `filter` (blur/brightness/
+    contrast/saturate/hueRotate/grayscale/sepia/dropShadow), `mask` (local
+    rect/ellipse/polygon), shape `fillGradient` (linear/radial stops), a
+    `light` node (`ambient|point|spot` with color/intensity/radius/spread/
+    direction/softness/mode) and camera `lens` (`vignette`, `dof`, `focusY`,
+    `focusRange`, `bloom`, `bloomRadius`). v1→v2→v3 migration is idempotent and
+    non-mutating; new projects write version 3. Legacy nodes omit the new
+    fields so legacy scene JSON, FrameState defaults (`lights: []`, neutral
+    lens) and all legacy render paths stay byte-identical. `background.
+    gradientAngle` defaults to 90° (legacy vertical gradient).
+29. **Look/light render order and tools.** Per-node blend/filter/mask apply
+    inside the node save/restore; gradient fills map local stops through the
+    node matrix into world space; lights draw camera-aware in screen space via
+    radial/composite gradients; lens DOF/bloom/vignette run after scene nodes
+    and before overlays/grade/captions. Light fields and `<camera>.lens.*` are
+    ordinary track channels. Agent surface adds `add_light`, `set_camera_lens`
+    and `style_node` (80 tools total).
+30. **Post-FX hot path moved to native Skia blur + typed-array fast paths.**
+    `applyPostFx` now uses native `ctx.filter = blur(...)` for bloom blur,
+    LUT/u32 posterize, and u32 bloom threshold/combine. This intentionally
+    changes the bloom blur kernel slightly vs the old JS Gaussian; the affected
+    goldens (`D-postfx` in `tests/golden60.test.ts` and `style-neon` in
+    `examples/gallery/manifest.json`) were updated with this reason logged in
+    `CHANGELOG.md`. Render profile improved from 0.12× to ~0.18× realtime
+    (stack ~191→~70 ms/frame) but remains **FAIL** vs the ≥3.5× throughput
+    target; this is reported honestly, not hidden by loosening thresholds.

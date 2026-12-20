@@ -10,7 +10,7 @@ cut are listed explicitly as DEFERRED/FAIL rather than omitted.
 |---|---|---|---|
 | P0 | Audit, SGS, Look Reel, profile, frozen briefs | **PASS** | `docs/AUDIT_V3.md`, `eval/baseline-v3/`, `bench/results/render-profile.json`, 75 tools, `tests/sgs.test.ts` |
 | P1 | Studio Character v2, renderer looks, determinism fix | **PASS (core scope)** | `packages/character`, `packages/render/src/characterLook.ts`, `tests/character.test.ts`, 77 tools |
-| P2 | Scene v3 look/light (blend/filter/mask/gradient/light/lens) | NOT STARTED | — |
+| P2 | Scene v3 look/light (blend/filter/mask/gradient/light/lens) | **PASS (core scope)** | `packages/core/src/schemas.ts`, `packages/render/src/look.ts`, `tests/look.test.ts`, 80 tools; perf target below still FAIL |
 | P3 | Craft package (texture/line/overlap polish) | NOT STARTED | — |
 | P4 | Acting v2 (16 metrics + micro-performance) | NOT STARTED | — |
 | P5 | Closure + voice adapters | NOT STARTED | — |
@@ -102,10 +102,80 @@ simulation/skinning weights per garment); fingers are a static fanned rest pose
 hand); studio looks are stylistic primitives, not hand-drawn art. SGS
 character richness is rubric-based, not a human appeal rating.
 
-## Known issues carried into P2
+## Phase 2 — Look / Light (scene v3 + post-FX fast path)
 
-- Post-FX stack dominates render time (P2/P3 should optimize or replace hot
-  JS passes and bench with a real character+postfx case).
+Delivered:
+
+- **Scene schema v3** (`packages/core/src/schemas.ts`): optional node
+  `blendMode` (16 modes incl. `add`), `filter` (`blur`, `brightness`,
+  `contrast`, `saturate`, `hueRotate`, `grayscale`, `sepia`, `dropShadow`),
+  `mask` (`rect` with `rx`, `ellipse`, `polygon` in node-local coords), shape
+  `fillGradient` (`linear`/`radial`, stops, optional from/to/center/radius),
+  `light` node (`ambient`/`point`/`spot`, color/intensity/radius/spread/
+  direction/softness/mode) and camera `lens` (`vignette`, `dof`, `focusY`,
+  `focusRange`, `bloom`, `bloomRadius`). Idempotent non-mutating v1→v2→v3
+  migration; new scenes write version 3. Legacy nodes omit new fields and stay
+  byte-identical.
+- **Evaluator** (`packages/core/src/sceneEval.ts`): `FrameState` gains
+  `lights[]` and `lens`; light/lens channels (`<light>.intensity/radius/
+  spread/direction/color`, `<camera>.lens.*`) clamp to schema ranges; node look
+  props propagate to `FrameNode`; `background.gradientAngle` carried with
+  legacy default 90°.
+- **Renderer** (`packages/render/src/look.ts`, wired from `canvas.ts`):
+  per-node blend/filter/mask inside node save/restore; world-mapped linear/
+  radial shape gradients; screen-space camera-aware lights (`screen`/`overlay`/
+  `soft-light`/`multiply`); lens DOF (vertical blur mask around focus band),
+  bloom (boosted native blur screen-composited) and vignette, applied after
+  scene nodes and before overlays/grade/captions. Default 90° background path
+  unchanged.
+- **Tools (80 total):** `add_light`, `set_camera_lens`, `style_node` in
+  `packages/agent/src/toolsLook.ts` with zod validation, undo snapshots and
+  structured failures (`DUPLICATE_ID`, `CAMERA_NOT_FOUND`, `NOT_FOUND`,
+  `NOT_STYLABLE`, `NOT_SHAPE`, `VALIDATION`). Generated
+  `docs/SCHEMA.md`/`docs/CAPABILITIES.md` refreshed.
+- **Post-FX optimization** (`packages/render/src/postfx.ts`): bloom blur moved
+  to native Skia `ctx.filter=blur(...)`; posterize uses a 256-entry LUT + u32
+  pixel loop; bloom threshold/combine use u32 paths on little-endian (scalar
+  fallback preserved). Intentional golden updates logged: `D-postfx`
+  (`tests/golden60.test.ts`) and `style-neon`
+  (`examples/gallery/manifest.json`) because bloom blur kernel moved from JS
+  Gaussian to native Skia. Reason recorded in `CHANGELOG.md` and DECISIONS #30.
+  No other golden changed.
+- **Bench:** new `skiaDrawLookV3` (v3 gradient+blend+filter+mask+light+lens at
+  320×180: 606.8 ops/s / 1.648 ms on this 12-core machine) and
+  `postfxStackV3` (480×270 bloom+posterize: 140.8 ops/s / 7.104 ms);
+  `bench/results/baseline.json` refreshed; compare passes at 25% tolerance.
+- **Profile** (`bench/results/render-profile.json`, 1080×1920@30, 60 s, 24
+  sampled frames + 30-frame encode): post-FX stack **190.7 → 69.1 ms/frame
+  (−64%)**, total **269.0 → 190.4 ms/frame (−29%)**, extrapolated sequential
+  60 s **484.3 → 342.6 s**, realtime **0.12× → 0.18×**. Post-FX still 53.9% of
+  frame time. Honest **FAIL vs the ≥3.5× throughput target**; no threshold was
+  tuned or softened.
+- **Tests/verification:** `tests/look.test.ts` adds 13 tests covering v3
+  migration/idempotence/validation, lens/light channel eval, blend/filter/
+  mask/gradient/background-angle rendering, lights, lens effects, post-FX
+  determinism, and tool happy/failure/undo paths. Full gate:
+  - `pnpm typecheck` ✓, `pnpm lint` ✓, `pnpm audit` ✓ (0 vulnerabilities;
+    Vite in the added web app bumped 7.3.7→7.3.8 for
+    GHSA-p4f5-76q4-ffq7), `git grep -i docker` empty ✓.
+  - `pnpm test:coverage`: **33 files / 270 tests passed**; coverage
+    **80.09% statements / 64.55% branches / 80.06% functions / 83.63% lines**
+    (thresholds unchanged).
+  - `pnpm gen:schema` idempotent; `docs/SCHEMA.md` shows scene version 3.
+
+Honest limitations for P2: lights are 2D screen-space gradient composites, not
+physically simulated or normal-mapped; DOF is a vertical focus-band blur rather
+than depth-buffer defocus; lens effects run before overlays/screen-space
+captions (captions stay crisp); SVG export does not implement v3 look/light
+fields; post-FX throughput still misses the ≥3.5× target (0.18× realtime
+sequential) and remains dominated by blur buffer transfer/combine.
+
+## Known issues carried into P3
+
+- Post-FX stack still dominates frame time (53.9%); ≥3.5× realtime target not
+  met. Next perf work should keep optimizing or move work into the pipeline;
+  bench with a real character+postfx case.
+- SVG export lacks v3 look/light filters, lights, lens and gradient fills.
 - Lipsync closure 0.53, real-speech corpus, neural aligner adapter, and
   hand-verified Bangla lexicon coverage remain from v3 unless later phases
   address them.

@@ -1,7 +1,7 @@
 # Animatic — Agent Guide
 
 Written for an LLM agent (possibly without vision). Everything you need to go
-from a text brief to a finished MP4 using only the tool API. The same 77 tools
+from a text brief to a finished MP4 using only the tool API. The same 80 tools
 are exposed over MCP (stdio), the CLI, the HTTP API and in-process via
 `createFullExecutor` / `registerAllTools` (single source of truth). Full
 generated tool list: [CAPABILITIES.md](CAPABILITIES.md); schemas:
@@ -58,6 +58,9 @@ fix from suggested patches → `render_final`. Never render final with lint erro
 | `score_studio_grade {scene?, path?, times?, critic?, lint?}` | Deterministic Studio Grade Score (0–100): 9 weighted subscores, QA + determinism checks, certification flags, frame ranges and actionable tool suggestions. Optional critic panel `{source, scores}` blends 60/40 with code metrics. |
 | `list_character_looks {}` | Studio Character v2 catalog: 8 curated looks + valid outfits, hair styles, accessories, hands and face shapes. |
 | `apply_character_look {character, look?, outfit?, hairStyle?, accessories?, hands?, gloves?, face?, palette?, height?}` | Restyle a character in place (curated look rebuild or style patch) without touching its node position or animation tracks. |
+| `add_light {id, kind?, x?, y?, color?, intensity?, radius?, spread?, direction?, softness?, mode?}` | Add a scene v3 camera-aware light node (`ambient`/`point`/`spot`); intensity/radius/spread/direction/color can be keyed with tracks. |
+| `set_camera_lens {camera?, vignette?, dof?, focusY?, focusRange?, bloom?, bloomRadius?, clear?}` | Set camera lens effects; track `<camera>.lens.<field>` (e.g. `camera.lens.vignette`). `clear:true` removes lens. |
+| `style_node {id, blendMode?, filter?, mask?, fillGradient?, clear?}` | Apply scene v3 look styling to a drawable node: blend mode, CSS-like filter/dropShadow, local rect/ellipse/polygon mask, shape gradient fill (`null`/`clear:true` resets). |
 
 Every tool validates input with zod and returns either `{ok:true,result}` or
 `{ok:false,error:{code,message,hint,details?}}`. **Read `hint` — it tells you the fix.**

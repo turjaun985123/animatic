@@ -9,51 +9,65 @@
     {
       "name": "fft1024",
       "kind": "micro",
-      "opsPerSec": 41116.923125251276,
-      "msPerOp": 0.024320886,
+      "opsPerSec": 41828.46527031675,
+      "msPerOp": 0.023907164500000008,
       "detail": "sink=40524.67"
     },
     {
       "name": "easingEval",
       "kind": "micro",
-      "opsPerSec": 35093512.8062371,
-      "msPerOp": 0.000028495294999999886,
+      "opsPerSec": 35427826.43199266,
+      "msPerOp": 0.00002822640000000007,
       "detail": "sink=383381.51"
     },
     {
       "name": "ikTwoBone",
       "kind": "micro",
-      "opsPerSec": 862658.3247606667,
-      "msPerOp": 0.0011592074999999995,
+      "opsPerSec": 885551.1090066475,
+      "msPerOp": 0.0011292403000000006,
       "detail": "sink=454670.02"
     },
     {
       "name": "springStep",
       "kind": "micro",
-      "opsPerSec": 1745919.633049593,
-      "msPerOp": 0.0005727640500000007,
+      "opsPerSec": 1692565.6002459587,
+      "msPerOp": 0.0005908190500000018,
       "detail": "sink=1073964.28"
     },
     {
       "name": "renderFrameEval",
       "kind": "micro",
-      "opsPerSec": 33116.08263235355,
-      "msPerOp": 0.03019680833333306,
+      "opsPerSec": 32063.896933809738,
+      "msPerOp": 0.03118772499999996,
       "detail": "nodes=240"
     },
     {
       "name": "skiaDraw640",
       "kind": "micro",
-      "opsPerSec": 288.59631849220347,
-      "msPerOp": 3.4650476666666674,
+      "opsPerSec": 290.7921790590451,
+      "msPerOp": 3.4388820333333343,
       "detail": "30 frames"
     },
     {
       "name": "skiaDrawStudioChar",
       "kind": "micro",
-      "opsPerSec": 488.67947127422343,
-      "msPerOp": 2.0463310999999997,
+      "opsPerSec": 509.875326508863,
+      "msPerOp": 1.9612637599999994,
       "detail": "50 frames 640x360 studio look"
+    },
+    {
+      "name": "skiaDrawLookV3",
+      "kind": "micro",
+      "opsPerSec": 606.7857303312236,
+      "msPerOp": 1.648028208333334,
+      "detail": "24 frames 320x180 v3 look+light+lens"
+    },
+    {
+      "name": "postfxStackV3",
+      "kind": "micro",
+      "opsPerSec": 140.7595168872974,
+      "msPerOp": 7.104315375000006,
+      "detail": "16 frames 480x270 bloom+posterize"
     },
     {
       "name": "macroRender640",
@@ -61,10 +75,10 @@
       "frames": 60,
       "width": 640,
       "height": 360,
-      "opsPerSec": 838.458644704267,
-      "msPerOp": 1.192664666666667,
+      "opsPerSec": 776.0376943237188,
+      "msPerOp": 1.2885972,
       "detail": "60 frames @640x360 (raster only, no encode)"
     }
   ],
-  "rssMB": 243
+  "rssMB": 253
 }

@@ -47,7 +47,7 @@ describe("fuzz: scene loader", () => {
   it("mutated scene JSON never crashes with non-Error / never hangs (300 cases)", () => {
     const rand = new Mulberry32(2024);
     const base = {
-      version: 2, name: "fuzz", seed: 1,
+      version: 3, name: "fuzz", seed: 1,
       settings: { width: 320, height: 240, fps: 30, background: { color: "#fff" } },
       duration: 1, nodes: [{ id: "a", type: "shape", shape: { kind: "rect", points: [[0, 0], [10, 0], [10, 10]] } }],
       tracks: [], clips: [], markers: [], dialogue: [], audioTracks: [], style: {},

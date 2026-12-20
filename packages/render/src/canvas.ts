@@ -1,10 +1,11 @@
 import { Canvas, Image } from "skia-canvas";
-import { colorToCss, type FrameState, type FrameNode } from "@animatic/core";
+import { colorToCss, type FrameState, type FrameNode, type Mat3 } from "@animatic/core";
 
 import type { SkiaCtx } from "./skiaTypes.js";
 import { pathFromPoints } from "./drawHelpers.js";
 import { drawCharacter } from "./characterDraw.js";
 import { applyGradeGrain, GRADE_PRESETS } from "./postfx.js";
+import { applyLensEffects, applyNodeAppearance, applyNodeMask, backgroundGradient, drawLights, shapeFillStyle } from "./look.js";
 export { applyGradeGrain, GRADE_PRESETS };
 export type { GradePreset } from "./postfx.js";
 const imageCache = new Map<string, unknown>();
@@ -34,23 +35,22 @@ export function renderFrameToCanvas(fs: FrameState, opts: RenderCanvasOptions = 
   boilCtx = { amount: opts.lineBoil ?? 0, frame: opts.frameIndex ?? Math.round(fs.t * fs.fps) };
   // background (skipped entirely for transparent alpha output)
   if (!opts.transparentBg) {
-    if (fs.background.gradientTo) {
-      const grad = ctx.createLinearGradient(0, 0, 0, outH);
-      grad.addColorStop(0, colorToCss(fs.background.color));
-      grad.addColorStop(1, colorToCss(fs.background.gradientTo));
-      ctx.fillStyle = grad;
-    } else ctx.fillStyle = colorToCss(fs.background.color);
+    if (fs.background.gradientTo) ctx.fillStyle = backgroundGradient(ctx, outW, outH, fs.background);
+    else ctx.fillStyle = colorToCss(fs.background.color);
     ctx.fillRect(0, 0, outW, outH);
   }
   ctx.save();
   // output scale * view
   const sx = outW / fs.width, sy = outH / fs.height;
   const v = fs.view;
-  ctx.setTransform(v[0] * sx, v[1] * sy, v[2] * sx, v[3] * sy, v[4] * sx, v[5] * sy);
+  const viewScaled: Mat3 = [v[0] * sx, v[1] * sy, v[2] * sx, v[3] * sy, v[4] * sx, v[5] * sy];
+  ctx.setTransform(viewScaled[0], viewScaled[1], viewScaled[2], viewScaled[3], viewScaled[4], viewScaled[5]);
   for (const node of fs.nodes) {
     if (!node.visible) continue;
     ctx.save();
     ctx.globalAlpha = node.opacity;
+    applyNodeAppearance(ctx, node);
+    if (node.mask) applyNodeMask(ctx, node, viewScaled);
     if (node.type === "shape" || node.type === "sprite") {
       const shape = node.shape;
       if (node.type === "sprite" && node.src) {
@@ -144,6 +144,9 @@ export function renderFrameToCanvas(fs: FrameState, opts: RenderCanvasOptions = 
     ctx.restore();
   }
   ctx.restore();
+  // v3 lighting + camera lens effects (screen space, before overlays/grade)
+  drawLights(ctx, fs, outW, outH);
+  applyLensEffects(canvas, outW, outH, fs.lens);
   // overlays (screen space)
   const ov = fs.overlay;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -198,7 +201,7 @@ function drawShapePath(ctx: SkiaCtx, node: FrameNode): void {
   ctx.lineCap = "round"; ctx.lineJoin = "round";
   const closed = shape.kind === "polygon" || shape.kind === "rect" || shape.kind === "ellipse" || shape.kind === "path";
   pathFromPoints(ctx, pts, closed);
-  if (shape.fill && closed) { ctx.fillStyle = colorToCss(shape.fill, node.opacity); ctx.fill(); }
+  if ((shape.fill || shape.fillGradient) && closed) { ctx.fillStyle = shapeFillStyle(ctx, shape, node); ctx.fill(); }
   const strokeColor = shape.stroke ?? (shape.kind === "polyline" || shape.kind === "line" ? shape.fill : undefined);
   if (strokeColor) {
     ctx.strokeStyle = colorToCss(strokeColor, node.opacity);

@@ -1,4 +1,4 @@
-import { Canvas } from "skia-canvas";
+import { Canvas, ImageData } from "skia-canvas";
 import { Mulberry32 } from "@animatic/core";
 import type { SkiaCtx } from "./skiaTypes.js";
 
@@ -58,37 +58,31 @@ export function applyGradeGrain(canvas: Canvas, outW: number, outH: number, grad
 
 export interface PostFxStep { effect: string; [key: string]: unknown }
 function clamp255(v: number): number { return Math.max(0, Math.min(255, Math.round(v))); }
+const LITTLE_ENDIAN = new Uint8Array(new Uint32Array([0x0a0b0c0d]).buffer)[0] === 0x0d;
 function blurPass(src: Uint8ClampedArray, w: number, h: number, radius: number, target: Uint8ClampedArray): void {
-  const tmp = new Uint8ClampedArray(src.length);
-  const r = Math.max(1, Math.round(radius));
-  const kernel: number[] = [];
-  let kSum = 0;
-  const sigma = Math.max(0.6, r / 2);
-  for (let k = -r; k <= r; k++) { const wgt = Math.exp(-(k * k) / (2 * sigma * sigma)); kernel.push(wgt); kSum += wgt; }
-  for (let k = 0; k < kernel.length; k++) kernel[k]! /= kSum;
-  // horizontal
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    let R = 0, G = 0, B = 0;
-    for (let k = -r; k <= r; k++) {
-      const cx = Math.max(0, Math.min(w - 1, x + k));
-      const idx = (y * w + cx) * 4;
-      const kw = kernel[k + r]!;
-      R += src[idx]! * kw; G += src[idx + 1]! * kw; B += src[idx + 2]! * kw;
-    }
-    const o = (y * w + x) * 4;
-    tmp[o] = R; tmp[o + 1] = G; tmp[o + 2] = B; tmp[o + 3] = 255;
-  }
-  // vertical
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    let R = 0, G = 0, B = 0;
-    for (let k = -r; k <= r; k++) {
-      const cy = Math.max(0, Math.min(h - 1, y + k));
-      const idx = (cy * w + x) * 4;
-      const kw = kernel[k + r]!;
-      R += tmp[idx]! * kw; G += tmp[idx + 1]! * kw; B += tmp[idx + 2]! * kw;
-    }
-    const o = (y * w + x) * 4;
-    target[o] = R; target[o + 1] = G; target[o + 2] = B; target[o + 3] = 255;
+  // Native Skia Gaussian blur (CSS blur radius = 2*sigma). The JS reference
+  // implementation was ~73% of frame time on 1080x1920; keeping the pass on
+  // Skia cuts it by an order of magnitude while staying deterministic.
+  const r = Math.max(0, radius);
+  if (r < 0.01) { target.set(src); return; }
+  const srcCanvas = new Canvas(w, h);
+  const sctx = srcCanvas.getContext("2d") as unknown as { putImageData(img: unknown, x: number, y: number): void };
+  sctx.putImageData(new ImageData(src, w, h), 0, 0);
+  const dst = new Canvas(w, h);
+  const dctx = dst.getContext("2d") as unknown as {
+    filter: string; drawImage(img: unknown, x: number, y: number): void;
+    getImageData(x: number, y: number, w: number, h: number): { data: Uint8ClampedArray };
+  };
+  dctx.filter = `blur(${r}px)`;
+  dctx.drawImage(srcCanvas, 0, 0);
+  const out = dctx.getImageData(0, 0, w, h).data;
+  if (LITTLE_ENDIAN) {
+    const a = new Uint32Array(target.buffer, target.byteOffset, w * h);
+    const b = new Uint32Array(out.buffer, out.byteOffset, w * h);
+    for (let i = 0; i < a.length; i++) a[i] = b[i]! | 0xff000000;
+  } else {
+    target.set(out);
+    for (let i = 3; i < target.length; i += 4) target[i] = 255;
   }
 }
 export interface CubeLut { size: number; data: Float32Array }
@@ -142,23 +136,59 @@ export function applyPostFx(raw: Buffer, width: number, height: number, stack: P
         const thresh = num(step, "threshold", 0.72) * 255;
         const strength = num(step, "strength", 0.9);
         const bright = new Uint8ClampedArray(cur.length);
-        for (let i = 0; i < cur.length; i += 4) {
-          const lum = 0.2126 * cur[i]! + 0.7152 * cur[i + 1]! + 0.0722 * cur[i + 2]!;
-          if (lum > thresh) { bright[i] = cur[i]!; bright[i + 1] = cur[i + 1]!; bright[i + 2] = cur[i + 2]!; bright[i + 3] = 255; }
+        if (LITTLE_ENDIAN) {
+          const n = w * h;
+          const s32 = new Uint32Array(cur.buffer, cur.byteOffset, n);
+          const b32 = new Uint32Array(bright.buffer, bright.byteOffset, n);
+          for (let i = 0; i < n; i++) {
+            const p = s32[i]!;
+            const lum = 0.2126 * (p & 255) + 0.7152 * ((p >>> 8) & 255) + 0.0722 * ((p >>> 16) & 255);
+            b32[i] = lum > thresh ? (p | 0xff000000) : 0xff000000;
+          }
+        } else {
+          for (let i = 0; i < cur.length; i += 4) {
+            const lum = 0.2126 * cur[i]! + 0.7152 * cur[i + 1]! + 0.0722 * cur[i + 2]!;
+            if (lum > thresh) { bright[i] = cur[i]!; bright[i + 1] = cur[i + 1]!; bright[i + 2] = cur[i + 2]!; }
+            bright[i + 3] = 255;
+          }
         }
         const blurred = new Uint8ClampedArray(cur.length);
         blurPass(bright, w, h, num(step, "radius", 6), blurred);
-        for (let i = 0; i < cur.length; i++) out[i] = clamp255(cur[i]! + blurred[i]! * strength);
+        if (LITTLE_ENDIAN) {
+          const n = w * h;
+          const s32 = new Uint32Array(cur.buffer, cur.byteOffset, n);
+          const b32 = new Uint32Array(blurred.buffer, blurred.byteOffset, n);
+          const o32 = new Uint32Array(out.buffer, out.byteOffset, n);
+          for (let i = 0; i < n; i++) {
+            const c = s32[i]!, b = b32[i]!;
+            let r = Math.round((c & 255) + (b & 255) * strength); if (r > 255) r = 255;
+            let g = Math.round(((c >>> 8) & 255) + ((b >>> 8) & 255) * strength); if (g > 255) g = 255;
+            let bl = Math.round(((c >>> 16) & 255) + ((b >>> 16) & 255) * strength); if (bl > 255) bl = 255;
+            o32[i] = 0xff000000 | (bl << 16) | (g << 8) | r;
+          }
+        } else {
+          for (let i = 0; i < cur.length; i++) out[i] = clamp255(cur[i]! + blurred[i]! * strength);
+        }
         break;
       }
       case "posterize": {
         const levels = Math.max(2, Math.round(num(step, "levels", 5)));
-        for (let i = 0; i < cur.length; i += 4) {
-          for (let c = 0; c < 3; c++) {
-            const v = cur[i + c]! / 255;
-            out[i + c] = clamp255((Math.round(v * (levels - 1)) / (levels - 1)) * 255);
+        const lut = new Uint8Array(256);
+        for (let v = 0; v < 256; v++) lut[v] = clamp255((Math.round((v / 255) * (levels - 1)) / (levels - 1)) * 255);
+        if (LITTLE_ENDIAN) {
+          const n = w * h;
+          const s32 = new Uint32Array(cur.buffer, cur.byteOffset, n);
+          const o32 = new Uint32Array(out.buffer, out.byteOffset, n);
+          const lut32 = new Uint32Array(256);
+          for (let v = 0; v < 256; v++) { const c = lut[v]!; lut32[v] = (c << 16) | (c << 8) | c; }
+          for (let i = 0; i < n; i++) {
+            const p = s32[i]!;
+            o32[i] = 0xff000000 | (lut32[(p >>> 16) & 255]! & 0xff0000) | (lut32[(p >>> 8) & 255]! & 0xff00) | (lut32[p & 255]! & 0xff);
           }
-          out[i + 3] = 255;
+        } else {
+          for (let i = 0; i < cur.length; i += 4) {
+            out[i] = lut[cur[i]!]!; out[i + 1] = lut[cur[i + 1]!]!; out[i + 2] = lut[cur[i + 2]!]!; out[i + 3] = 255;
+          }
         }
         break;
       }

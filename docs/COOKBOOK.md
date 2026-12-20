@@ -158,3 +158,20 @@ accessories (`glasses, mustache, beard, earrings, bindi, necklace, scarf,
 turban, watch, apron`), `hands: "five"` (20 finger bones) and face shapes
 (`round, oval, square`). Direct API: `buildStudioLook(id, overrides)` or
 `buildStudioCharacter(spec)` from `@animatic/character`.
+
+
+## Recipe — Scene v3 look & light (v4 P2)
+
+```
+add_prop {id: "box", kind: "box", x: 320, y: 260, scale: 2, color: "#64748b"}
+style_node {id: "box", blendMode: "screen", filter: {brightness: 1.1, dropShadow: {x: 4, y: 6, blur: 8, color: "#000000"}}, mask: {kind: "rect", x: -40, y: -40, w: 80, h: 80, rx: 14}, fillGradient: {kind: "linear", stops: [{at: 0, color: "#f97316"}, {at: 1, color: "#38bdf8"}]}}
+add_light {id: "key", kind: "spot", x: 280, y: 120, color: "#fff2cc", intensity: 0.8, radius: 360, spread: 1.1, softness: 0.6}
+set_camera_lens {vignette: 0.25, dof: 3, focusY: 0.5, focusRange: 0.25, bloom: 0.3, bloomRadius: 8}
+apply_patch {ops: [{op: "replace", path: "/settings/background/gradientAngle", value: 45}]}
+render_preview
+```
+
+Light/lens values can be animated with tracks (`key.light.intensity`,
+`camera.lens.vignette`, etc.). `style_node {id, clear: true}` resets node look
+properties; pass `filter: null`, `mask: null` or `fillGradient: null` to clear
+one field.

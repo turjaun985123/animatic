@@ -130,7 +130,7 @@ describe("scene + builder + determinism", () => {
     expect(s.settings.width).toBe(320);
     const v1 = { version: 1, width: 640, height: 360, fps: 24, nodes: [{ id: "g", type: "group", parent: null }, { id: "s", type: "shape", parent: "g", shape: { kind: "rect", points: [[0, 0]] } }] };
     const migrated = parseScene(v1);
-    expect(migrated.version).toBe(2);
+    expect(migrated.version).toBe(3);
     expect(migrated.settings.fps).toBe(24);
     expect(migrated.nodes[0]!.type).toBe("group");
   });

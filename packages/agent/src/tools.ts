@@ -45,7 +45,7 @@ export type ToolResult<T = unknown> = ToolResultOk<T> | ToolErrorOut;
 const Vec2In = z.object({ x: z.number(), y: z.number() });
 function freshProject(workDir = process.cwd()): ProjectState {
   const scene = parseScene({
-    version: 2, name: "scene", seed: 1,
+    version: 3, name: "scene", seed: 1,
     settings: { width: 1280, height: 720, fps: 30, aspect: "16:9", background: { color: "#dbeafe", gradientTo: "#fef3c7" } },
     duration: 0, nodes: [], tracks: [], clips: [], markers: [], dialogue: [], audioTracks: [], style: {},
   });
@@ -396,7 +396,7 @@ export class ToolExecutor {
         checks["gpu"] = gpu;
         let skiaOk = false; let skiaInfo = "";
         try {
-          const tiny = parseScene({ version: 2, name: "doctor", seed: 1, settings: { width: 32, height: 32, fps: 30, background: { color: "#336699" } }, duration: 0.1, nodes: [], tracks: [], clips: [], markers: [], dialogue: [], audioTracks: [], style: {} });
+          const tiny = parseScene({ version: 3, name: "doctor", seed: 1, settings: { width: 32, height: 32, fps: 30, background: { color: "#336699" } }, duration: 0.1, nodes: [], tracks: [], clips: [], markers: [], dialogue: [], audioTracks: [], style: {} });
           const png = await renderFramePng(tiny, 0, { width: 32, height: 32 });
           skiaOk = png.length > 50; skiaInfo = `${png.length} byte PNG`;
         } catch (e) { skiaInfo = `ERROR: ${e instanceof Error ? e.message : String(e)}`; }

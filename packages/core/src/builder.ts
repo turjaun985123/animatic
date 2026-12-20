@@ -8,7 +8,7 @@ export class SceneBuilder {
   private doc: SceneDocument;
   constructor(opts: SceneOptions = {}) {
     this.doc = {
-      version: 2, name: opts.name ?? "scene", seed: opts.seed ?? 1,
+      version: 3, name: opts.name ?? "scene", seed: opts.seed ?? 1,
       settings: {
         width: opts.width ?? 1280, height: opts.height ?? 720, fps: opts.fps ?? 30,
         background: { color: opts.background ?? "#ffffff", ...(opts.backgroundTo ? { gradientTo: opts.backgroundTo } : {}) },
