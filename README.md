@@ -36,6 +36,10 @@ npx tsx examples/run-e2e.ts 1
 pnpm examples:v3
 pnpm examples:v2
 
+# browser Studio UI (React + Vite, apps/studio-web)
+pnpm web:dev
+pnpm web:build
+
 # list every capability the agent has (74 tools, actions, characters, viseme sets)
 npx tsx packages/agent/src/cli.ts tools
 
@@ -111,6 +115,7 @@ packages/localize   unattended localization (translate/TTS/realign/reflow/loudne
 packages/farm       GOP-aligned range cache, retries/quarantine, hash-identical stream-copy stitch
 packages/eval       100-brief eval harness + report comparison
 packages/bench      micro benchmarks + baseline compare
+apps/studio-web     standalone browser Studio UI (React 19 + Vite + Tailwind v4 single-file build)
 examples/           E2E acceptance clips (run-e2e.ts, run-e2e-v2.ts, run-e2e-v3.ts)
 projects/           yamdoot-vs-kerani example Short
 tools/              schema/capabilities doc generator
@@ -133,6 +138,22 @@ NVENC where CUDA exists, VideoToolbox on macOS. Force software with
 Parallel range rendering (child processes) uses the same encoder per segment.
 Note honestly: **frame rasterization is skia-canvas (CPU)**; the GPU accelerates
 the H.264 encode. Identical pixels either way — determinism is by frame hash.
+
+## Browser Studio UI
+
+`apps/studio-web` is a self-contained React 19 + Vite + Tailwind v4 browser UI
+for Animatic: Studio canvas/timeline, 74-tool console, Motion NL planner, repo
+docs and clone/export helpers. It embeds a lightweight browser-side evaluator
+and Canvas 2D renderer (deterministic PRNG, templates, lip-sync, motion parser)
+so the UI runs without a server; the Node `@animatic/*` packages remain the
+source of truth for final renders, CLI, REST API and MCP.
+
+```bash
+pnpm install
+pnpm web:dev       # local dev server
+pnpm web:build     # single-file production build in apps/studio-web/dist/
+pnpm web:preview   # preview the built app
+```
 
 ## License
 

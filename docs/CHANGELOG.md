@@ -2,6 +2,10 @@
 
 ## 4.0.0-dev — v4 "Studio Grade" (in progress)
 
+- Studio Web UI: added `apps/studio-web` (React 19 + Vite 7 + Tailwind v4,
+  single-file build) with browser Studio canvas/timeline, 74-tool console,
+  Motion NL planner, repo docs and clone/export helpers. Wired as pnpm
+  workspace app via root scripts `web:dev`, `web:build`, `web:preview`.
 - Phase 1 (characters): new `@animatic/character` package with Studio
   Character v2 (`buildStudioCharacter`, `customizeCharacter`,
   `buildStudioLook`, 8 curated looks, 8 outfits, 9 hair styles, 10

@@ -1,0 +1,105 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", "Noto Sans Bengali", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-bn: "Noto Sans Bengali", "Plus Jakarta Sans", sans-serif;
+}
+
+@layer base {
+  :root {
+    color-scheme: dark;
+    --studio-bg: #0c1215;
+    --studio-panel: #121a1e;
+    --studio-elevated: #182328;
+    --studio-border: #223238;
+    --studio-border-strong: #2e434b;
+    --dhaka-teal: #1d9a9c;
+    --dhaka-mint: #79c7bd;
+    --dhaka-sun: #f29c4b;
+    --dhaka-gold: #ffd166;
+    --studio-text: #e6eff0;
+    --studio-muted: #8ea5ab;
+  }
+
+  * {
+    border-color: var(--studio-border);
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    background-color: var(--studio-bg);
+    color: var(--studio-text);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+  }
+}
+
+/* Crisp studio scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: #0f1619;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #27383f;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #354c56;
+}
+
+.font-bn {
+  font-family: var(--font-bn);
+}
+
+.studio-range {
+  -webkit-appearance: none;
+  appearance: none;
+  background: #1f2e34;
+  height: 4px;
+  border-radius: 9999px;
+  outline: none;
+}
+
+.studio-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #f29c4b;
+  border: 2px solid #0c1215;
+  cursor: pointer;
+  box-shadow: 0 0 0 1px rgba(242, 156, 75, 0.35);
+}
+
+.studio-range::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #f29c4b;
+  border: 2px solid #0c1215;
+  cursor: pointer;
+}
+
+@media (max-width: 1024px) {
+  html,
+  body,
+  #root {
+    overflow: auto;
+    height: auto;
+    min-height: 100%;
+  }
+}

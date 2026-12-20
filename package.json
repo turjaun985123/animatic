@@ -21,7 +21,10 @@
     "examples:v3": "tsx examples/run-e2e-v3.ts",
     "reel:look": "tsx tools/gen-look-reel.ts",
     "profile:render": "tsx tools/profile-render.ts",
-    "cli": "tsx packages/agent/src/cli.ts"
+    "cli": "tsx packages/agent/src/cli.ts",
+    "web:dev": "pnpm --filter animatic-studio-web dev",
+    "web:build": "pnpm --filter animatic-studio-web build",
+    "web:preview": "pnpm --filter animatic-studio-web preview"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
