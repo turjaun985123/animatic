@@ -24,6 +24,7 @@ describe("benchmark harness", () => {
     expect(results.map((r) => r.name)).toContain("microPerformanceGen");
     expect(results.map((r) => r.name)).toContain("actingScore16");
     expect(results.map((r) => r.name)).toContain("cinematicPlan");
+    expect(results.map((r) => r.name)).toContain("craftTextureDelivery");
   });
   it("compareBaseline detects regressions and ignores improvements", () => {
     const baseline: BenchResult[] = [{ name: "x", kind: "micro", opsPerSec: 1000, msPerOp: 1 }];

@@ -17,7 +17,7 @@ cut are listed explicitly as DEFERRED/FAIL rather than omitted.
 | P5 | Closure + voice adapters | **PASS (core scope)** | `packages/lipsync/src/voices.ts`, `packages/lipsync/src/coarticulation.ts` (MBP 150 ms), `tests/kokoro.test.ts`, 92 tools; closure 0.78 → 0.912 synthetic-corpus, still below 0.95 on natural speech |
 | P6 | Shot grammar + animatic gate | **PASS (core scope)** | `packages/cinematic`, `packages/agent/src/toolsCinematic.ts`, `tests/cinematic.test.ts`, 93 tools |
 | P7 | (capacity phase) SVG export parity | **PASS (core scope)** | `packages/render/src/svg.ts`, `tests/svg-parity.test.ts`; gradients/blend/blur exported, mask/lights/lens still omitted (documented) |
-| P8 | (capacity phase) | DEFERRED | — |
+| P8 | (capacity phase) Perf capacity guard | **PASS (core scope)** | `craftTextureDelivery` bench case (87.8 ms/op @1080×1920), `pnpm bench:compare` in CI (35% tolerance); realtime target still FAIL (see P4 profile) |
 | P9 | Dailies / studio orchestration | **PASS (core scope)** | `packages/agent/src/dailies.ts`, `packages/agent/src/toolsDailies.ts`, `tests/dailies.test.ts`, 94 tools |
 | P10 | (capacity phase) | DEFERRED | — |
 | P11 | Hard eval + Studio Reel | **PASS (sample-scoped)** | `eval/briefs-v4-hard/results/sample-report.json`, `eval/studio-reel/`, `tools/run-hard-eval.ts`, `tools/gen-studio-reel.ts`; SGS saturation honestly reported |
@@ -610,7 +610,28 @@ effects, craft texture/line style, character-node blend/filter (shapes only
 in this phase), and 2.5D-specific fields beyond what the evaluator already
 bakes into `pointsWorld`/matrices.
 
-## Known issues carried into P8/P10 (capacity phases)
+## Phase 8 — Capacity: perf guard (core)
+
+Scoped at execution time from the carried perf FAIL (P2 ≥3.5× realtime target
+unmet; craft texture cost at delivery res unmeasured in bench):
+
+- **Delivery-res bench case** `craftTextureDelivery`: 1080×1920 paper overlay
+  composite (warm cache) measured at **87.8 ms/op** on this machine — i.e.
+  craft texture alone adds ~47% to a 185 ms delivery-res frame. Tracked in
+  `bench/results/baseline.json` (refreshed; local compare at 25% tolerance:
+  no regressions).
+- **CI regression guard**: `pnpm bench:compare`
+  (`tools/run-bench.ts --compare --tolerance 0.35`, new `--tolerance` flag;
+  35% in CI absorbs shared-runner variance, 25% locally by default) now runs
+  in `.github/workflows/ci.yml` after the test/audit steps.
+- `package.json` gains `bench` / `bench:compare` scripts.
+
+Honest remainder: this phase adds measurement/guard capacity, not speed —
+the P4 profile still stands (185.5 ms/frame, 0.18× realtime sequential vs
+the 3.5× target: **FAIL**, unchanged). Moving post-FX/texture off the CPU
+pixel loops remains the open perf work.
+
+## Known issues carried into P10 (capacity phase)
 
 - Post-FX stack still dominates base frame time (67.9 ms of 185.5 ms in the
   P4 re-profile; postfx incl. grade 100.9 ms = 54%); the ≥3.5× realtime

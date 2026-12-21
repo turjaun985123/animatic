@@ -109,6 +109,10 @@
   CSS `mix-blend-mode` for supported blend modes, and `feGaussianBlur` for
   node blur filters — deterministic per-render def ids, legacy shapes
   unchanged. Masks/lights/lens/craft fields remain documented SVG omissions.
+- Phase 8 (capacity: perf guard): `craftTextureDelivery` bench case
+  (1080×1920 paper composite = 87.8 ms/op), `pnpm bench` / `bench:compare`
+  scripts with `--tolerance`, and a CI bench-regression step (35% tolerance).
+  The ≥3.5× realtime target still FAILs (0.18×, unchanged from P4 profile).
 - Phase 3 (craft polish): new `@animatic/craft` package with deterministic
   procedural textures (`paper`, `canvas`, `halftone`, `watercolor`, `grunge`,
   `scanlines`), line polish (`weight`, `taper`, `roughness`, `ink`) and

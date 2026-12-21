@@ -28,6 +28,8 @@ jobs:
         run: pnpm test:coverage
       - name: Dependency audit
         run: pnpm audit --audit-level high
+      - name: Bench regression guard (35% tolerance for runner variance)
+        run: pnpm bench:compare
       - name: Regenerate schema docs (guard against stale SCHEMA.md/CAPABILITIES.md/tools.json)
         run: |
           pnpm gen:schema

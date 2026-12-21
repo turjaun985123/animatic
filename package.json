@@ -21,6 +21,8 @@
     "examples:v3": "tsx examples/run-e2e-v3.ts",
     "reel:look": "tsx tools/gen-look-reel.ts",
     "profile:render": "tsx tools/profile-render.ts",
+    "bench": "tsx tools/run-bench.ts",
+    "bench:compare": "tsx tools/run-bench.ts --compare --tolerance 0.35",
     "cli": "tsx packages/agent/src/cli.ts",
     "web:bundle": "tsx tools/build-studio-bundle.ts",
     "web:dev": "pnpm web:bundle && pnpm --filter animatic-studio-web dev",

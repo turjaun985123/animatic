@@ -123,6 +123,20 @@ export function microBenchmarks(scale = 1): BenchResult[] {
     const r = timeIt(() => { const out = applyTextureToRaw(raw, w, h, spec, overlay); sink += out[0]!; }, iters);
     out.push({ name: "craftTextureComposite", kind: "micro", ...r, detail: `${iters} frames 480x270 paper overlay sink=${sink}` });
   }
+  // Craft texture at delivery resolution (v4 P8 capacity guard): 1080x1920
+  // paper overlay composite with a warm cached overlay — the per-frame cost a
+  // vertical Short actually pays for craft texture.
+  {
+    const w = 1080, h = 1920;
+    const raw = Buffer.alloc(w * h * 4);
+    for (let i = 0; i < raw.length; i += 4) { raw[i] = (i / 4) % 255; raw[i + 1] = (i / 13) % 255; raw[i + 2] = (i / 29) % 255; raw[i + 3] = 255; }
+    const spec = TextureSchema.parse({ kind: "paper", seed: 7, opacity: 0.45, strength: 0.6 });
+    const overlay = generateTexture(spec, w, h);
+    const iters = Math.max(2, Math.round(6 * s));
+    let sink = 0;
+    const r = timeIt(() => { const out = applyTextureToRaw(raw, w, h, spec, overlay); sink += out[0]!; }, iters);
+    out.push({ name: "craftTextureDelivery", kind: "micro", ...r, detail: `${iters} frames 1080x1920 paper overlay sink=${sink}` });
+  }
   // Craft scene render (v4 P3): paper texture + tapered/rough/inked line polish at 320x180.
   {
     const scene = parseScene({
