@@ -40,7 +40,7 @@ generated schema/capabilities docs — goes through one place:
 `packages/agent/src/executor.ts` (`createFullExecutor` / `registerAllTools`).
 It registers the base tools, planner tools, v2 tools, audio tools, the 12
 v3 pipeline tools (`packages/agent/src/toolsPipeline.ts`) and the v4 studio
-grade/character/look/craft/Part-Kit/2.5D tools, exposing 91 tools total.
+grade/character/look/craft/Part-Kit/2.5D tools, exposing 92 tools total.
 `registerV2Tools(createExecutor(...))` remains at 56 tools for existing v2
 callers.
 
@@ -49,7 +49,7 @@ callers.
 ```mermaid
 flowchart LR
   Brief["Text brief / tool calls"] --> Planner["agent/planner.ts<br/>LLMClient + local planner"]
-  Planner --> Exec["agent/executor.ts<br/>createFullExecutor (91 tools)"]
+  Planner --> Exec["agent/executor.ts<br/>createFullExecutor (92 tools)"]
   Exec --> Tools["agent/tools.ts<br/>zod-validated tool API"]
   Exec --> Pipe["agent/toolsPipeline.ts<br/>v3 craft + pipeline tools"]
   Exec --> PartStudio["agent/toolsPartStudio.ts<br/>Part-Kit + 2.5D studio tools"]

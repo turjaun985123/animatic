@@ -6,7 +6,7 @@
   `docs/INDEX.md` (current vs historical docs) and
   `docs/QUICKSTART_AGENT.md` (tested recipe to MP4 + 3 variations). Added
   `animatic tools --json`, `buildToolCatalog` and generated `docs/tools.json`
-  (91 tools, typed inputs, required flags) from the same executor; CI drift
+  (92 tools, typed inputs, required flags) from the same executor; CI drift
   guard now covers `tools.json`. New `tests/quickstart-agent.test.ts` runs the
   recipe and variations through `createFullExecutor`, asserts zero lint errors
   and a valid MP4, and checks `tools.json` matches the live tool surface.
@@ -74,6 +74,17 @@
   `KOKORO_UNAVAILABLE`/`KOKORO_UNSUPPORTED_LANG`/`KOKORO_FAILED` errors, and
   full instructions in `AGENTS.md` ("Voice (Kokoro)"). New `tests/kokoro.test.ts`
   (9 tests incl. real synthesis when installed); suite 37 files / 320 tests.
+- Phase 5 (closure + voice adapters): bilabial MBP minimum widened
+  110 → 150 ms after probing 110/130/150/180 ms and centered widening on the
+  EN+BN synthetic corpus (closure 0.78 → 0.912, vowel −1/252, flicker
+  unchanged; 180 ms/centered variants rejected with measurements). Intentional
+  golden updates: `explainer`/`story-short`/`tutorial` template hashes only
+  (dialogue coarticulated at fill time; reason logged in
+  `packages/templates/src/fill.ts`). New voice
+  adapter registry (`packages/lipsync/src/voices.ts`): formant, kokoro,
+  local-command, http, elevenlabs with env-based availability (secrets never
+  returned); `add_dialogue` engine accepts registered adapters (92 tools with
+  new `list_voices` discovery tool).
 - Phase 3 (craft polish): new `@animatic/craft` package with deterministic
   procedural textures (`paper`, `canvas`, `halftone`, `watercolor`, `grunge`,
   `scanlines`), line polish (`weight`, `taper`, `roughness`, `ink`) and

@@ -229,8 +229,8 @@ export class ToolExecutor {
       },
     });
     this.add({
-      name: "add_dialogue", description: "Add speech for a character from text or an audio file; creates lip-sync + performance tracks. Text voice engine: Kokoro (local kokoro-onnx) when installed for supported languages (en-us/en-gb/hi/es/fr/it/ja/pt/zh), else local formant synth (incl. Bangla — Kokoro has no bn voice). engine:\"kokoro\" forces Kokoro (structured errors when unavailable/unsupported), engine:\"formant\" forces formant, default auto. voice/lang/speed select the Kokoro voice. Synced to marker via `at`.",
-      inputSchema: z.object({ character: z.string(), text: z.string().optional(), audio: z.string().optional(), emotion: z.string().optional(), at: z.union([z.number(), z.string()]).optional(), offset: z.number().optional(), voice: z.string().optional(), engine: z.enum(["auto", "kokoro", "formant"]).optional(), lang: z.string().optional(), speed: z.number().min(0.5).max(2).optional() }),
+      name: "add_dialogue", description: "Add speech for a character from text or an audio file; creates lip-sync + performance tracks. Text voice engine: Kokoro (local kokoro-onnx) when installed for supported languages (en-us/en-gb/hi/es/fr/it/ja/pt/zh), else local formant synth (incl. Bangla — Kokoro has no bn voice). engine:\"kokoro\" forces Kokoro (structured errors when unavailable/unsupported), \"formant\" forces formant, \"local-command\"/\"http\"/\"elevenlabs\" select those registered adapters (see list_voices), default auto. voice/lang/speed select the voice. Synced to marker via `at`.",
+      inputSchema: z.object({ character: z.string(), text: z.string().optional(), audio: z.string().optional(), emotion: z.string().optional(), at: z.union([z.number(), z.string()]).optional(), offset: z.number().optional(), voice: z.string().optional(), engine: z.enum(["auto", "kokoro", "formant", "local-command", "http", "elevenlabs"]).optional(), lang: z.string().optional(), speed: z.number().min(0.5).max(2).optional() }),
       execute: async (_p, input) => addDialogueInternal(P, input),
     });
     this.add({

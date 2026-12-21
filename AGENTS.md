@@ -3,7 +3,7 @@
 Animatic turns a text brief into a finished MP4 through schema-validated tool
 calls. Everything is local code. External dependencies are `ffmpeg` and the
 Kokoro voice engine (local python venv, see "Voice (Kokoro)" below).
-The single tool surface is `createFullExecutor` (91 tools, shared by CLI, HTTP
+The single tool surface is `createFullExecutor` (92 tools, shared by CLI, HTTP
 API, MCP server and planner).
 
 ## The golden loop
@@ -53,7 +53,11 @@ network, no API key. `add_dialogue {text}` selects the engine itself:
   `KOKORO_UNSUPPORTED_LANG` error). Bangla voice quality comes from the G2P
   packs + `run_lipsync_qa`, not Kokoro.
 - Force an engine with `engine:"kokoro"|"formant"` on `add_dialogue`, or the
-  `ANIMATIC_VOICE=kokoro|formant` env var. Choose the voice with `voice`
+  `ANIMATIC_VOICE=kokoro|formant` env var. Other registered adapters
+  (`local-command` via `ANIMATIC_TTS_COMMAND`, `http` via `ANIMATIC_TTS_URL`,
+  `elevenlabs` via `ELEVENLABS_API_KEY` + voice id) are selectable the same
+  way but never by auto; run `list_voices` to see availability (secrets are
+  never printed). Choose the voice with `voice`
   (54 voices: `af_*`/`am_*` en-us, `bf_*`/`bm_*` en-gb, `hf_*`/`hm_*` hi,
   `ef_*`/`em_*` es, `ff_siwis` fr, `if_*`/`im_*` it, `jf_*`/`jm_*` ja,
   `pf_*`/`pm_*` pt, `zf_*`/`zm_*` zh), `lang`, and `speed` (0.5–2).

@@ -43,12 +43,13 @@ export async function fillTemplate(templateId: string, data: TemplateData, ctx: 
 /** Golden mid-frame hash per template (sample data, no audio dir). Regenerate on builder changes. */
 export const GOLDEN_HASHES: Record<string, string> = {
   "bangladesh-starter": "fb4c630c11c1bfc08cba921d071810c966ca720a3bcf983ec21f22ee01c3e45a",
-  "explainer": "0aed9605e8b08e8207b559161285dd138afb364a5566f9e16e5f84f9624dab96",
+  // explainer regenerated in v4 P5: MBP closure guarantee 110->150ms shifts a bilabial boundary frame (intentional, measured closure gain).
+  "explainer": "04b927d25f9312ec2b9cae748a2deaf8ecc405a4c5303a73cfc6084b81d21c43",
   "product-demo": "40e01b1df4c2bf3c5addb02114899f32f46aed22ec27ba164e28a994867f2e20",
-  "story-short": "5e25da7084d647b12d87aa07629dfe8d4e91f79290d61297f0c863257b85b50a",
+  "story-short": "acf7f8d4c28d0346be4389a65178a63cbffdcd28774a469b5867b80df25fd1bf",
   "news-bite": "47275f8b1be5390773cfe9d0600e56b639653d1a7c692e2baf9517665cab0c9c",
   "quiz": "3d83c448da4f133f8ff4777c1adf79dad12adb58a40871320f9500afd2805d93",
-  "tutorial": "e6e07bb72c3ebe576524df1f860f236c90fa78886ed9ec71a920acc8aa32941b",
+  "tutorial": "5a75862ad78deb70280c106466a4e67144359112fe46a4248a2d56959f506675",
   "comedy-skit": "c1bdaf90d5b5bc2b0d4e265e35a68387c10367fabab3592b7cdfc84f4c1b0858",
   "lyric-video": "50a83643871c8ba2021be29a6fcec3b27b814a8ec211aa24742b4e0dcfae2e76",
   "testimonial": "5b834bd27aa061938da9bd209de5851c96e0a7df06c64c34b27a1711efe80334",

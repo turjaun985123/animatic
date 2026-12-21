@@ -9,6 +9,7 @@ export * from "./performance.js";
 export * from "./qa.js";
 export * from "./tts.js";
 export * from "./kokoro.js";
+export * from "./voices.js";
 export * from "./pipeline.js";
 export * from "./g2pLangs.js";
 export * from "./ensemble.js";

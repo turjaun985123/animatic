@@ -1,14 +1,14 @@
 # Animatic — agent index
 
 Animatic is a local 2D animation engine. A text brief becomes an MP4 through
-91 schema-validated tool calls. Tool surface: createFullExecutor
+92 schema-validated tool calls. Tool surface: createFullExecutor
 (CLI, HTTP API, MCP server, planner). Only external binary: ffmpeg.
 
 ## Start
 
 - AGENTS.md: rules and the golden loop (build, lint, describe, grade, render)
 - docs/QUICKSTART_AGENT.md: tested brief-to-MP4 recipe and 3 variations
-- docs/tools.json: machine-readable list of all 91 tools and typed inputs
+- docs/tools.json: machine-readable list of all 92 tools and typed inputs
 - docs/INDEX.md: current docs vs historical docs
 
 ## Golden loop

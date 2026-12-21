@@ -1,5 +1,5 @@
 {
-  "count": 91,
+  "count": 92,
   "tools": [
     {
       "name": "create_project",
@@ -242,7 +242,7 @@
     },
     {
       "name": "add_dialogue",
-      "description": "Add speech for a character from text or an audio file; creates lip-sync + performance tracks. Text voice engine: Kokoro (local kokoro-onnx) when installed for supported languages (en-us/en-gb/hi/es/fr/it/ja/pt/zh), else local formant synth (incl. Bangla — Kokoro has no bn voice). engine:\"kokoro\" forces Kokoro (structured errors when unavailable/unsupported), engine:\"formant\" forces formant, default auto. voice/lang/speed select the Kokoro voice. Synced to marker via `at`.",
+      "description": "Add speech for a character from text or an audio file; creates lip-sync + performance tracks. Text voice engine: Kokoro (local kokoro-onnx) when installed for supported languages (en-us/en-gb/hi/es/fr/it/ja/pt/zh), else local formant synth (incl. Bangla — Kokoro has no bn voice). engine:\"kokoro\" forces Kokoro (structured errors when unavailable/unsupported), \"formant\" forces formant, \"local-command\"/\"http\"/\"elevenlabs\" select those registered adapters (see list_voices), default auto. voice/lang/speed select the voice. Synced to marker via `at`.",
       "inputs": {
         "character": {
           "type": "string",
@@ -273,12 +273,15 @@
           "required": false
         },
         "engine": {
-          "type": "\"auto\" | \"kokoro\" | \"formant\"",
+          "type": "\"auto\" | \"kokoro\" | \"formant\" | \"local-command\" | \"http\" | \"elevenlabs\"",
           "required": false,
           "enum": [
             "auto",
             "kokoro",
-            "formant"
+            "formant",
+            "local-command",
+            "http",
+            "elevenlabs"
           ]
         },
         "lang": {
@@ -1497,6 +1500,23 @@
         "gazeTarget": {
           "type": "object",
           "required": false
+        }
+      }
+    },
+    {
+      "name": "list_voices",
+      "description": "List every voice/TTS adapter (formant, kokoro-onnx, local-command, http, elevenlabs) with availability, supported languages and voices, plus the recommended engine for add_dialogue. Secret env values are never returned.",
+      "inputs": {
+        "engine": {
+          "type": "\"formant\" | \"kokoro\" | \"local-command\" | \"http\" | \"elevenlabs\"",
+          "required": false,
+          "enum": [
+            "formant",
+            "kokoro",
+            "local-command",
+            "http",
+            "elevenlabs"
+          ]
         }
       }
     },

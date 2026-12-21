@@ -14,7 +14,7 @@ cut are listed explicitly as DEFERRED/FAIL rather than omitted.
 | P3 | Craft package (texture/line/overlap polish) | **PASS (core scope)** | `packages/craft`, `packages/render/src/craft.ts`, `tests/craft.test.ts`, 83 tools; SVG/visual limitations below |
 | PK | Part-Kit Character Studio + 2.5D depth engine (extension port) | **PASS (engine integration)** | `docs/PARTKIT_AND_2_5D.md`, `packages/character/src/part*.ts`, `packages/core/src/depth25d.ts`, `packages/render/src/partKitDraw.ts`, `packages/templates/src/scene25d.ts`, `tests/partkit25d.test.ts`, 90 tools; procedural 2.5D / SVG limits below |
 | P4 | Acting v2 (16 metrics + micro-performance) | **PASS (core scope)** | `packages/acting/src/micro.ts`, `packages/acting/src/critic.ts`, `tests/acting.test.ts`, 91 tools; lip-sync/perf/eval diagnostics below |
-| P5 | Closure + voice adapters | NOT STARTED | — |
+| P5 | Closure + voice adapters | **PASS (core scope)** | `packages/lipsync/src/voices.ts`, `packages/lipsync/src/coarticulation.ts` (MBP 150 ms), `tests/kokoro.test.ts`, 92 tools; closure 0.78 → 0.912 synthetic-corpus, still below 0.95 on natural speech |
 | P6 | Shot grammar + animatic gate | NOT STARTED | — |
 | P7 | (capacity phase) | DEFERRED | — |
 | P8 | (capacity phase) | DEFERRED | — |
@@ -438,7 +438,53 @@ primary dialogue voice engine:
   (thresholds unchanged); schema regenerated (91 tools, `add_dialogue`
   description/schema updated).
 
-## Known issues carried into P5
+## Phase 5 — Closure + voice adapters
+
+Delivered:
+
+- **Closure tuning (measured)**: MBP minimum duration probed at 110/130/150/180 ms
+  (forward widening) and centered widening at 110 ms, on the 24-line EN+BN
+  synthetic corpus (`formantSynthesize` seed 5 + TranscriptAligner):
+  closureAccuracy 110 ms → 0.775 (vowel 0.444, closed-on-speech 12.4%);
+  130 ms → 0.887 (0.440); **150 ms → 0.912 (0.440, 14.9%) — adopted**;
+  180 ms → 0.988 (0.433, 17.7%) — rejected as metric-chasing (mouth held shut);
+  centered widening → 0.738 — rejected (worse). Flicker unchanged at 7.4/s max.
+  Closure is still below the 0.95 spec target at the balanced setting, and
+  the synthetic corpus says nothing about real-speech alignment — PARTIAL.
+- **Voice adapter registry (`packages/lipsync/src/voices.ts`)**: `formant`
+  (built-in, 12 G2P packs incl. bn), `kokoro` (54 voices, local install
+  detection), `local-command` (`ANIMATIC_TTS_COMMAND` template),
+  `http` (`ANIMATIC_TTS_URL`), `elevenlabs` (key-presence only; supports bn
+  via eleven_v3 but is paid/cloud and never auto-selected).
+  `listVoiceAdapters()` reports availability/langs/voices without ever
+  returning secret values; `getVoiceAdapter()` returns null when unavailable
+  and throws on unknown names.
+- **`add_dialogue` generalization**: `engine` accepts the registered adapter
+  names; explicit local-command/http/elevenlabs synthesize through the same
+  caching + lip-sync path, failing as `VOICE_ADAPTER_UNAVAILABLE` /
+  `VOICE_ADAPTER_FAILED`. Auto remains Kokoro-if-available else formant.
+- **Tool (92 total):** `list_voices` in `toolsPipeline.ts` (planner-readable,
+  optional engine filter, zod-validated). Schema docs regenerated; Studio web
+  directory updated to 92 tools.
+- **Tests:** registry availability matrix (incl. secret non-leakage),
+  `getVoiceAdapter` null/throw contract, `list_voices` happy/filter/validation,
+  `local-command` end-to-end via a fake command (unavailable error, then works
+  with `ANIMATIC_TTS_COMMAND`), MBP ≥150 ms unit lock. Intentional golden
+  updates: `explainer`, `story-short` and `tutorial` template hashes (their
+  dialogue is coarticulated at fill time, so the MBP150 boundary shift changes
+  the mid-frame viseme; the other 10 templates are byte-identical) — logged in
+  `fill.ts` and CHANGELOG. Gate: `pnpm typecheck`/`pnpm lint` clean;
+  `pnpm test:coverage` **37 files / 324 tests passed**, coverage
+  **81.08% statements / 65.79% branches / 81.13% functions / 84.56% lines**
+  (thresholds unchanged); schema regenerated at 92 tools.
+
+Honest limitations for P5: closure gains are measured only on synthetic
+formant audio (real-speech aligner error dominates in practice); ElevenLabs
+and HTTP adapters are untested against live services (no keys/network in CI —
+unit-tested via availability/factory logic only); the 0.95 closure target
+remains unmet at perceptually balanced settings.
+
+## Known issues carried into P6
 
 - Post-FX stack still dominates base frame time (67.9 ms of 185.5 ms in the
   P4 re-profile; postfx incl. grade 100.9 ms = 54%); the ≥3.5× realtime

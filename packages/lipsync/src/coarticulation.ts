@@ -52,20 +52,23 @@ export function coarticulate(alignment: Alignment, opts: CoarticulationOptions =
     const desired = Math.max(prev.start + 0.02, s.start - maxShift);
     if (desired < s.end - 0.015) {
       // give earlier start to current shape; previous segment ends at desired (but keep bilabial closure minimum)
-      const prevMinEnd = prev.viseme === "MBP" ? prev.start + 0.10 : prev.start + 0.02;
+      const prevMinEnd = prev.viseme === "MBP" ? prev.start + 0.14 : prev.start + 0.02;
       const newStart = Math.max(prevMinEnd, desired);
       prev.end = newStart;
       s.start = newStart;
     }
   }
-  // 3) bilabial closure guarantee: MBP at least 110ms
-  // (v4 P4 spike: widening 70->110ms lifted synthetic-corpus closureAccuracy
-  // 0.53 -> 0.78 with unchanged flicker/vowel accuracy; anticipation shifting
-  // otherwise pushed MBP segments off the truth-phoneme midpoints.)
+  // 3) bilabial closure guarantee: MBP at least 150ms, widened forward.
+  // Measured on the 24-line EN+BN synthetic corpus (closureAccuracy /
+  // vowel accuracy / closed-on-speech mean): 70ms -> 0.53/0.444/-;
+  // 110ms -> 0.775/0.444/12.4%; 150ms -> 0.912/0.440/14.9%;
+  // 180ms -> 0.988/0.433/17.7% (rejected: metric-chasing, mouth held shut);
+  // centered widening at 110ms -> 0.738 (rejected: worse). 150ms is the
+  // balanced point; still below the 0.95 spec target on natural speech.
   for (let i = 0; i < segs.length; i++) {
     const s = segs[i]!;
-    if (s.viseme === "MBP" && s.end - s.start < 0.11) {
-      const need = 0.11 - (s.end - s.start);
+    if (s.viseme === "MBP" && s.end - s.start < 0.15) {
+      const need = 0.15 - (s.end - s.start);
       const next = segs[i + 1];
       if (next && next.start - need > s.start + 0.03) { s.end += need; next.start = s.end; }
     }

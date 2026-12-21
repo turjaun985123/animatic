@@ -13,6 +13,7 @@ import {
   EMOTIONS16, dialoguePauses, gazeNormAt, microPerformanceTracks,
   repairActing, scoreActing, type ActingSpec, type Subtext,
 } from "@animatic/acting";
+import { listVoiceAdapters, VOICE_ADAPTER_NAMES } from "@animatic/lipsync";
 import { BrandKitSchema, lintBrand } from "@animatic/brand";
 import { approvalGate, commentPatches, parseComments, semanticMerge } from "@animatic/collab";
 import { DryRunUploadAdapter, EXPORT_PROFILES, generateMetadata, generateVariants, getProfile, pickThumbnails } from "@animatic/publish";
@@ -234,6 +235,24 @@ export function registerPipelineTools(executor: ToolExecutor): ToolExecutor {
         gaze: input.gazeTarget ? "target" : hasGaze ? "kept-existing" : "drift",
         pauses: pauses.length,
         emotion: input.emotion ?? null,
+      };
+    },
+  });
+
+  add({
+    name: "list_voices",
+    description: "List every voice/TTS adapter (formant, kokoro-onnx, local-command, http, elevenlabs) with availability, supported languages and voices, plus the recommended engine for add_dialogue. Secret env values are never returned.",
+    inputSchema: z.object({
+      engine: z.enum(VOICE_ADAPTER_NAMES).optional(),
+    }),
+    execute: (_p, input) => {
+      const adapters = listVoiceAdapters();
+      const kokoro = adapters.find((a) => a.name === "kokoro");
+      return {
+        adapters: input.engine ? adapters.filter((a) => a.name === input.engine) : adapters,
+        recommended: kokoro?.available ? "kokoro" : "formant",
+        envVoice: process.env["ANIMATIC_VOICE"] ?? null,
+        hint: "add_dialogue auto-selects kokoro when installed for a supported language (never Bangla — formant), else formant. Force with engine/voice/lang/speed.",
       };
     },
   });

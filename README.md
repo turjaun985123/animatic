@@ -42,7 +42,7 @@ npx tsx examples/run-partkit.ts
 pnpm web:dev
 pnpm web:build
 
-# list every capability the agent has (91 tools, actions, characters, viseme sets)
+# list every capability the agent has (92 tools, actions, characters, viseme sets)
 npx tsx packages/agent/src/cli.ts tools
 
 # QA a scene file (exit 1 on errors)
@@ -82,7 +82,7 @@ npx tsx packages/agent/src/mcp.ts /path/to/workdir
 ```
 
 `createFullExecutor` / `registerAllTools` is the single source of truth for the
-91-tool surface across the CLI, HTTP API, MCP server, planner and generated
+92-tool surface across the CLI, HTTP API, MCP server, planner and generated
 schema docs. It exposes every tool (`create_project`, `add_character`,
 `add_dialogue`, `add_action`, `describe_frame`, `lint_scene`, `render_final`,
 `plan_motion`, `fill_template`, `batch_run`, `render_farm`, …) over stdio with
@@ -147,7 +147,7 @@ the H.264 encode. Identical pixels either way — determinism is by frame hash.
 ## Browser Studio UI
 
 `apps/studio-web` is a self-contained React 19 + Vite + Tailwind v4 browser UI
-for Animatic: Studio canvas/timeline, 91-tool console, Motion NL planner, a
+for Animatic: Studio canvas/timeline, 92-tool console, Motion NL planner, a
 Main Repo Build tab (embedded repo ZIP/patch/MP4/PNG downloads, interactive
 Part-Kit & 2.5D angle lab, rendered showcase gallery), repo docs and
 clone/export helpers. It embeds a lightweight browser-side evaluator and

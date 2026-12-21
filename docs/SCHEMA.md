@@ -1438,7 +1438,10 @@ Type: union
       "enum": [
         "auto",
         "kokoro",
-        "formant"
+        "formant",
+        "local-command",
+        "http",
+        "elevenlabs"
       ]
     },
     "lang": {
@@ -3566,6 +3569,30 @@ Type: union
   "required": [
     "character"
   ]
+}
+```
+
+### `list_voices`
+
+| Field | Type | Required |
+|---|---|---|
+| engine | string | no |
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "engine": {
+      "type": "string",
+      "enum": [
+        "formant",
+        "kokoro",
+        "local-command",
+        "http",
+        "elevenlabs"
+      ]
+    }
+  }
 }
 ```
 

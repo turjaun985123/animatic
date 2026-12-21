@@ -6,10 +6,12 @@ import { join } from "node:path";
 import {
   createKokoroAdapter, detectKokoroLang, normalizeKokoroLang, defaultKokoroVoice,
   kokoroAvailable, kokoroCacheKey, kokoroPaths, KOKORO_SUPPORTED_LANGS,
+  listVoiceAdapters, getVoiceAdapter, KOKORO_VOICE_NAMES,
+  formantSynthesize, encodeWav,
 } from "@animatic/lipsync";
 import { createFullExecutor } from "@animatic/agent";
 
-const ENV_KEYS = ["ANIMATIC_KOKORO_PYTHON", "ANIMATIC_KOKORO_MODEL", "ANIMATIC_KOKORO_VOICES", "ANIMATIC_KOKORO_VOICE", "ANIMATIC_VOICE"] as const;
+const ENV_KEYS = ["ANIMATIC_KOKORO_PYTHON", "ANIMATIC_KOKORO_MODEL", "ANIMATIC_KOKORO_VOICES", "ANIMATIC_KOKORO_VOICE", "ANIMATIC_VOICE", "ANIMATIC_TTS_COMMAND", "ANIMATIC_TTS_URL", "ELEVENLABS_API_KEY", "ANIMATIC_ELEVENLABS_VOICE_ID"] as const;
 const savedEnv = new Map<string, string | undefined>();
 afterEach(() => {
   for (const k of ENV_KEYS) {
@@ -63,6 +65,83 @@ describe("kokoro language policy", () => {
     expect(template).toContain("--speed 1.1");
     expect(kokoroCacheKey("Hello", "af_heart", "en-us", 1)).toBe(kokoroCacheKey("Hello", "af_heart", "en-us", 1));
     expect(kokoroCacheKey("Hello", "af_heart", "en-us", 1)).not.toBe(kokoroCacheKey("Hello!", "af_heart", "en-us", 1));
+  });
+});
+
+describe("voice adapter registry (P5)", () => {
+  it("lists all five adapters with honest availability from env alone", () => {
+    const empty = listVoiceAdapters({} as NodeJS.ProcessEnv);
+    expect(empty.map((a) => a.name)).toEqual(["formant", "kokoro", "local-command", "http", "elevenlabs"]);
+    const byName = Object.fromEntries(empty.map((a) => [a.name, a]));
+    expect(byName["formant"]!.available).toBe(true);
+    expect(byName["formant"]!.langs).toContain("bn");
+    expect(byName["kokoro"]!.voices).toHaveLength(54);
+    expect(KOKORO_VOICE_NAMES).toContain("af_heart");
+    expect(byName["local-command"]!.available).toBe(false);
+    expect(byName["http"]!.available).toBe(false);
+    expect(byName["elevenlabs"]!.available).toBe(false);
+    const withKeys = listVoiceAdapters({
+      ANIMATIC_TTS_COMMAND: "piper --model x --output_file {out} --input_file {in}",
+      ANIMATIC_TTS_URL: "https://example.invalid/tts",
+      ELEVENLABS_API_KEY: "test-key-not-real",
+    } as NodeJS.ProcessEnv);
+    const byName2 = Object.fromEntries(withKeys.map((a) => [a.name, a]));
+    expect(byName2["local-command"]!.available).toBe(true);
+    expect(byName2["http"]!.available).toBe(true);
+    expect(byName2["elevenlabs"]!.available).toBe(true);
+    // Secret values never leak into adapter info.
+    expect(JSON.stringify(withKeys)).not.toContain("test-key-not-real");
+  });
+  it("getVoiceAdapter builds adapters or null when unavailable; unknown names throw", () => {
+    expect(getVoiceAdapter("formant", { env: {} as NodeJS.ProcessEnv })).not.toBeNull();
+    expect(getVoiceAdapter("local-command", { env: {} as NodeJS.ProcessEnv })).toBeNull();
+    expect(getVoiceAdapter("elevenlabs", { env: { ELEVENLABS_API_KEY: "k" } as NodeJS.ProcessEnv })).toBeNull(); // no voice id
+    expect(getVoiceAdapter("elevenlabs", { env: { ELEVENLABS_API_KEY: "k", ANIMATIC_ELEVENLABS_VOICE_ID: "v1" } as NodeJS.ProcessEnv })?.name).toBe("elevenlabs");
+    expect(() => getVoiceAdapter("carrier-pigeon")).toThrow(/Unknown voice adapter/);
+  });
+  it("list_voices tool returns the registry and validates engine", async () => {
+    const { exec } = await (async () => {
+      const workDir = await mkdtemp(join(tmpdir(), "animatic-voices-tool-"));
+      return { exec: createFullExecutor(workDir), workDir };
+    })();
+    const res = await exec.execute("list_voices", {});
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      const r = res.result as { adapters: Array<{ name: string; available: boolean }>; recommended: string };
+      expect(r.adapters.map((a) => a.name)).toContain("formant");
+      expect(r.adapters.find((a) => a.name === "formant")!.available).toBe(true);
+      expect(r.recommended).toBe(kokoroAvailable().available ? "kokoro" : "formant");
+    }
+    const filtered = await exec.execute("list_voices", { engine: "kokoro" });
+    expect(filtered.ok).toBe(true);
+    if (filtered.ok) expect((filtered.result as { adapters: unknown[] }).adapters).toHaveLength(1);
+    const bad = await exec.execute("list_voices", { engine: "carrier-pigeon" });
+    expect(bad.ok).toBe(false);
+    if (!bad.ok) expect(bad.error.code).toBe("VALIDATION");
+  });
+  it("add_dialogue engine=local-command: unavailable structured error, then works via ANIMATIC_TTS_COMMAND", async () => {
+    const { exec, workDir } = await (async () => {
+      const wd = await mkdtemp(join(tmpdir(), "animatic-voices-lc-"));
+      const e = createFullExecutor(wd);
+      expect((await e.execute("create_project", { name: "lc", width: 640, height: 360, fps: 30 })).ok).toBe(true);
+      expect((await e.execute("add_character", { id: "mia", kind: "humanoid", x: 320, y: 320, height: 170 })).ok).toBe(true);
+      return { exec: e, workDir: wd };
+    })();
+    const missing = await exec.execute("add_dialogue", { character: "mia", text: "Hello from a piper voice.", engine: "local-command" });
+    expect(missing.ok).toBe(false);
+    if (!missing.ok) expect(missing.error.code).toBe("VOICE_ADAPTER_UNAVAILABLE");
+    // Fake local engine: copy a pre-rendered formant wav to {out}.
+    const { writeFile } = await import("node:fs/promises");
+    const srcWav = join(workDir, "fake-voice.wav");
+    await writeFile(srcWav, encodeWav(formantSynthesize("Hello from a piper voice.").audio));
+    setEnv("ANIMATIC_TTS_COMMAND", `cp '${srcWav.replace(/'/g, "'\\''")}' {out}`);
+    const res = await exec.execute("add_dialogue", { character: "mia", text: "Hello from a piper voice.", engine: "local-command" });
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      const r = res.result as { engine: string; audio: string };
+      expect(r.engine).toBe("local-command");
+      expect(existsSync(join(workDir, r.audio))).toBe(true);
+    }
   });
 });
 

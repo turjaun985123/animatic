@@ -13,6 +13,7 @@ import {
 import {
   formantSynthesize, lipSyncFromAudio, decodeAudioFile, encodeWav,
   createKokoroAdapter, detectKokoroLang, kokoroAvailable, kokoroCacheKey, defaultKokoroVoice,
+  getVoiceAdapter, listVoiceAdapters, VOICE_ADAPTER_NAMES,
 } from "@animatic/lipsync";
 import { makeProp } from "@animatic/assets";
 import { getActionSkill, getCharacterSkill } from "./skills.js";
@@ -156,7 +157,7 @@ export function emotionTracks(charId: string, start: number, end: number, emotio
     default: return [];
   }
 }
-export interface AddDialogueInput { character: string; text?: string; audio?: string; emotion?: string; at?: number | string; offset?: number; voice?: string; engine?: "auto" | "kokoro" | "formant"; lang?: string; speed?: number }
+export interface AddDialogueInput { character: string; text?: string; audio?: string; emotion?: string; at?: number | string; offset?: number; voice?: string; engine?: "auto" | "kokoro" | "formant" | "local-command" | "http" | "elevenlabs"; lang?: string; speed?: number }
 export async function addDialogueInternal(project: ProjectState, input: AddDialogueInput): Promise<{ id: string; character: string; start: number; end: number; duration: number; audio: string; engine: string; voice: string | null; lang: string | null; fallbackReason?: string }> {
   const scene = project.scene;
   const charNode = characterNode(scene, input.character);
@@ -185,12 +186,38 @@ export async function addDialogueInternal(project: ProjectState, input: AddDialo
     // Auto uses Kokoro when installed for a supported language, else the
     // formant synth (which covers Bangla; Kokoro v1.0 has no bn voice).
     const envVoice = process.env["ANIMATIC_VOICE"];
-    const engineReq = input.engine ?? (envVoice === "kokoro" || envVoice === "formant" ? envVoice : "auto");
+    const engineReq = input.engine ?? (envVoice && (envVoice === "auto" || (VOICE_ADAPTER_NAMES as readonly string[]).includes(envVoice)) ? envVoice : "auto");
     let engine = "formant";
     let voiceUsed: string | null = null;
     let langUsed: string | null = null;
     let fallbackReason: string | undefined;
-    if (engineReq !== "formant") {
+    if (engineReq === "local-command" || engineReq === "http" || engineReq === "elevenlabs") {
+      // Registered voice adapters (P5): explicit selection only — never auto.
+      const info = listVoiceAdapters().find((a) => a.name === engineReq);
+      const adapter = getVoiceAdapter(engineReq, { voice: input.voice });
+      if (!adapter || !info?.available) {
+        throw new ToolError("VOICE_ADAPTER_UNAVAILABLE", `Voice adapter "${engineReq}" is not available: ${info?.detail ?? "not configured."}`, "Run list_voices to see adapter status, set the documented env vars, or use engine:\"auto\"/\"formant\".");
+      }
+      const speed = Math.max(0.5, Math.min(2, input.speed ?? 1));
+      voiceUsed = input.voice ?? null;
+      langUsed = input.lang ?? null;
+      const cacheName = `${engineReq}-${kokoroCacheKey(text, `${engineReq}:${voiceUsed ?? ""}`, langUsed ?? "auto", speed)}.wav`;
+      const cachePath = join(dir, cacheName);
+      try {
+        if (existsSync(cachePath)) {
+          audio = await decodeAudioFile(cachePath);
+        } else {
+          const result = await adapter.synthesize(text, input.voice);
+          audio = result.audio;
+          await writeFile(cachePath, encodeWav(audio));
+        }
+        relAudioPath = relative(project.workDir, cachePath) || cacheName;
+        engine = engineReq;
+      } catch (e) {
+        const message = e instanceof Error ? e.message : String(e);
+        throw new ToolError("VOICE_ADAPTER_FAILED", `Voice adapter "${engineReq}" failed: ${message}`, "Check the adapter configuration (see list_voices), or retry with engine:\"formant\".");
+      }
+    } else if (engineReq !== "formant") {
       const detected = detectKokoroLang(text, input.lang);
       if (!detected.ok) {
         if (engineReq === "kokoro") {
