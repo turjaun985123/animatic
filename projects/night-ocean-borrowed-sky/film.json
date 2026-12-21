@@ -1,0 +1,281 @@
+{
+  "title": "The Night the Ocean Borrowed the Sky",
+  "logline": "On the night the stars disappear, a lighthouse keeper's daughter follows a tiny living light beneath the ocean and learns that the lighthouse has been stealing the stars to keep the sea calm.",
+  "format": { "width": 1920, "height": 1080, "fps": 24, "duration": 300, "aspect": "16:9" },
+  "voices": {
+    "mira": { "voice": "af_heart", "speed": 1.0, "pitch": 1.12 },
+    "elias": { "voice": "bm_george", "speed": 0.96, "pitch": 0.86 }
+  },
+  "characters": {
+    "mira": { "name": "Mira", "role": "Curious lighthouse keeper's daughter, 12. Yellow raincoat, red scarf, dark hair, brass star compass." },
+    "elias": { "name": "Elias", "role": "Lighthouse keeper, 65. Grey beard, navy coat, brass key ring, old lantern." },
+    "pip": { "name": "Pip", "role": "A palm-sized star-moth of translucent wings and warm gold light. No spoken dialogue." }
+  },
+  "scenes": [
+    {
+      "id": "S01", "title": "THE EMPTY SKY", "start": 0, "duration": 25,
+      "purpose": "A striking visual hook. Establish the mystery before explaining it.",
+      "music": "sad", "bpm": 70,
+      "shots": [
+        { "id": "01A", "title": "A sky with a missing heartbeat", "start": 0, "duration": 7,
+          "env": "aerial-greyhaven", "camera": "crane-down", "cameraSpec": { "from": [960, 430, 1.0, 0], "to": [960, 500, 1.04, 0] },
+          "action": "Slow descending crane toward Greyhaven. Clouds move, waves roll, blue lighthouse beam rotates. No stars. Fade in from black over 12 frames.",
+          "sound": { "ambience": ["wind", "waves"], "sfx": [{ "kind": "thud", "at": 3.2, "gainDb": -20, "freq": 70 }, { "kind": "impact", "at": 5.6, "gainDb": -26 }], "musicGainDb": -20 },
+          "dialogue": [] },
+        { "id": "01B", "title": "The last light", "start": 7, "duration": 8,
+          "env": "lighthouse-mist", "camera": "push-in", "cameraSpec": { "from": [960, 520, 1.0, 0], "to": [960, 490, 1.18, 0] },
+          "action": "Long-lens view of the lighthouse through drifting sea mist. The blue beam flickers. A small golden spark falls from it toward the ocean, matched to a golden window reflection.",
+          "sound": { "ambience": ["wind"], "sfx": [{ "kind": "ding", "at": 4.2, "gainDb": -22, "freq": 1760 }, { "kind": "thud", "at": 5.4, "gainDb": -18, "freq": 55 }], "musicGainDb": -22 },
+          "dialogue": [] },
+        { "id": "01C", "title": "Someone sees it", "start": 15, "duration": 10,
+          "env": "mira-room", "camera": "dolly-to-eyes", "cameraSpec": { "from": [960, 540, 1.0, 0], "to": [960, 470, 1.55, 0] },
+          "action": "Interior. Mira notices the falling spark. Her reflection shows an empty sky. Slow dolly toward her eyes. On the tiny bell, cut to the lighthouse mechanism.",
+          "sound": { "ambience": ["room", "rain"], "sfx": [{ "kind": "ding", "at": 8.6, "gainDb": -16, "freq": 2200 }], "musicGainDb": -24 },
+          "dialogue": [ { "id": "L01", "who": "mira", "at": 2.6, "text": "Grandpa... where did the stars go?", "emotion": "sad" } ] }
+      ]
+    },
+    {
+      "id": "S02", "title": "THE KEEPER'S LIE", "start": 25, "duration": 27,
+      "purpose": "Establish the relationship and hint at Elias's secret.",
+      "music": "tense", "bpm": 84,
+      "shots": [
+        { "id": "02A", "title": "The machine", "start": 25, "duration": 9,
+          "env": "machinery-room", "camera": "lateral-track", "cameraSpec": { "from": [860, 540, 1.05, 0], "to": [1060, 540, 1.05, 0] },
+          "action": "Medium-wide interior of the machinery room. Elias tightens a brass valve. A glass chamber pulses blue beneath the floor. Cold blue mechanism light, weak amber oil lamp behind Elias.",
+          "sound": { "ambience": ["room", "machine"], "sfx": [{ "kind": "click", "at": 1.2, "gainDb": -16 }, { "kind": "click", "at": 4.1, "gainDb": -16 }, { "kind": "thud", "at": 2.5, "gainDb": -18, "freq": 52 }, { "kind": "thud", "at": 5.4, "gainDb": -18, "freq": 50 }, { "kind": "thud", "at": 7.8, "gainDb": -18, "freq": 48 }], "musicGainDb": -20 },
+          "dialogue": [] },
+        { "id": "02B", "title": "Don't go outside", "start": 34, "duration": 9,
+          "env": "machinery-two", "camera": "push-in", "cameraSpec": { "from": [960, 540, 1.1, 0], "to": [960, 520, 1.22, 0] },
+          "action": "Two-shot. Mira enters holding her brass compass. Elias answers too quickly; his eyes stay on the machine.",
+          "sound": { "ambience": ["room", "machine"], "sfx": [{ "kind": "thud", "at": 2.0, "gainDb": -20, "freq": 48 }, { "kind": "thud", "at": 5.0, "gainDb": -20, "freq": 46 }], "musicGainDb": -22 },
+          "dialogue": [
+            { "id": "L02", "who": "mira", "at": 0.9, "text": "The sky is empty.", "emotion": "sad" },
+            { "id": "L03", "who": "elias", "at": 4.1, "text": "Storm clouds. Go upstairs.", "emotion": "neutral" }
+          ] },
+        { "id": "02C", "title": "The compass wakes", "start": 43, "duration": 9,
+          "env": "compass-macro", "camera": "rack-focus", "cameraSpec": { "from": [900, 560, 1.3, 0], "to": [1050, 520, 1.22, 0] },
+          "action": "Extreme close-up of the brass compass, then focus shifts to Elias's alarmed face. The needle spins, then points straight down through the floor. Match cut to a circular underwater window.",
+          "sound": { "ambience": ["room", "machine"], "sfx": [{ "kind": "click", "at": 2.2, "gainDb": -14 }, { "kind": "ding", "at": 3.7, "gainDb": -14, "freq": 1320 }], "musicGainDb": -23 },
+          "dialogue": [ { "id": "L04", "who": "mira", "at": 3.0, "text": "It points below us.", "emotion": "surprised" } ] }
+      ]
+    },
+    {
+      "id": "S03", "title": "THE STAR-MOTH", "start": 52, "duration": 26,
+      "purpose": "Introduce Pip and give Mira a clear reason to leave.",
+      "music": "calm", "bpm": 92,
+      "shots": [
+        { "id": "03A", "title": "A light in the rain", "start": 52, "duration": 8,
+          "env": "balcony-rain", "camera": "track-behind", "cameraSpec": { "from": [900, 540, 1.05, 0], "to": [1020, 520, 1.12, 0] },
+          "action": "Exterior medium-wide on the lighthouse balcony. Mira steps into the rain. A tiny golden light circles the railing, weak and unstable.",
+          "sound": { "ambience": ["wind", "rain"], "sfx": [{ "kind": "ding", "at": 1.6, "gainDb": -20, "freq": 2400 }, { "kind": "ding", "at": 4.4, "gainDb": -22, "freq": 2600 }], "musicGainDb": -22 },
+          "dialogue": [] },
+        { "id": "03B", "title": "Pip", "start": 60, "duration": 10,
+          "env": "pip-closeup", "camera": "half-orbit", "cameraSpec": { "from": [960, 560, 1.12, 0], "to": [960, 540, 1.2, 0] },
+          "action": "Close-up of Pip hovering above Mira's palm. Pip lands, dims, then projects a tiny moving image of a star sinking beneath the water. Mira's fear changes to concern.",
+          "sound": { "ambience": ["wind", "rain"], "sfx": [{ "kind": "ding", "at": 1.2, "gainDb": -16, "freq": 2100 }, { "kind": "pop", "at": 4.2, "gainDb": -20 }], "musicGainDb": -21 },
+          "dialogue": [ { "id": "L05", "who": "mira", "at": 3.4, "text": "You're trying to show me something.", "emotion": "surprised" } ] },
+        { "id": "03C", "title": "The forbidden path", "start": 70, "duration": 8,
+          "env": "cliff-path", "camera": "pan-follow", "cameraSpec": { "from": [820, 540, 1.0, 0], "to": [1120, 540, 1.04, 0] },
+          "action": "Wide profile of the cliff path. Slow pan following Pip as it flies toward the shore. Mira looks back at the lighthouse. Elias appears in the doorway; the wind closes the door before he can call out.",
+          "sound": { "ambience": ["wind", "rain"], "sfx": [{ "kind": "door", "at": 4.8, "gainDb": -14 }, { "kind": "ding", "at": 5.8, "gainDb": -20, "freq": 2300 }], "musicGainDb": -20 },
+          "dialogue": [] }
+      ]
+    },
+    {
+      "id": "S04", "title": "DOWN TO THE WATER", "start": 78, "duration": 27,
+      "purpose": "Move from mystery to adventure.",
+      "music": "calm", "bpm": 96,
+      "shots": [
+        { "id": "04A", "title": "The cliff descent", "start": 78, "duration": 9,
+          "env": "cliff-stairs", "camera": "crane-down", "cameraSpec": { "from": [960, 450, 1.05, 0], "to": [960, 590, 1.05, 0] },
+          "action": "High-angle wide shot. Crane down with Mira as she descends the wet stone steps. Waves crash far below. Pip lights the next step just before Mira reaches it.",
+          "sound": { "ambience": ["wind", "waves"], "sfx": [{ "kind": "footstep", "at": 1.2, "surface": "stone", "gainDb": -14 }, { "kind": "splash", "at": 3.8, "gainDb": -18 }, { "kind": "footstep", "at": 4.9, "surface": "stone", "gainDb": -14 }, { "kind": "ding", "at": 5.6, "gainDb": -20, "freq": 2500 }], "musicGainDb": -21 },
+          "dialogue": [] },
+        { "id": "04B", "title": "The hidden doorway", "start": 87, "duration": 10,
+          "env": "stone-door", "camera": "low-track-push", "cameraSpec": { "from": [900, 560, 1.06, 0], "to": [1000, 530, 1.24, 0] },
+          "action": "Medium shot at water level. At low tide a circular stone door is exposed between rocks. The compass needle points to its center. Mira places the compass against a star-shaped indentation; stone grooves illuminate.",
+          "sound": { "ambience": ["waves"], "sfx": [{ "kind": "click", "at": 2.0, "gainDb": -16 }, { "kind": "door", "at": 5.0, "gainDb": -14 }, { "kind": "thud", "at": 6.8, "gainDb": -16, "freq": 60 }], "musicGainDb": -20 },
+          "dialogue": [] },
+        { "id": "04C", "title": "The choice", "start": 97, "duration": 8,
+          "env": "door-closeup", "camera": "push-in", "cameraSpec": { "from": [960, 540, 1.12, 0], "to": [960, 510, 1.34, 0] },
+          "action": "Close-up on Mira's hand, then her face. The door opens into a dark flooded tunnel. Pip slips inside and nearly goes out. The frame becomes fully submerged.",
+          "sound": { "ambience": ["waves", "underwater"], "sfx": [{ "kind": "door", "at": 2.2, "gainDb": -16 }, { "kind": "splash", "at": 5.4, "gainDb": -14 }, { "kind": "thud", "at": 6.3, "gainDb": -18, "freq": 50 }], "musicGainDb": -20 },
+          "dialogue": [ { "id": "L06", "who": "mira", "at": 2.9, "text": "Wait. I'm coming.", "emotion": "determined" } ] }
+      ]
+    },
+    {
+      "id": "S05", "title": "THE CITY BENEATH THE SEA", "start": 105, "duration": 30,
+      "purpose": "Deliver the first major spectacle and reveal the scale of the secret.",
+      "music": "calm", "bpm": 80,
+      "shots": [
+        { "id": "05A", "title": "The underwater reveal", "start": 105, "duration": 11,
+          "env": "underwater-city", "camera": "crane-pullback", "cameraSpec": { "from": [960, 650, 1.25, 0], "to": [960, 500, 1.0, 0] },
+          "action": "Huge underwater wide shot. Begin close behind Mira, then crane upward and pull back to reveal a submerged clockwork city: towers, broken bridges, enormous gears, and hundreds of dim stars trapped in glass globes.",
+          "sound": { "ambience": ["underwater"], "sfx": [{ "kind": "thud", "at": 3.2, "gainDb": -22, "freq": 42 }, { "kind": "ding", "at": 6.0, "gainDb": -24, "freq": 880 }], "musicGainDb": -16 },
+          "dialogue": [] },
+        { "id": "05B", "title": "The stolen stars", "start": 116, "duration": 9,
+          "env": "star-globes", "camera": "lateral-track", "cameraSpec": { "from": [820, 540, 1.08, 0], "to": [1110, 540, 1.08, 0] },
+          "action": "Slow tracking close-ups across glass globes. Each globe holds a tiny moving star; some are nearly dark. Pip reaches toward one, and the star pulses in response.",
+          "sound": { "ambience": ["underwater"], "sfx": [{ "kind": "ding", "at": 1.4, "gainDb": -18, "freq": 1175 }, { "kind": "ding", "at": 3.6, "gainDb": -18, "freq": 1568 }, { "kind": "ding", "at": 6.2, "gainDb": -18, "freq": 1320 }], "musicGainDb": -17 },
+          "dialogue": [] },
+        { "id": "05C", "title": "The machine's heart", "start": 125, "duration": 10,
+          "env": "star-engine", "camera": "dolly-in", "cameraSpec": { "from": [960, 540, 1.0, 0], "to": [960, 520, 1.2, 0] },
+          "action": "Wide symmetrical shot of a colossal central engine. A massive mechanical structure draws light from the globes and sends a blue beam upward toward the lighthouse. Mira understands. A deep mechanical thud interrupts the music.",
+          "sound": { "ambience": ["underwater", "machine"], "sfx": [{ "kind": "thud", "at": 4.4, "gainDb": -12, "freq": 44 }, { "kind": "impact", "at": 7.7, "gainDb": -18 }], "musicGainDb": -18 },
+          "dialogue": [ { "id": "L07", "who": "mira", "at": 4.8, "text": "The lighthouse... it's doing this.", "emotion": "surprised" } ] }
+      ]
+    },
+    {
+      "id": "S06", "title": "THE TRUTH", "start": 135, "duration": 27,
+      "purpose": "Give the mystery a human cost and complicate the protagonist's goal.",
+      "music": "sad", "bpm": 68,
+      "shots": [
+        { "id": "06A", "title": "Elias appears", "start": 135, "duration": 8,
+          "env": "engine-side", "camera": "slow-reveal", "cameraSpec": { "from": [860, 540, 1.05, 0], "to": [1020, 520, 1.12, 0] },
+          "action": "Medium-wide from behind the engine. Elias emerges from a side passage carrying an old lantern, protected by a faint bubble field. His coat and beard drift in the underwater current.",
+          "sound": { "ambience": ["underwater", "machine"], "sfx": [{ "kind": "thud", "at": 2.4, "gainDb": -22, "freq": 40 }, { "kind": "pop", "at": 4.0, "gainDb": -24 }], "musicGainDb": -22 },
+          "dialogue": [] },
+        { "id": "06B", "title": "The confession", "start": 143, "duration": 11,
+          "env": "engine-two", "camera": "gentle-push", "cameraSpec": { "from": [960, 540, 1.3, 0], "to": [960, 530, 1.44, 0] },
+          "action": "Alternating close-ups with a restrained two-shot at the end. Gentle push-in on Elias, cut to Mira without moving the axis. Elias does not cry; his voice breaks slightly on 'everyone'.",
+          "sound": { "ambience": ["underwater", "machine"], "sfx": [{ "kind": "thud", "at": 3.0, "gainDb": -24, "freq": 40 }, { "kind": "thud", "at": 7.4, "gainDb": -24, "freq": 40 }], "musicGainDb": -26 },
+          "dialogue": [
+            { "id": "L08", "who": "elias", "at": 0.35, "text": "The sea used to swallow ships. The stars guided them home. When the storms grew stronger, the first keeper built this machine.", "emotion": "sad" },
+            { "id": "L09", "who": "mira", "at": 5.4, "text": "You knew?", "emotion": "surprised" },
+            { "id": "L10", "who": "elias", "at": 6.7, "text": "I kept it running. I thought I was protecting everyone.", "emotion": "sad" }
+          ] },
+        { "id": "06C", "title": "The cost of safety", "start": 154, "duration": 8,
+          "env": "cracked-globe", "camera": "rack-focus", "cameraSpec": { "from": [940, 540, 1.22, 0], "to": [1020, 520, 1.16, 0] },
+          "action": "Close-up of a nearly extinguished globe. The globe cracks; a wave of darkness travels through the engine. Pip falls. Focus shifts from the fading star to Mira's face.",
+          "sound": { "ambience": ["underwater", "machine"], "sfx": [{ "kind": "click", "at": 2.6, "gainDb": -10 }, { "kind": "impact", "at": 3.1, "gainDb": -12 }, { "kind": "thud", "at": 3.4, "gainDb": -10, "freq": 38 }], "musicGainDb": -18 },
+          "dialogue": [ { "id": "L11", "who": "elias", "at": 4.4, "text": "If the machine stops, the storm returns.", "emotion": "fear" } ] }
+      ]
+    },
+    {
+      "id": "S07", "title": "THE ENGINE FAILS", "start": 162, "duration": 28,
+      "purpose": "Escalate danger. Force Mira to make a decision.",
+      "music": "tense", "bpm": 104,
+      "shots": [
+        { "id": "07A", "title": "A city coming apart", "start": 162, "duration": 9,
+          "env": "city-collapse", "camera": "fast-track-whip", "cameraSpec": { "from": [820, 540, 1.04, 0], "to": [1060, 550, 1.12, 0.01] },
+          "action": "Wide action shot. A gear breaks loose; controlled whip-pan to Mira. Water surges through the city. Glass globes swing from their supports.",
+          "sound": { "ambience": ["underwater", "rushing"], "sfx": [{ "kind": "impact", "at": 1.4, "gainDb": -10 }, { "kind": "thud", "at": 2.2, "gainDb": -10, "freq": 42 }, { "kind": "splash", "at": 4.2, "gainDb": -12 }, { "kind": "ding", "at": 6.2, "gainDb": -18, "freq": 1760 }], "musicGainDb": -16 },
+          "dialogue": [] },
+        { "id": "07B", "title": "Pip falls", "start": 171, "duration": 9,
+          "env": "mira-pip-catch", "camera": "tilt-push", "cameraSpec": { "from": [960, 460, 1.2, 0], "to": [960, 530, 1.34, 0] },
+          "action": "Medium close-up. Short downward tilt following Pip; quick push-in as Mira catches it in both hands. Pip is almost dark. Her fingers tremble as she shields it.",
+          "sound": { "ambience": ["underwater", "rushing"], "sfx": [{ "kind": "ding", "at": 2.3, "gainDb": -20, "freq": 1900 }, { "kind": "pop", "at": 3.0, "gainDb": -18 }], "musicGainDb": -22 },
+          "dialogue": [ { "id": "L12", "who": "mira", "at": 3.7, "text": "You don't have to do this alone.", "emotion": "sad" } ] },
+        { "id": "07C", "title": "The lever", "start": 180, "duration": 10,
+          "env": "lever-platform", "camera": "slow-orbit", "cameraSpec": { "from": [860, 540, 1.1, 0], "to": [990, 520, 1.2, 0] },
+          "action": "Control platform. Slow orbit from Elias to Mira, stopping when the lever sits between them. Elias reaches for the lever. Mira sees a symbol on her compass matching the engine's release lock.",
+          "sound": { "ambience": ["underwater", "machine"], "sfx": [{ "kind": "click", "at": 3.4, "gainDb": -14 }, { "kind": "ding", "at": 6.4, "gainDb": -16, "freq": 1480 }], "musicGainDb": -20 },
+          "dialogue": [
+            { "id": "L13", "who": "elias", "at": 1.4, "text": "Mira, don't!", "emotion": "fear" },
+            { "id": "L14", "who": "mira", "at": 4.6, "text": "Then help me open it.", "emotion": "determined" }
+          ] }
+      ]
+    },
+    {
+      "id": "S08", "title": "LET THE STARS GO", "start": 190, "duration": 28,
+      "purpose": "The emotional and visual climax begins.",
+      "music": "sad", "bpm": 76,
+      "shots": [
+        { "id": "08A", "title": "The release lock", "start": 190, "duration": 9,
+          "env": "release-lock", "camera": "macro-static", "cameraSpec": { "from": [960, 530, 1.32, 0], "to": [960, 530, 1.38, 0] },
+          "action": "Extreme close-up of the compass fitting into the release lock. Static macro shot; tiny vibration builds. Mira turns the compass. The lock resists. Elias places his hand over hers.",
+          "sound": { "ambience": ["underwater", "machine"], "sfx": [{ "kind": "click", "at": 2.4, "gainDb": -16 }, { "kind": "click", "at": 4.8, "gainDb": -14 }, { "kind": "ding", "at": 5.8, "gainDb": -16, "freq": 880 }], "musicGainDb": -28 },
+          "dialogue": [ { "id": "L15", "who": "elias", "at": 5.0, "text": "Together.", "emotion": "sad" } ] },
+        { "id": "08B", "title": "The choice", "start": 199, "duration": 10,
+          "env": "choice-two", "camera": "imperceptible-push", "cameraSpec": { "from": [960, 540, 1.3, 0], "to": [960, 536, 1.35, 0] },
+          "action": "Tight two-shot. Mira and Elias look at one another, then turn the mechanism together. The engine stops. For one silent beat everything goes dark. A single warm chime.",
+          "sound": { "ambience": [], "sfx": [{ "kind": "click", "at": 4.8, "gainDb": -16 }, { "kind": "thud", "at": 6.0, "gainDb": -16, "freq": 36 }, { "kind": "ding", "at": 7.7, "gainDb": -10, "freq": 1046 }], "musicGainDb": -20, "silence": [6.2, 7.3] },
+          "dialogue": [ { "id": "L16", "who": "mira", "at": 1.0, "text": "No more keeping the light.", "emotion": "determined" } ] },
+        { "id": "08C", "title": "The stars rise", "start": 209, "duration": 9,
+          "env": "stars-rise", "camera": "crane-up-surface", "cameraSpec": { "from": [960, 600, 1.12, 0], "to": [960, 380, 1.0, 0] },
+          "action": "Monumental wide shot. Glass globes open; thousands of golden lights stream toward the surface like a living constellation. The water bends around them. Follow one star through the surface into the night sky.",
+          "sound": { "ambience": ["underwater", "rushing"], "sfx": [{ "kind": "ding", "at": 0.5, "gainDb": -18, "freq": 1568 }, { "kind": "ding", "at": 2.0, "gainDb": -18, "freq": 1760 }, { "kind": "ding", "at": 4.0, "gainDb": -18, "freq": 2093 }, { "kind": "splash", "at": 7.6, "gainDb": -18 }], "musicGainDb": -14 },
+          "dialogue": [] }
+      ]
+    },
+    {
+      "id": "S09", "title": "THE STORM", "start": 218, "duration": 25,
+      "purpose": "Make the consequences real. The choice does not magically solve everything.",
+      "music": "tense", "bpm": 112,
+      "shots": [
+        { "id": "09A", "title": "The sea wakes", "start": 218, "duration": 9,
+          "env": "storm-harbor", "camera": "aerial-pullback", "cameraSpec": { "from": [960, 500, 1.16, 0], "to": [960, 520, 1.0, 0] },
+          "action": "Extreme wide ocean shot. High aerial pull-back as waves rise around Greyhaven. The lighthouse beam dies. Wind hits the harbor. Boats strain against their ropes.",
+          "sound": { "ambience": ["storm"], "sfx": [{ "kind": "impact", "at": 1.4, "gainDb": -14 }, { "kind": "splash", "at": 3.6, "gainDb": -12 }, { "kind": "thud", "at": 5.4, "gainDb": -14, "freq": 48 }], "musicGainDb": -16 },
+          "dialogue": [] },
+        { "id": "09B", "title": "No more blue light", "start": 227, "duration": 8,
+          "env": "dark-lighthouse", "camera": "tilt-down", "cameraSpec": { "from": [960, 360, 1.2, 0], "to": [960, 600, 1.12, 0] },
+          "action": "Exterior medium shot of the lighthouse. Slow tilt from the dark lantern room down to the town. Windows are dark. People look up, afraid. Mira and Elias appear on the cliff path in the distance.",
+          "sound": { "ambience": ["storm"], "sfx": [{ "kind": "thud", "at": 2.2, "gainDb": -18, "freq": 50 }, { "kind": "splash", "at": 5.0, "gainDb": -16 }], "musicGainDb": -20 },
+          "dialogue": [] },
+        { "id": "09C", "title": "Mira's idea", "start": 235, "duration": 8,
+          "env": "mira-idea", "camera": "slow-push", "cameraSpec": { "from": [960, 540, 1.16, 0], "to": [960, 520, 1.34, 0] },
+          "action": "Close-up of Mira, then insert of her brass compass catching the light of a returning star. She looks toward the town's unlit lanterns. Her hand lifts the compass.",
+          "sound": { "ambience": ["storm"], "sfx": [{ "kind": "ding", "at": 1.8, "gainDb": -18, "freq": 2093 }], "musicGainDb": -22 },
+          "dialogue": [
+            { "id": "L17", "who": "mira", "at": 1.2, "text": "We don't need one giant light.", "emotion": "determined" },
+            { "id": "L18", "who": "mira", "at": 3.9, "text": "We need all of them.", "emotion": "determined" }
+          ] }
+      ]
+    },
+    {
+      "id": "S10", "title": "A THOUSAND LITTLE LIGHTS", "start": 243, "duration": 32,
+      "purpose": "Pay off the theme through collective action.",
+      "music": "happy", "bpm": 96,
+      "shots": [
+        { "id": "10A", "title": "The first lantern", "start": 243, "duration": 8,
+          "env": "fisher-lantern", "camera": "rack-focus-static", "cameraSpec": { "from": [960, 540, 1.3, 0], "to": [960, 530, 1.38, 0] },
+          "action": "Close-up of an elderly fisher lighting a lantern. Static close-up; focus shifts from the flame to the fisher's determined eyes. A gust nearly extinguishes it; the fisher shields the flame.",
+          "sound": { "ambience": ["storm"], "sfx": [{ "kind": "rustle", "at": 0.6, "gainDb": -16, "freq": 900 }, { "kind": "ding", "at": 3.0, "gainDb": -18, "freq": 1568 }, { "kind": "whoosh", "at": 4.6, "gainDb": -18 }], "musicGainDb": -20 },
+          "dialogue": [] },
+        { "id": "10B", "title": "The chain of light", "start": 251, "duration": 12,
+          "env": "town-chain", "camera": "lateral-tracking", "cameraSpec": { "from": [760, 540, 1.04, 0], "to": [1180, 540, 1.04, 0] },
+          "action": "Lateral track through the town. A child lights a candle. A shopkeeper opens a lantern. Fishers raise deck lights. Neighbors pass flames. Each new light appears on a musical beat.",
+          "sound": { "ambience": ["storm"], "sfx": [{ "kind": "click", "at": 1.0, "gainDb": -16 }, { "kind": "rustle", "at": 3.0, "gainDb": -16, "freq": 1100 }, { "kind": "ding", "at": 4.0, "gainDb": -18, "freq": 1760 }, { "kind": "ding", "at": 5.0, "gainDb": -18, "freq": 2093 }, { "kind": "ding", "at": 6.0, "gainDb": -18, "freq": 1760 }, { "kind": "ding", "at": 7.0, "gainDb": -18, "freq": 2349 }, { "kind": "ding", "at": 8.0, "gainDb": -18, "freq": 2093 }, { "kind": "ding", "at": 9.0, "gainDb": -18, "freq": 2637 }, { "kind": "ding", "at": 10.0, "gainDb": -18, "freq": 2349 }, { "kind": "ding", "at": 11.0, "gainDb": -18, "freq": 3136 }], "musicGainDb": -17 },
+          "dialogue": [] },
+        { "id": "10C", "title": "The harbor answers", "start": 263, "duration": 12,
+          "env": "harbor-glow", "camera": "crane-up-pullback", "cameraSpec": { "from": [960, 620, 1.2, 0], "to": [960, 480, 1.0, 0] },
+          "action": "Wide harbor panorama. Crane up and slowly pull back to reveal the entire town glowing. Combined lights form a warm path across the harbor. The storm softens. Released stars settle into the sky. Warm practical lights below; cool stars above.",
+          "sound": { "ambience": ["calm-sea"], "sfx": [{ "kind": "ding", "at": 1.4, "gainDb": -18, "freq": 2093 }, { "kind": "ding", "at": 4.0, "gainDb": -18, "freq": 2637 }, { "kind": "ding", "at": 7.0, "gainDb": -18, "freq": 3136 }, { "kind": "splash", "at": 9.0, "gainDb": -24 }], "musicGainDb": -15 },
+          "dialogue": [] }
+      ]
+    },
+    {
+      "id": "S11", "title": "WHAT THE LIGHT WAS FOR", "start": 275, "duration": 17,
+      "purpose": "Resolve the emotional relationship without overexplaining.",
+      "music": "calm", "bpm": 78,
+      "shots": [
+        { "id": "11A", "title": "Grandfather and granddaughter", "start": 275, "duration": 9,
+          "env": "cliff-two", "camera": "dolly-in-behind", "cameraSpec": { "from": [960, 540, 1.08, 0], "to": [960, 520, 1.26, 0] },
+          "action": "Medium two-shot on the cliff. Mira and Elias watch the lit town. Elias removes the old lighthouse key from his belt and places it in Mira's hand. Small smile, no exaggerated crying.",
+          "sound": { "ambience": ["calm-sea"], "sfx": [{ "kind": "click", "at": 2.8, "gainDb": -18 }, { "kind": "ding", "at": 3.2, "gainDb": -22, "freq": 1318 }], "musicGainDb": -17 },
+          "dialogue": [
+            { "id": "L19", "who": "elias", "at": 1.4, "text": "I thought keeping the light was my job.", "emotion": "sad" },
+            { "id": "L20", "who": "mira", "at": 4.4, "text": "Maybe it was teaching us to make our own.", "emotion": "happy" }
+          ] },
+        { "id": "11B", "title": "Pip's final gift", "start": 284, "duration": 8,
+          "env": "pip-sky", "camera": "gentle-tilt-up", "cameraSpec": { "from": [960, 600, 1.16, 0], "to": [960, 400, 1.04, 0] },
+          "action": "Close-up of Pip on Mira's shoulder, then tilt to the sky following Pip as it rises and becomes one bright star among thousands. The brass compass needle finally rests. Soft bell motif returns.",
+          "sound": { "ambience": ["calm-sea"], "sfx": [{ "kind": "ding", "at": 1.4, "gainDb": -16, "freq": 2093 }, { "kind": "ding", "at": 3.0, "gainDb": -16, "freq": 2637 }, { "kind": "ding", "at": 5.2, "gainDb": -18, "freq": 3136 }], "musicGainDb": -18 },
+          "dialogue": [] }
+      ]
+    },
+    {
+      "id": "S12", "title": "THE NEW LIGHTHOUSE", "start": 292, "duration": 8,
+      "purpose": "Finish with a memorable image and a quiet final idea.",
+      "music": "calm", "bpm": 72,
+      "shots": [
+        { "id": "12A", "title": "A different kind of light", "start": 292, "duration": 8,
+          "env": "final-aerial", "camera": "crane-pullback", "cameraSpec": { "from": [960, 500, 1.08, 0], "to": [960, 470, 1.0, 0] },
+          "action": "Final extreme wide aerial above Greyhaven. The lighthouse no longer emits its cold blue beam; its windows glow warmly. Town lanterns shimmer below. The lighthouse stands beneath a sky full of stars; one star twinkles slightly brighter. Fade to black over the final 12 frames.",
+          "sound": { "ambience": ["calm-sea"], "sfx": [{ "kind": "ding", "at": 0.6, "gainDb": -18, "freq": 1568 }, { "kind": "ding", "at": 6.6, "gainDb": -16, "freq": 2093 }], "musicGainDb": -20 },
+          "dialogue": [ { "id": "L21", "who": "mira", "at": 1.2, "text": "The night wasn't empty. We had just forgotten how to look.", "emotion": "calm", "voiceOver": true } ] }
+      ]
+    }
+  ]
+}
