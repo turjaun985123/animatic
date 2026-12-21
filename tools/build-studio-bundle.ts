@@ -43,6 +43,10 @@ function listRepoFiles(): string[] {
     .filter((rel) => rel !== "apps/studio-web/src/generated/repoBundleBase64.ts")
     .filter((rel) => !rel.startsWith("apps/studio-web/dist/"))
     .filter((rel) => !rel.startsWith("examples/out_partkit/"))
+    // Rendered outputs never belong in the demo bundle (only the curated
+    // examples/out_partkit showcase is embedded, read separately below).
+    .filter((rel) => !/^projects\/[^/]+\/out\//.test(rel))
+    .filter((rel) => !rel.startsWith("eval/results/"))
     .sort();
 }
 

@@ -28,7 +28,7 @@ jobs:
         run: pnpm test:coverage
       - name: Dependency audit
         run: pnpm audit --audit-level high
-      - name: Regenerate schema docs (guard against stale SCHEMA.md/CAPABILITIES.md)
+      - name: Regenerate schema docs (guard against stale SCHEMA.md/CAPABILITIES.md/tools.json)
         run: |
           pnpm gen:schema
-          git diff --exit-code docs/SCHEMA.md docs/CAPABILITIES.md || (echo "Generated docs are stale — run pnpm gen:schema and commit" && exit 1)
+          git diff --exit-code docs/SCHEMA.md docs/CAPABILITIES.md docs/tools.json || (echo "Generated docs are stale — run pnpm gen:schema and commit" && exit 1)

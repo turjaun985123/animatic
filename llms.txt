@@ -1,0 +1,49 @@
+# Animatic — agent index
+
+Animatic is a local 2D animation engine. A text brief becomes an MP4 through
+91 schema-validated tool calls. Tool surface: createFullExecutor
+(CLI, HTTP API, MCP server, planner). Only external binary: ffmpeg.
+
+## Start
+
+- AGENTS.md: rules and the golden loop (build, lint, describe, grade, render)
+- docs/QUICKSTART_AGENT.md: tested brief-to-MP4 recipe and 3 variations
+- docs/tools.json: machine-readable list of all 91 tools and typed inputs
+- docs/INDEX.md: current docs vs historical docs
+
+## Golden loop
+
+list_capabilities -> create_project -> add_character -> add_action /
+add_dialogue -> lint_scene -> describe_frame -> score_studio_grade ->
+render_final
+
+## Tools by area (see docs/tools.json for inputs)
+
+- Scene: create_project, add_character, add_prop, set_background, set_camera,
+  add_dialogue, add_action, move_character, add_marker, sync_to_marker,
+  add_transition, apply_patch, undo, redo, save_scene, load_scene
+- Perception and QA: describe_frame, describe_timeline, describe_scene,
+  lint_scene, contact_sheet, run_lipsync_qa, run_motion_qa, run_flash_lint,
+  score_studio_grade, review_gate
+- Render: render_frame, render_preview, render_final, batch_run, render_farm
+- Look and craft: add_light, set_camera_lens, style_node, set_texture,
+  set_line_style, polish_overlap
+- Character: list_character_looks, apply_character_look, list_part_catalog,
+  add_part_character, edit_character_parts, create_part_scene,
+  set_scene_angle, animate_depth_move, set_head_angle, doctor_rig,
+  auto_rig_svg, score_acting, repair_acting
+- Motion and sound: plan_motion, add_music, add_sfx, add_captions,
+  sync_to_beat, retime_dialogue, localize_scene
+- Templates and pipeline: fill_template, build_from_brief, auto_direct,
+  start_studio, publish_plan, semantic_merge
+
+## Docs
+
+- docs/AGENT_GUIDE.md: tool cheatsheet and workflow
+- docs/CAPABILITIES.md: generated tool list (do not edit)
+- docs/SCHEMA.md: generated scene and tool schemas (do not edit)
+- docs/ARCHITECTURE.md: package layout and data flow
+- docs/COOKBOOK.md: 40 short recipes
+- docs/PARTKIT_AND_2_5D.md: Part-Kit characters and 2.5D depth
+- docs/KNOWN_LIMITATIONS_V3.md: known limits
+- docs/V5_PLAN.md: current plan (Phase 0 to Phase 5)

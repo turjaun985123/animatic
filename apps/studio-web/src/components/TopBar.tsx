@@ -61,7 +61,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   const tabs: Array<{ id: ViewTab; label: string; icon: React.ReactNode; badge?: string }> = [
     { id: 'main-repo', label: 'Main Repo Build', icon: <Download className="w-3.5 h-3.5" />, badge: 'NEW' },
     { id: 'studio', label: 'Studio', icon: <Clapperboard className="w-3.5 h-3.5" /> },
-    { id: 'tools', label: '90 Tools', icon: <Terminal className="w-3.5 h-3.5" /> },
+    { id: 'tools', label: '91 Tools', icon: <Terminal className="w-3.5 h-3.5" /> },
     { id: 'motion-nl', label: 'Motion-NL', icon: <Sparkles className="w-3.5 h-3.5" /> },
     { id: 'repo', label: 'Repo & Docs', icon: <FolderGit2 className="w-3.5 h-3.5" /> },
   ];

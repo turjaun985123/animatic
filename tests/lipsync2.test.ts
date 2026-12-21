@@ -51,6 +51,28 @@ describe("lip-sync corpus (synthetic ground truth)", () => {
   }, 300000);
 });
 
+describe("bilabial closure guarantee (v4 P4 spike)", () => {
+  it("short MBP phonemes are widened to >=110ms and cover their midpoint", () => {
+    // AH(300ms) M(40ms) AH(300ms) P(50ms) AH(300ms): both bilabials start
+    // below the 110ms guarantee and must be expanded by coarticulation.
+    const alignment = {
+      phonemes: [
+        { ph: "AH", start: 0, end: 0.3 },
+        { ph: "M", start: 0.3, end: 0.34 },
+        { ph: "AH", start: 0.34, end: 0.64 },
+        { ph: "P", start: 0.64, end: 0.69 },
+        { ph: "AH", start: 0.69, end: 0.99 },
+      ],
+      words: [], source: "test", duration: 0.99,
+    };
+    const mouth = coarticulate(alignment as never, { fps: 30 });
+    const mbp = mouth.segments.filter((s) => s.viseme === "MBP");
+    expect(mbp.length).toBeGreaterThanOrEqual(2);
+    for (const s of mbp) expect(s.end - s.start).toBeGreaterThanOrEqual(0.1);
+    expect(closureAccuracy(mouth.segments, alignment.phonemes, 30).accuracy).toBe(1);
+  });
+});
+
 describe("ensemble + neural + streaming", () => {
   it("ensemble never much worse than primary; confidences present", async () => {
     const text = "Hello world, this is a test of the ensemble aligner.";

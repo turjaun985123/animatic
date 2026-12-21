@@ -117,6 +117,11 @@ async function main(argv: string[]): Promise<number> {
     }
     case "tools": {
       const executor = createFullExecutor(workDir);
+      if (rest.includes("--json")) {
+        const { buildToolCatalog } = await import("./catalog.js");
+        console.log(JSON.stringify(buildToolCatalog(executor), null, 2));
+        return 0;
+      }
       const res = await executor.execute("list_capabilities", {});
       console.log(JSON.stringify(res, null, 2));
       return 0;
@@ -258,7 +263,7 @@ async function main(argv: string[]): Promise<number> {
         "  animatic render <scene.json> [--out out.mp4] [--preset shorts]",
         "  animatic qa <scene.json>",
         "  animatic describe <scene.json> [--t seconds]",
-        "  animatic tools",
+        "  animatic tools [--json]     (--json prints the compact machine-readable tool catalog)",
         "  animatic mcp [--workdir DIR]",
         "  animatic doctor",
         "  animatic init <project-name>",

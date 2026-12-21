@@ -1,7 +1,8 @@
 import { cpus, platform, arch } from "node:os";
 import { cubicBezier, EASINGS, type SceneDocument } from "@animatic/core";
 import { fft as coreFft } from "@animatic/lipsync";
-import { solveTwoBoneIK } from "@animatic/rig";
+import { solveTwoBoneIK, buildHumanoid } from "@animatic/rig";
+import { microPerformanceTracks, scoreActing } from "@animatic/acting";
 import { stepSpringChain, initSpringChain } from "@animatic/core";
 import { parseScene, renderFrame, SceneBuilder, scalarTrack, projectMatrix25D, type Mat3 } from "@animatic/core";
 import { applyPostFx, renderFrameToCanvas, canvasToRaw } from "@animatic/render";
@@ -201,6 +202,29 @@ export function microBenchmarks(scale = 1): BenchResult[] {
     const iters = Math.max(5, Math.round(50 * s));
     const r = timeIt(() => { canvasToRaw(renderFrameToCanvas(fs, { width: 640, height: 360 })); }, iters);
     out.push({ name: "skiaDrawPartKit", kind: "micro", ...r, detail: `${iters} frames 640x360 part-kit character` });
+  }
+  // Micro-performance generation (v4 P4): seeded blink/breath/gaze/arm-settle tracks, 6s @30fps.
+  {
+    const roles = buildHumanoid({ height: 170 }).roles;
+    const iters = Math.max(5, Math.round(120 * s));
+    let sink = 0;
+    const r = timeIt(() => {
+      const tracks = microPerformanceTracks("hero", roles, { duration: 6, seed: 7, emotion: "proud", pauses: [{ t: 2, duration: 1.2 }] });
+      sink += tracks.length;
+    }, iters);
+    out.push({ name: "microPerformanceGen", kind: "micro", ...r, detail: `${iters} generations 6s@30fps sink=${sink}` });
+  }
+  // Acting critic v2 (v4 P4): 16-metric scoreActing over a 6s micro-performed scene.
+  {
+    const roles = buildHumanoid({ height: 170 }).roles;
+    const scene = SceneBuilder.create({ width: 640, height: 360, fps: 30, background: "#22304a", duration: 6 })
+      .character("hero", buildHumanoid({ height: 170 }), { x: 320, y: 300 })
+      .addTracks(microPerformanceTracks("hero", roles, { duration: 6, seed: 7, emotion: "proud" }) as never)
+      .build();
+    const iters = Math.max(2, Math.round(6 * s));
+    let sink = 0;
+    const r = timeIt(() => { sink += scoreActing(scene, { characterId: "hero", emotion: "proud" }).score; }, iters);
+    out.push({ name: "actingScore16", kind: "micro", ...r, detail: `${iters} scorings 6s scene sink=${sink}` });
   }
   return out;
 }

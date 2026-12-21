@@ -9,7 +9,10 @@ import { join, resolve } from "node:path";
 import { z } from "zod";
 import { applyPatch, parseScene, type PatchOp, type SceneDocument } from "@animatic/core";
 import { AutoRigInputError, autoRigSvg, doctorRig } from "@animatic/autorig";
-import { repairActing, scoreActing, type ActingSpec } from "@animatic/acting";
+import {
+  EMOTIONS16, dialoguePauses, gazeNormAt, microPerformanceTracks,
+  repairActing, scoreActing, type ActingSpec, type Subtext,
+} from "@animatic/acting";
 import { BrandKitSchema, lintBrand } from "@animatic/brand";
 import { approvalGate, commentPatches, parseComments, semanticMerge } from "@animatic/collab";
 import { DryRunUploadAdapter, EXPORT_PROFILES, generateMetadata, generateVariants, getProfile, pickThumbnails } from "@animatic/publish";
@@ -49,13 +52,16 @@ function resolveNamedScene(P: ProjectState, name: string): SceneDocument {
   return hit;
 }
 
-function actingSpec(input: { character: string; emotion?: string; gazeTarget?: { x: number; y: number }; actionBeats?: boolean; times?: number[] }): ActingSpec {
+function actingSpec(input: { character: string; emotion?: string; gazeTarget?: { x: number; y: number }; actionBeats?: boolean; times?: number[]; microPerformance?: boolean; microIntensity?: number; seed?: number | string }): ActingSpec {
   return {
     characterId: input.character,
     ...(input.emotion !== undefined ? { emotion: input.emotion } : {}),
     ...(input.gazeTarget !== undefined ? { gazeTarget: input.gazeTarget } : {}),
     ...(input.actionBeats !== undefined ? { actionBeats: input.actionBeats } : {}),
     ...(input.times !== undefined ? { times: input.times } : {}),
+    ...(input.microPerformance !== undefined ? { microPerformance: input.microPerformance } : {}),
+    ...(input.microIntensity !== undefined ? { microIntensity: input.microIntensity } : {}),
+    ...(input.seed !== undefined ? { seed: input.seed } : {}),
   };
 }
 
@@ -118,7 +124,7 @@ export function registerPipelineTools(executor: ToolExecutor): ToolExecutor {
 
   add({
     name: "score_acting",
-    description: "Score a character's acting performance (0-100, 8 metrics: silhouette, emotion clarity, staging, eyeline, spacing, arcs, overlap, repetition) with fixable issues.",
+    description: "Score a character's acting performance (0-100, 16 metrics: silhouette, emotion clarity, staging, eyeline, spacing, arcs, overlap, repetition, blink naturalness, breath life, gaze life, AU coverage, gesture coverage, expression dynamics, head life, mouth activity) with fixable issues.",
     inputSchema: z.object({
       character: z.string().min(1),
       emotion: z.string().optional(),
@@ -136,17 +142,23 @@ export function registerPipelineTools(executor: ToolExecutor): ToolExecutor {
 
   add({
     name: "repair_acting",
-    description: "Transactional acting repair: re-emits stronger emotion and corrected gaze tracks, re-scores before/after. Applies to the scene only when apply:true.",
+    description: "Transactional acting repair: optionally adds a micro-performance layer, re-emits stronger emotion (all 16 emotions) and corrected gaze tracks, re-scores before/after. Applies to the scene only when apply:true.",
     inputSchema: z.object({
       character: z.string().min(1),
       emotion: z.string().optional(),
       gazeTarget: z.object({ x: z.number(), y: z.number() }).optional(),
       actionBeats: z.boolean().optional(),
       times: z.array(z.number().min(0)).max(200).optional(),
+      microPerformance: z.boolean().optional(),
+      microIntensity: z.number().min(0).max(2).optional(),
+      seed: z.union([z.number(), z.string()]).optional(),
       apply: z.boolean().optional(),
     }),
     execute: (_p, input) => {
       characterNode(P.scene, input.character);
+      if (input.emotion && !EMOTIONS16[input.emotion.toLowerCase()]) {
+        throw new ToolError("EMOTION_NOT_FOUND", `Unknown emotion "${input.emotion}"`, `Use one of the 16 emotions: ${Object.keys(EMOTIONS16).join(", ")}.`);
+      }
       const repaired = repairActing(P.scene, actingSpec(input));
       let applied = false;
       if (input.apply) {
@@ -161,6 +173,67 @@ export function registerPipelineTools(executor: ToolExecutor): ToolExecutor {
         after: { score: repaired.after.score, metrics: repaired.after.metrics },
         gain: repaired.after.score - repaired.before.score,
         issues: repaired.after.issues,
+      };
+    },
+  });
+
+  add({
+    name: "add_micro_performance",
+    description: "Layer a seeded micro-performance onto a character: lognormal blinks, additive breath/torso/head sway, lagged arm/hand settle, gentle gaze drift (or a locked gazeTarget, or keep existing authored gaze), optional 16-emotion hold with subtext tell, and thought beats during dialogue pauses. Bone tracks resolve through the rig roles. Deterministic per seed; undoable.",
+    inputSchema: z.object({
+      character: z.string().min(1),
+      at: z.number().min(0).optional(),
+      duration: z.number().positive().optional(),
+      seed: z.union([z.number(), z.string()]).optional(),
+      intensity: z.number().min(0).max(2).optional(),
+      emotion: z.string().optional(),
+      subtext: z.enum(["lying", "nervous", "inLove", "holdingBack", "defiant", "exhausted", "none"]).optional(),
+      gazeTarget: z.object({ x: z.number(), y: z.number() }).optional(),
+    }),
+    execute: (_p, input) => {
+      const node = characterNode(P.scene, input.character);
+      if (input.emotion && !EMOTIONS16[input.emotion.toLowerCase()]) {
+        throw new ToolError("EMOTION_NOT_FOUND", `Unknown emotion "${input.emotion}"`, `Use one of the 16 emotions: ${Object.keys(EMOTIONS16).join(", ")}.`);
+      }
+      const at = input.at ?? 0;
+      const duration = input.duration ?? (P.scene.duration > at ? P.scene.duration - at : 4);
+      const end = at + duration;
+      const hasGaze = P.scene.tracks.some((t) => t.target === `${input.character}.gazeX`);
+      let gazeMode: "drift" | "none" = "drift";
+      let gazeTargets: Array<{ t: number; x: number; y: number }> | undefined;
+      if (input.gazeTarget) {
+        const n = gazeNormAt(P.scene, input.character, at, input.gazeTarget);
+        gazeTargets = [{ t: at, x: n.x, y: n.y }, { t: end, x: n.x, y: n.y }];
+        gazeMode = "none";
+      } else if (hasGaze) {
+        gazeMode = "none";
+      }
+      const pauses = dialoguePauses(P.scene, input.character, { from: at, to: end });
+      snapshot(P);
+      const tracks = microPerformanceTracks(input.character, (node.character.roles ?? {}) as Record<string, string | undefined>, {
+        at,
+        duration,
+        fps: P.scene.settings.fps || 30,
+        seed: input.seed ?? P.scene.seed ?? 1,
+        intensity: input.intensity ?? 1,
+        ...(input.emotion !== undefined ? { emotion: input.emotion } : {}),
+        ...(input.subtext ? { subtext: input.subtext as Subtext } : {}),
+        gazeMode,
+        ...(gazeTargets ? { gazeTargets } : {}),
+        pauses,
+      });
+      P.scene.tracks.push(...tracks);
+      P.scene.duration = Math.max(P.scene.duration, end);
+      return {
+        character: input.character,
+        at,
+        duration,
+        seed: input.seed ?? P.scene.seed ?? 1,
+        tracksAdded: tracks.length,
+        targets: [...new Set(tracks.map((t) => t.target))],
+        gaze: input.gazeTarget ? "target" : hasGaze ? "kept-existing" : "drift",
+        pauses: pauses.length,
+        emotion: input.emotion ?? null,
       };
     },
   });

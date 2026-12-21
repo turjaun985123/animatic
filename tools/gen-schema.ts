@@ -12,7 +12,7 @@ import {
   SceneSchema, TrackSchema, CharacterDefSchema, TransformSchema, EasingSpecSchema,
   MarkerSchema, ClipSchema, DialogueSchema, AudioTrackSchema, CURRENT_SCENE_VERSION,
 } from "@animatic/core";
-import { createFullExecutor } from "@animatic/agent";
+import { createFullExecutor, buildToolCatalog } from "@animatic/agent";
 
 /** Convert any zod (v4) schema to JSON Schema using the built-in converter. */
 function jsonSchema(schema: unknown): Record<string, unknown> {
@@ -70,8 +70,11 @@ async function main(): Promise<void> {
   for (const def of exec.tools.values()) {
     parts.push(mdTable(def.name, def.inputSchema as z.ZodTypeAny));
   }
-  const out = join(dirname(fileURLToPath(import.meta.url)), "..", "docs", "SCHEMA.md");
+  const docsDir = join(dirname(fileURLToPath(import.meta.url)), "..", "docs");
+  const out = join(docsDir, "SCHEMA.md");
   await writeFile(out, parts.join("\n"));
+  // tools.json: compact machine-readable catalog (name, description, typed inputs)
+  await writeFile(join(docsDir, "tools.json"), JSON.stringify(buildToolCatalog(exec), null, 2) + "\n");
   // CAPABILITIES.md from list_capabilities
   const capsRes = await exec.execute("list_capabilities", {});
   const caps = capsRes.ok ? capsRes.result as { tools: Array<{ name: string; description: string; inputs: string[] }>; actions: string[]; locomotion: string[]; characters: string[]; visemeSets: string[]; transitions: string[]; poses: string[]; skills: Array<{ name: string; kind: string; description: string }> } : null;
@@ -97,7 +100,7 @@ async function main(): Promise<void> {
     if (caps.skills.length) {
       capParts.push("## Registered skills", "", ...caps.skills.map((s2) => `- ${s2.name} (${s2.kind}): ${s2.description}`), "");
     }
-    await writeFile(join(dirname(fileURLToPath(import.meta.url)), "..", "docs", "CAPABILITIES.md"), capParts.join("\n"));
+    await writeFile(join(docsDir, "CAPABILITIES.md"), capParts.join("\n"));
   }
   console.log(`wrote ${out} (${parts.length} sections)`);
 }

@@ -85,7 +85,14 @@ export function applySubtext(au: AuMap3, subtext: Subtext): { au: AuMap3; blinkR
 export function emotionTracks3(charId: string, emotion: string | AuMap3, opts: { at?: number; duration?: number; intensity?: number; subtext?: Subtext } = {}): Track[] {
   let au: AuMap3 = typeof emotion === "string" ? blendEmotionAU([{ emotion, weight: 1 }]) : { ...emotion };
   if (opts.subtext && opts.subtext !== "none") au = applySubtext(au, opts.subtext).au;
-  return emotionTracks(charId, au as never, { at: opts.at, duration: opts.duration, intensity: opts.intensity ?? 1 });
+  // motion.emotionTracks applies intensity only to named emotions, not AU maps;
+  // scale here so string and map inputs (and string-named 16-emotion presets)
+  // all honour intensity consistently.
+  const k = opts.intensity ?? 1;
+  if (k !== 1) {
+    for (const key of Object.keys(au)) au[key] = Math.max(-1.5, Math.min(1.5, au[key]! * k));
+  }
+  return emotionTracks(charId, au as never, { at: opts.at, duration: opts.duration, intensity: 1 });
 }
 
 export interface PauseWindow { t: number; duration: number }

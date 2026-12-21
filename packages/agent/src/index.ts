@@ -25,3 +25,4 @@ export * from "./toolsStudioGrade.js";
 export * from "./toolsCharacter.js";
 export * from "./toolsCraft.js";
 export * from "./toolsPartStudio.js";
+export * from "./catalog.js";

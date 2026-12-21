@@ -53,33 +53,33 @@
     "note": "Per-frame medians over sampled frames; total = per-frame sum extrapolated to 1800 frames (sequential, software encode). Grade/grain is measured as additional canvas pass."
   },
   "perFrameMs": {
-    "eval": 56.683,
-    "raster": 19.673,
-    "postfxGrade": 33.372,
-    "postfxStack": 69.148,
-    "postfx": 102.52,
-    "encode": 11.483,
-    "total": 190.359
+    "eval": 54.628,
+    "raster": 17.133,
+    "postfxGrade": 33.037,
+    "postfxStack": 67.895,
+    "postfx": 100.932,
+    "encode": 12.84,
+    "total": 185.533
   },
   "percent": {
-    "eval": 29.8,
-    "raster": 10.3,
-    "postfx": 53.9,
-    "encode": 6
+    "eval": 29.4,
+    "raster": 9.2,
+    "postfx": 54.4,
+    "encode": 6.9
   },
   "estimated60s": {
     "frames": 1800,
-    "sequentialWallSec": 342.6,
+    "sequentialWallSec": 334,
     "realtimeFactor": 0.18,
     "withoutPostfxStack": {
-      "perFrameMs": 121.211,
-      "sequentialWallSec": 218.2,
+      "perFrameMs": 117.638,
+      "sequentialWallSec": 211.7,
       "realtimeFactor": 0.28
     },
     "note": "Extrapolated from sampled per-frame stages; audio mux/loudnorm excluded. withoutPostfxStack keeps eval+raster+grade+encode."
   },
   "reference": {
     "sgsOverall": 83.7,
-    "sgsMs": 7682.7
+    "sgsMs": 7403.9
   }
 }

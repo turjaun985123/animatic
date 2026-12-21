@@ -1,5 +1,16 @@
 # Changelog
 
+## 5.0.0-dev — v5 (in progress)
+
+- Phase 0 (agent entry point): added `AGENTS.md`, `llms.txt`,
+  `docs/INDEX.md` (current vs historical docs) and
+  `docs/QUICKSTART_AGENT.md` (tested recipe to MP4 + 3 variations). Added
+  `animatic tools --json`, `buildToolCatalog` and generated `docs/tools.json`
+  (91 tools, typed inputs, required flags) from the same executor; CI drift
+  guard now covers `tools.json`. New `tests/quickstart-agent.test.ts` runs the
+  recipe and variations through `createFullExecutor`, asserts zero lint errors
+  and a valid MP4, and checks `tools.json` matches the live tool surface.
+
 ## 4.0.0-dev — v4 "Studio Grade" (in progress)
 
 - Studio Web UI: added `apps/studio-web` (React 19 + Vite 7 + Tailwind v4,
@@ -32,6 +43,27 @@
   299 tests, coverage 80.64/64.97/80.58/84.16; legacy golden hashes unchanged.
   Docs: `docs/PARTKIT_AND_2_5D.md`. Still procedural pinhole 2.5D (no WebGL);
   SVG export omits look/2.5D fields.
+- Phase 4 (Acting v2): acting critic expanded 8 → 16 metrics (added blink
+  naturalness, breath life, gaze life, AU coverage, gesture coverage,
+  expression dynamics, head life, mouth activity; weights rebalanced, legacy
+  metric names kept). New `@animatic/acting` micro-performance generator
+  (`micro.ts`): seeded lognormal blinks, additive breath/head/arm-settle bone
+  sway resolved through rig *roles* (renamed/autorig bones included; zero
+  endpoints so it layers over actions), gaze drift or locked target, optional
+  16-emotion hold with subtext tell, thought beats in dialogue pauses. New
+  tool `add_micro_performance` (91 tools); `repair_acting` gains
+  `microPerformance`/`microIntensity`/`seed` and now re-emits all 16 emotions
+  via `emotionTracks3` (previously threw on proud/mischievous/serious/calm);
+  `emotionTracks3` intensity now applies to AU-map inputs too. Lip-sync
+  closure spike: MBP minimum duration widened 70→110 ms in coarticulation —
+  synthetic-corpus closureAccuracy 0.53 → 0.78, flicker/vowel accuracy
+  unchanged (still below the 0.95 spec target, honestly reported). Craft
+  texture composite loop unrolled (byte-identical output, 1.1–1.7× faster).
+  Bench: `microPerformanceGen` (4,974 ops/s), `actingScore16` (22.9 ops/s);
+  baseline refreshed. Perf re-profile at 1080×1920: 185.5 ms/frame, post-FX
+  stack 67.9 ms — the ≥3.5× realtime target still FAILs (0.18×). Hard eval:
+  300 deterministic hard briefs frozen in `eval/briefs-v4-hard/` with SHA-256
+  manifest (`tools/gen-hard-briefs.ts`); full eval render remains P11.
 - Phase 3 (craft polish): new `@animatic/craft` package with deterministic
   procedural textures (`paper`, `canvas`, `halftone`, `watercolor`, `grunge`,
   `scanlines`), line polish (`weight`, `taper`, `roughness`, `ink`) and

@@ -13,7 +13,7 @@ cut are listed explicitly as DEFERRED/FAIL rather than omitted.
 | P2 | Scene v3 look/light (blend/filter/mask/gradient/light/lens) | **PASS (core scope)** | `packages/core/src/schemas.ts`, `packages/render/src/look.ts`, `tests/look.test.ts`, 80 tools; perf target below still FAIL |
 | P3 | Craft package (texture/line/overlap polish) | **PASS (core scope)** | `packages/craft`, `packages/render/src/craft.ts`, `tests/craft.test.ts`, 83 tools; SVG/visual limitations below |
 | PK | Part-Kit Character Studio + 2.5D depth engine (extension port) | **PASS (engine integration)** | `docs/PARTKIT_AND_2_5D.md`, `packages/character/src/part*.ts`, `packages/core/src/depth25d.ts`, `packages/render/src/partKitDraw.ts`, `packages/templates/src/scene25d.ts`, `tests/partkit25d.test.ts`, 90 tools; procedural 2.5D / SVG limits below |
-| P4 | Acting v2 (16 metrics + micro-performance) | NOT STARTED | — |
+| P4 | Acting v2 (16 metrics + micro-performance) | **PASS (core scope)** | `packages/acting/src/micro.ts`, `packages/acting/src/critic.ts`, `tests/acting.test.ts`, 91 tools; lip-sync/perf/eval diagnostics below |
 | P5 | Closure + voice adapters | NOT STARTED | — |
 | P6 | Shot grammar + animatic gate | NOT STARTED | — |
 | P7 | (capacity phase) | DEFERRED | — |
@@ -313,18 +313,110 @@ fields; Part-Kit depth moves pair depth perspective with procedural limb
 tracks rather than full 3D gait IK; the captured showcase frames are checked
 locally only (not an SGS re-certification).
 
-## Known issues carried into P4
+## Phase 4 — Acting v2 (16 metrics + micro-performance)
 
-- Post-FX stack still dominates base frame time (53.9% in the P2 profile);
-  the ≥3.5× realtime target is not met. Craft textures add a CPU screen-space
-  composite cost on top (~6.7 ms per 480×270 frame warm). Next perf work should
-  keep optimizing or move work into the pipeline and profile craft at delivery
-  resolution.
+Delivered:
+
+- **Critic v2 (`packages/acting/src/critic.ts`)**: 16 metrics — the original 8
+  (silhouette, emotionClarity, staging, eyeline, spacing, arcs, overlap,
+  repetition) plus blinkNaturalness (lognormal interval median/CV), breathLife
+  (torso sway std vs ~0.02 rad ideal), gazeLife (gaze path length; exempt when
+  a locked dialogue gaze scores eyeline ≥75), auCoverage (expressively
+  animated AU channels), gestureCoverage (role-bone rotation-track share),
+  expressionDynamics (AU-vector delta band), headLife (head amplitude +
+  jitter reversals), mouthLife (jaw activity inside dialogue windows). Scores
+  are log-scale closeness to natural bands with issue codes AC009–AC016;
+  weights rebalanced to sum 1.0, legacy metric names preserved.
+- **Micro-performance generator (`packages/acting/src/micro.ts`)**: seeded,
+  deterministic; lognormal blinks (shifted into the window), additive
+  breath/head/hips/arm/hand-settle bone sway resolved through rig *roles*
+  (`resolveMicroBones` — renamed/autorig bones work, standard names only for
+  role-less calls), zero-valued additive endpoints so the layer composes over
+  authored actions without held offsets, gaze drift or explicit normalized
+  targets, optional `EMOTIONS16` hold with subtext tell, thought beats during
+  dialogue pauses (`dialoguePauses`, with the "upcoming holds initial" leak
+  guarded by a leading zero key).
+- **AU/repair consolidation**: `repairActing` re-emits emotion via
+  `emotionTracks3` (all 16 emotions; the motion-layer helper threw on
+  proud/mischievous/serious/calm), gains an optional micro-performance layer,
+  and shares `gazeNormAt` with the tool layer. `emotionTracks3` now applies
+  `intensity` to AU-map inputs as well as named emotions (previously ignored
+  for maps).
+- **Tools (91 total):** `add_micro_performance` in
+  `packages/agent/src/toolsPipeline.ts` (zod validation, undo snapshot,
+  `EMOTION_NOT_FOUND`/`NOT_FOUND` structured failures, gaze policy:
+  target locks, existing authored gaze kept, else drift). `score_acting`
+  description updated to 16 metrics; `repair_acting` gains
+  `microPerformance`/`microIntensity`/`seed`. `docs/SCHEMA.md`,
+  `docs/CAPABILITIES.md`, `docs/tools.json` regenerated; Studio web directory
+  updated to 91 tools.
+- **Bench:** `microPerformanceGen` (6 s @30 fps generation: 4,974 ops/s /
+  0.201 ms) and `actingScore16` (16-metric scoring of a 6 s scene: 22.9 ops/s /
+  43.6 ms — the critic re-renders sampled frames, so it is a diagnostic, not a
+  per-frame path); `bench/results/baseline.json` refreshed.
+- **Tests/verification:**
+  - `pnpm typecheck` ✓, `pnpm lint` ✓ (only warnings are in the untracked
+    local `projects/night-ocean-borrowed-sky/` render project, not committed),
+    `pnpm test:coverage`: **36 files / 311 tests passed**; coverage
+    **80.93% statements / 65.58% branches / 80.93% functions / 84.39% lines**
+    (thresholds unchanged 77/60/76/80).
+  - `pnpm gen:schema` regenerates SCHEMA/CAPABILITIES/tools.json at 91 tools
+    (109 sections); `pnpm web:bundle` deterministic across double runs and
+    excludes project/eval render outputs; legacy goldens unchanged (golden and
+    gallery suites green with no hash updates).
+- **Lip-sync closure spike (measured, partially fixed)**: baseline synthetic
+  corpus (12 EN + 12 BN lines, `formantSynthesize` seed 5 + TranscriptAligner)
+  closureAccuracy was 0.525 (42/80) at the 72 ms anticipation default; probing
+  anticipation 40–80 ms showed MBP segments shifted too early missed truth
+  midpoints (40 ms → 0.762, flicker unchanged). Keeping 72 ms anticipation,
+  widening the guaranteed MBP minimum duration 70 → 110 ms
+  (`packages/lipsync/src/coarticulation.ts`) lifts closure to **0.775
+  (62/80)** with vowel accuracy unchanged (0.444 both) and flicker unchanged
+  (max 7.4/s). Still below the 0.95 spec target — reported as PARTIAL, not
+  fixed. A unit test locks the ≥110 ms guarantee; goldens unchanged (gallery
+  scenes bake tracks directly).
+- **Craft texture fast path**: `applyTextureToRaw` loop unrolled with blend
+  mode hoisted (identical arithmetic) — byte-identical output verified across
+  all 5 blend modes at 480×270 and 1080×1920, 1.14–1.67× faster;
+  `craftTextureComposite` bench 150.0 → 191.4 ops/s (6.67 → 5.23 ms).
+- **Perf re-profile** (`bench/results/render-profile.json`, 1080×1920@30,
+  60 s): total **185.5 ms/frame** (eval 54.6, raster 17.1, postfxGrade 33.0,
+  postfxStack 67.9, encode 12.8); extrapolated sequential 60 s ≈ 334 s =
+  **0.18× realtime — the ≥3.5× target still FAILs** (unchanged within noise vs
+  P2's 190.4 ms). Craft paper composite at delivery res measured separately:
+  ~103 ms/frame warm before the fast path (~84–96 ms after, by mode) — i.e.
+  textures roughly add 50% to a delivery-res frame; moving texture/post-FX
+  work off the CPU pixel loop remains P9 prerequisite work.
+- **Hard eval prep**: 300 deterministic hard briefs (10 categories × 30:
+  dialogue-duel, depth-walk-2.5d, vertical-hook, bangla-dialogue,
+  crowd-staging, product-spot, chase-locomotion, explainer-reveal,
+  comedy-subtext, night-look) generated by `tools/gen-hard-briefs.ts` and
+  frozen in `eval/briefs-v4-hard/` with a verified SHA-256 manifest. Briefs
+  are template-generated variants (like the v3 suite) aimed at harder axes;
+  the full eval render remains P11 work, not claimed here.
+
+Honest limitations for P4: the 8 new life metrics are deterministic heuristics
+against natural-band ideals (lognormal blink median 3.2 s, breath std
+~0.02 rad, etc.), not human-calibrated ratings; `actingScore16` costs
+~44 ms/scene so it is unsuitable per-frame; micro-performance gaze drift is
+seeded wander, not semantic eyeline acting (locked/authored gaze always wins);
+closure 0.78 (synthetic corpus) is still below the 0.95 target and says
+nothing about real-speech alignment.
+
+## Known issues carried into P5
+
+- Post-FX stack still dominates base frame time (67.9 ms of 185.5 ms in the
+  P4 re-profile; postfx incl. grade 100.9 ms = 54%); the ≥3.5× realtime
+  target is not met (0.18× sequential). Craft textures add a CPU screen-space
+  composite on top (~84–103 ms per 1080×1920 frame warm, blend-dependent,
+  after the P4 fast path). Next perf work should keep optimizing or move work
+  into the pipeline/farm and profile at delivery resolution.
 - SVG export lacks v3 look/light filters, lights, lens and gradient fills, and
   omits craft texture/line fields.
 - Craft scope limits: character line polish supports weight/ink only; overlap
   polish only rewrites plain scalar rotation tracks and may append a settle
   tail; texture overlays are screen-space composites (not per-node materials).
-- Lipsync closure 0.53, real-speech corpus, neural aligner adapter, and
-  hand-verified Bangla lexicon coverage remain from v3 unless later phases
-  address them.
+- Lipsync closure improved 0.53 → 0.78 on the synthetic corpus in P4 but
+  remains below the 0.95 target; real-speech corpus, neural aligner adapter,
+  and hand-verified Bangla lexicon coverage remain from v3 unless later
+  phases address them.

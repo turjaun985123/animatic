@@ -4,6 +4,7 @@ dist/
 examples/out/*.mp4
 !examples/out/.gitkeep
 projects/yamdoot-vs-kerani/out/
+projects/night-ocean-borrowed-sky/out/
 run.jsonl
 .DS_Store
 examples/out/work/

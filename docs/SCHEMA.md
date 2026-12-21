@@ -3403,6 +3403,9 @@ Type: union
 | gazeTarget | object | no |
 | actionBeats | boolean | no |
 | times | array | no |
+| microPerformance | boolean | no |
+| microIntensity | number | no |
+| seed | number | string | no |
 | apply | boolean | no |
 
 ```json
@@ -3442,8 +3445,99 @@ Type: union
         "minimum": 0
       }
     },
+    "microPerformance": {
+      "type": "boolean"
+    },
+    "microIntensity": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 2
+    },
+    "seed": {
+      "type": [
+        "number",
+        "string"
+      ]
+    },
     "apply": {
       "type": "boolean"
+    }
+  },
+  "required": [
+    "character"
+  ]
+}
+```
+
+### `add_micro_performance`
+
+| Field | Type | Required |
+|---|---|---|
+| character | string | yes |
+| at | number | no |
+| duration | number | no |
+| seed | number | string | no |
+| intensity | number | no |
+| emotion | string | no |
+| subtext | string | no |
+| gazeTarget | object | no |
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "character": {
+      "type": "string",
+      "minLength": 1
+    },
+    "at": {
+      "type": "number",
+      "minimum": 0
+    },
+    "duration": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "seed": {
+      "type": [
+        "number",
+        "string"
+      ]
+    },
+    "intensity": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 2
+    },
+    "emotion": {
+      "type": "string"
+    },
+    "subtext": {
+      "type": "string",
+      "enum": [
+        "lying",
+        "nervous",
+        "inLove",
+        "holdingBack",
+        "defiant",
+        "exhausted",
+        "none"
+      ]
+    },
+    "gazeTarget": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "x",
+        "y"
+      ]
     }
   },
   "required": [
