@@ -6,7 +6,7 @@
   `docs/INDEX.md` (current vs historical docs) and
   `docs/QUICKSTART_AGENT.md` (tested recipe to MP4 + 3 variations). Added
   `animatic tools --json`, `buildToolCatalog` and generated `docs/tools.json`
-  (93 tools, typed inputs, required flags) from the same executor; CI drift
+  (94 tools, typed inputs, required flags) from the same executor; CI drift
   guard now covers `tools.json`. New `tests/quickstart-agent.test.ts` runs the
   recipe and variations through `createFullExecutor`, asserts zero lint errors
   and a valid MP4, and checks `tools.json` matches the live tool surface.
@@ -93,6 +93,10 @@
   framing, bounds). New tool `plan_shots` (93 tools): dry-run gate report,
   `apply:true` appends tracks/markers only when the gate passes. Bench case
   `cinematicPlan`; baseline refreshed.
+- Phase 9 (dailies orchestration): new `run_dailies` tool (94 tools) — batch
+  QC over scene takes (lint + SGS verdicts select/review/fix/error), low-res
+  preview MP4s + contact sheets, `dailies-report.json` and a self-contained
+  `index.html` review page. One bad take never sinks the batch.
 - Phase 3 (craft polish): new `@animatic/craft` package with deterministic
   procedural textures (`paper`, `canvas`, `halftone`, `watercolor`, `grunge`,
   `scanlines`), line polish (`weight`, `taper`, `roughness`, `ink`) and

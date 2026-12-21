@@ -18,7 +18,7 @@ cut are listed explicitly as DEFERRED/FAIL rather than omitted.
 | P6 | Shot grammar + animatic gate | **PASS (core scope)** | `packages/cinematic`, `packages/agent/src/toolsCinematic.ts`, `tests/cinematic.test.ts`, 93 tools |
 | P7 | (capacity phase) | DEFERRED | — |
 | P8 | (capacity phase) | DEFERRED | — |
-| P9 | Dailies / studio orchestration | NOT STARTED | — |
+| P9 | Dailies / studio orchestration | **PASS (core scope)** | `packages/agent/src/dailies.ts`, `packages/agent/src/toolsDailies.ts`, `tests/dailies.test.ts`, 94 tools |
 | P10 | (capacity phase) | DEFERRED | — |
 | P11 | Hard eval + Studio Reel | NOT STARTED | — |
 
@@ -526,7 +526,35 @@ auto-select it (insert/wide beats can force framing via beats in the library
 API); gate checks are structural, not aesthetic — a passing plan can still be
 a dull edit.
 
-## Known issues carried into P9
+## Phase 9 — Dailies / studio orchestration
+
+Delivered:
+
+- **`runDailies` library** (`packages/agent/src/dailies.ts`): batch QC over
+  scene files and/or the current project scene. Per take: lint (errors/
+  warnings), Studio Grade Score + certification flags, low-res preview MP4
+  (`renderVideo`, veryfast) and a 3-frame contact sheet when previews are on.
+  Verdicts: `select` (clean + SGS ≥85/certified), `review` (clean + ≥
+  `minScore`), `fix` (lint errors, below minimum, or render failure),
+  `error` (unloadable take — reported, batch continues). Outputs
+  `dailies-report.json` and a self-contained `index.html` review page
+  (verdict pills, scores, inline video/sheet previews) in `outDir`.
+- **Tool (94 total):** `run_dailies` (`toolsDailies.ts`) with
+  scenes/outDir/width/height/fps/minScore/renderPreviews inputs; empty scene
+  list falls back to the current project scene; `scenes: []` is a validation
+  error. Read-only w.r.t. the project scene (no snapshot needed).
+- **Tests:** 3-take batch (good take gets MP4+sheet+select/review verdict,
+  truncated-duration take gets `fix` via av-length-mismatch, missing file
+  gets `error` without sinking the batch), current-scene no-render mode,
+  report/index artifacts verified on disk, empty-list validation.
+
+Honest limitations for P9: takes render sequentially in-process (no farm
+parallelism across takes yet — `render_farm` remains the single-scene
+parallel path); verdict thresholds (85/minScore) are heuristics over the
+deterministic SGS, not human dailies judgment; preview renders use the
+scene's own relative audio paths resolved against the workDir.
+
+## Known issues carried into P11
 
 - Post-FX stack still dominates base frame time (67.9 ms of 185.5 ms in the
   P4 re-profile; postfx incl. grade 100.9 ms = 54%); the ≥3.5× realtime

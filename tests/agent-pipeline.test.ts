@@ -25,18 +25,18 @@ const completeSvg = `<svg xmlns="http://www.w3.org/2000/svg">
 </svg>`;
 
 const PIPELINE_TOOLS = [
-  "doctor_rig", "auto_rig_svg", "score_acting", "repair_acting", "add_micro_performance", "list_voices", "plan_shots", "lint_brand",
+  "doctor_rig", "auto_rig_svg", "score_acting", "repair_acting", "add_micro_performance", "list_voices", "plan_shots", "run_dailies", "lint_brand",
   "start_studio", "localize_scene", "batch_run", "render_farm", "publish_plan",
   "review_gate", "semantic_merge",
 ];
 
 describe("full executor + v3 pipeline agent tools", () => {
-  it("createFullExecutor exposes the complete 93-tool surface and matches registerAllTools", async () => {
+  it("createFullExecutor exposes the complete 94-tool surface and matches registerAllTools", async () => {
     const workDir = await mkdtemp(join(tmpdir(), "animatic-full-exec-"));
     const full = createFullExecutor(workDir);
     const assembled = registerAllTools(createExecutor(workDir));
-    expect(full.tools.size).toBe(93);
-    expect(assembled.tools.size).toBe(93);
+    expect(full.tools.size).toBe(94);
+    expect(assembled.tools.size).toBe(94);
     const names = [...full.tools.keys()].sort();
     expect(names).toEqual([...assembled.tools.keys()].sort());
     for (const name of PIPELINE_TOOLS) expect(names).toContain(name);

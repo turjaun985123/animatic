@@ -3,7 +3,7 @@
 Animatic turns a text brief into a finished MP4 through schema-validated tool
 calls. Everything is local code. External dependencies are `ffmpeg` and the
 Kokoro voice engine (local python venv, see "Voice (Kokoro)" below).
-The single tool surface is `createFullExecutor` (93 tools, shared by CLI, HTTP
+The single tool surface is `createFullExecutor` (94 tools, shared by CLI, HTTP
 API, MCP server and planner).
 
 ## The golden loop

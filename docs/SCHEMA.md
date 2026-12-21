@@ -5795,3 +5795,57 @@ Type: union
   }
 }
 ```
+
+### `run_dailies`
+
+| Field | Type | Required |
+|---|---|---|
+| scenes | array | no |
+| outDir | string | no |
+| width | integer | no |
+| height | integer | no |
+| fps | number | no |
+| minScore | number | no |
+| renderPreviews | boolean | no |
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "scenes": {
+      "minItems": 1,
+      "maxItems": 50,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "outDir": {
+      "type": "string"
+    },
+    "width": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "height": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "fps": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "minScore": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "renderPreviews": {
+      "type": "boolean"
+    }
+  }
+}
+```

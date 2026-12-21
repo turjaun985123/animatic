@@ -1,5 +1,5 @@
 {
-  "count": 93,
+  "count": 94,
   "tools": [
     {
       "name": "create_project",
@@ -2363,6 +2363,40 @@
           "required": false
         },
         "apply": {
+          "type": "boolean",
+          "required": false
+        }
+      }
+    },
+    {
+      "name": "run_dailies",
+      "description": "Run dailies over scene takes: for each scene file (or the current scene when scenes is omitted) run lint + Studio Grade, render a low-res preview MP4 and contact sheet, and write dailies-report.json + index.html into outDir. Verdicts: select (SGS>=85/certified), review (clean, at/above minScore), fix (lint/render/below-min), error (unloadable take). One bad take never sinks the batch.",
+      "inputs": {
+        "scenes": {
+          "type": "string[]",
+          "required": false
+        },
+        "outDir": {
+          "type": "string",
+          "required": false
+        },
+        "width": {
+          "type": "integer",
+          "required": false
+        },
+        "height": {
+          "type": "integer",
+          "required": false
+        },
+        "fps": {
+          "type": "number",
+          "required": false
+        },
+        "minScore": {
+          "type": "number",
+          "required": false
+        },
+        "renderPreviews": {
           "type": "boolean",
           "required": false
         }
