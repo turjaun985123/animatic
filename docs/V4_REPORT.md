@@ -403,6 +403,41 @@ seeded wander, not semantic eyeline acting (locked/authored gaze always wins);
 closure 0.78 (synthetic corpus) is still below the 0.95 target and says
 nothing about real-speech alignment.
 
+## Voice — Kokoro link (post-P4)
+
+The user's locally installed **Kokoro-82M (kokoro-onnx 0.6.1)** is now the
+primary dialogue voice engine:
+
+- **Bridge**: `packages/lipsync/src/kokoro_tts.py` (text file → 24 kHz PCM16
+  WAV, silence-trimmed) invoked through the existing `LocalCommandTTSAdapter`
+  seam by `KokoroTTSAdapter` (`packages/lipsync/src/kokoro.ts`). Manual proof:
+  one English line synthesized in ~1.8 s wall including model load.
+- **Install auto-discovery**: `~/.faceless-shorts/venv/bin/python` +
+  `~/.faceless-shorts/kokoro/kokoro-v1.0.onnx` + `voices-v1.0.bin`, all
+  overridable via `ANIMATIC_KOKORO_PYTHON/_MODEL/_VOICES/_BRIDGE`;
+  `ANIMATIC_KOKORO_VOICE` sets the default voice.
+- **`add_dialogue` engine selection**: `engine:"auto"` (default) uses Kokoro
+  when installed for a supported language, else formant synth; explicit
+  `engine:"kokoro"` fails structured (`KOKORO_UNAVAILABLE` /
+  `KOKORO_UNSUPPORTED_LANG` / `KOKORO_FAILED`) instead of silently degrading.
+  Results report `engine`/`voice`/`lang`/`fallbackReason`. Lines are
+  content-cached in `.animatic-audio/kokoro-<hash>.wav`.
+- **Language honesty**: Kokoro v1.0 voices cover en-us/en-gb/hi/es/fr/it/ja/
+  pt/zh (54 voices) but **no Bengali** — Bangla dialogue automatically stays
+  on the formant synth + G2P packs.
+- **Measured smoke** (executor E2E): English line → `engine:"kokoro"`,
+  voice `af_heart`, cached wav, lip-sync tracks emitted; Bangla line →
+  `engine:"formant"` with recorded reason; forced Kokoro on Bangla →
+  `KOKORO_UNSUPPORTED_LANG`. `run_lipsync_qa` on the Kokoro line flags a
+  100 ms mouth-offset (>90 ms gate): natural-speech alignment via
+  TranscriptAligner is less exact than on formant audio — expected, tracked
+  honestly rather than tuned away.
+- **Gate for this link**: `pnpm typecheck`/`pnpm lint` clean;
+  `pnpm test:coverage` **37 files / 320 tests passed**, coverage
+  **81.08% statements / 65.75% branches / 81.11% functions / 84.57% lines**
+  (thresholds unchanged); schema regenerated (91 tools, `add_dialogue`
+  description/schema updated).
+
 ## Known issues carried into P5
 
 - Post-FX stack still dominates base frame time (67.9 ms of 185.5 ms in the

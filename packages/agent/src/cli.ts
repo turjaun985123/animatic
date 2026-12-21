@@ -220,7 +220,7 @@ async function main(argv: string[]): Promise<number> {
         "",
         "Conventions the heuristic planner understands:",
         '- `Mia walks in.` / `Mia waves.` — action beats',
-        '- `Mia says: "Hello world!"` — dialogue (synthesized locally, EN/Bangla)',
+        '- `Mia says: "Hello world!"` — dialogue (Kokoro voice when installed, formant synth fallback incl. Bangla)',
         '- Aspect: write 9:16 for a vertical Short, 16:9 otherwise.',
         "",
         "Replace this brief with your story, then run:",

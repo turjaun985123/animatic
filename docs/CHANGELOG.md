@@ -64,6 +64,16 @@
   stack 67.9 ms — the ≥3.5× realtime target still FAILs (0.18×). Hard eval:
   300 deterministic hard briefs frozen in `eval/briefs-v4-hard/` with SHA-256
   manifest (`tools/gen-hard-briefs.ts`); full eval render remains P11.
+- Voice (Kokoro link): the locally installed Kokoro-82M (kokoro-onnx) is now
+  the primary dialogue engine behind `add_dialogue` — new python bridge
+  `packages/lipsync/src/kokoro_tts.py`, `KokoroTTSAdapter` over the existing
+  `LocalCommandTTSAdapter` seam, install auto-discovery from
+  `~/.faceless-shorts` (env-overridable `ANIMATIC_KOKORO_*`), auto engine
+  selection with formant fallback (Bangla stays formant — no bn Kokoro voice),
+  content-addressed wav caching in `.animatic-audio/`, structured
+  `KOKORO_UNAVAILABLE`/`KOKORO_UNSUPPORTED_LANG`/`KOKORO_FAILED` errors, and
+  full instructions in `AGENTS.md` ("Voice (Kokoro)"). New `tests/kokoro.test.ts`
+  (9 tests incl. real synthesis when installed); suite 37 files / 320 tests.
 - Phase 3 (craft polish): new `@animatic/craft` package with deterministic
   procedural textures (`paper`, `canvas`, `halftone`, `watercolor`, `grunge`,
   `scanlines`), line polish (`weight`, `taper`, `roughness`, `ink`) and

@@ -275,7 +275,7 @@ const { scene } = await buildScene25D({
               'tsc --noEmit: 0 errors',
               '91 tools on createFullExecutor',
               '16/16 Part-Kit tests pass',
-              '311 tests across 36 files pass',
+              '320 tests across 37 files pass',
               'Legacy hashes unchanged (verified)',
               '12 templates · 8 hand poses · 12 angles',
             ].map((b) => (

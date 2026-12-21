@@ -1,7 +1,8 @@
 # Animatic — rules for AI agents
 
 Animatic turns a text brief into a finished MP4 through schema-validated tool
-calls. Everything is local code. The only external binary is `ffmpeg`.
+calls. Everything is local code. External dependencies are `ffmpeg` and the
+Kokoro voice engine (local python venv, see "Voice (Kokoro)" below).
 The single tool surface is `createFullExecutor` (91 tools, shared by CLI, HTTP
 API, MCP server and planner).
 
@@ -38,6 +39,42 @@ API, MCP server and planner).
 - After a tool change, run `pnpm typecheck`, `pnpm lint` and the relevant test.
 - Report limits honestly. See `docs/KNOWN_LIMITATIONS_V3.md`.
 
+## Voice (Kokoro)
+
+Dialogue voice is **Kokoro-82M via kokoro-onnx**, running locally — no
+network, no API key. `add_dialogue {text}` selects the engine itself:
+
+- **Kokoro** when the local install is found and the language is supported
+  (`en-us, en-gb, hi, es, fr, it, ja, pt, zh`); otherwise the **formant
+  synth** fallback. The result always reports `engine`, `voice`, `lang` and
+  `fallbackReason` — check them before blaming lip-sync quality.
+- **Bangla always uses the formant synth.** Kokoro v1.0 has no Bengali voice,
+  so do not force `engine:"kokoro"` on Bangla text (structured
+  `KOKORO_UNSUPPORTED_LANG` error). Bangla voice quality comes from the G2P
+  packs + `run_lipsync_qa`, not Kokoro.
+- Force an engine with `engine:"kokoro"|"formant"` on `add_dialogue`, or the
+  `ANIMATIC_VOICE=kokoro|formant` env var. Choose the voice with `voice`
+  (54 voices: `af_*`/`am_*` en-us, `bf_*`/`bm_*` en-gb, `hf_*`/`hm_*` hi,
+  `ef_*`/`em_*` es, `ff_siwis` fr, `if_*`/`im_*` it, `jf_*`/`jm_*` ja,
+  `pf_*`/`pm_*` pt, `zf_*`/`zm_*` zh), `lang`, and `speed` (0.5–2).
+  Defaults: `af_heart` (en-us), `bf_emma` (en-gb), `hf_alpha` (hi);
+  env `ANIMATIC_KOKORO_VOICE` overrides the default voice.
+- Install on this machine: python `~/.faceless-shorts/venv/bin/python`
+  (kokoro-onnx 0.6.1), model `~/.faceless-shorts/kokoro/kokoro-v1.0.onnx`,
+  voices `~/.faceless-shorts/kokoro/voices-v1.0.bin`, bridge
+  `packages/lipsync/src/kokoro_tts.py`. Override any piece with
+  `ANIMATIC_KOKORO_PYTHON` / `ANIMATIC_KOKORO_MODEL` /
+  `ANIMATIC_KOKORO_VOICES` / `ANIMATIC_KOKORO_BRIDGE`. Forced Kokoro without
+  the install fails as `KOKORO_UNAVAILABLE` with the fix in `hint`; auto
+  mode silently falls back (but reports `fallbackReason`).
+- Synthesized lines are content-cached in
+  `<workDir>/.animatic-audio/kokoro-<hash>.wav` (key = voice|lang|speed|text):
+  the same line + voice reuses the wav, so re-renders are reproducible.
+  Timbre depends on the exact model file — pin it when sharing scenes.
+- After adding dialogue, verify with `run_lipsync_qa`. Natural Kokoro speech
+  aligns less exactly than formant synth, so occasional mouth-offset warnings
+  are expected; closed-on-speech and open-on-silence are the ones to fix.
+
 ## Where things live
 
 ```
@@ -45,7 +82,7 @@ packages/agent       tools, unified executor, CLI, MCP, planner, QA, SGS
 packages/core        scene JSON + zod, tracks, evaluator, 2.5D projection
 packages/render      skia-canvas + SVG, look/light, craft, Part-Kit draw, ffmpeg
 packages/motion      locomotion, gestures, camera, Motion-NL compiler
-packages/lipsync     DSP, G2P (12 packs), aligners, visemes, QA
+packages/lipsync     DSP, G2P (12 packs), aligners, visemes, QA, Kokoro TTS link
 packages/character   Studio Character v2 looks + Part-Kit templates
 packages/templates   13 templates incl. bangladesh-starter
 tests/               unit, golden, determinism, agent/E2E

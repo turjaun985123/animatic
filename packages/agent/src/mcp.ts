@@ -11,7 +11,7 @@ const EMBEDDED_GUIDE = [
   "# Animatic agent guide (embedded fallback)",
   "Workflow: create_project -> add_character/add_prop/set_background -> add_action/add_dialogue at markers -> lint_scene -> apply suggested patches -> describe_frame/contact_sheet to verify -> render_final.",
   "Key tools: list_capabilities (discover everything), build_from_brief (brief -> finished scene in one call), doctor (environment check).",
-  "Locomotion never slides (distance-phased IK). Dialogue: text synthesizes locally (EN/Bangla) or pass an audio file; ElevenLabs supported via ELEVENLABS_API_KEY + voice IDs.",
+  "Locomotion never slides (distance-phased IK). Dialogue: text synthesizes locally — Kokoro (kokoro-onnx) voice when installed for en/hi/es/fr/it/ja/pt/zh, formant synth fallback incl. Bangla — or pass an audio file; ElevenLabs supported via ELEVENLABS_API_KEY + voice IDs.",
   "Verify with describe_frame(t)/describe_timeline (text-native), fix with apply_patch from lint_scene suggestedPatch entries.",
 ].join("\n");
 export function buildMcpServer(executor: ToolExecutor): McpServer {

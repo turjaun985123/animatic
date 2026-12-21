@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, relative, resolve } from "node:path";
 import {
@@ -9,7 +10,10 @@ import {
   generateAction, locomotion, idleLife, moveTo, applyPrinciples,
   type MotionOutput, type GenOptions, type LocomotionKind, type MotionStyle,
 } from "@animatic/motion";
-import { formantSynthesize, lipSyncFromAudio, decodeAudioFile, encodeWav } from "@animatic/lipsync";
+import {
+  formantSynthesize, lipSyncFromAudio, decodeAudioFile, encodeWav,
+  createKokoroAdapter, detectKokoroLang, kokoroAvailable, kokoroCacheKey, defaultKokoroVoice,
+} from "@animatic/lipsync";
 import { makeProp } from "@animatic/assets";
 import { getActionSkill, getCharacterSkill } from "./skills.js";
 import type { ActionMeta } from "./perceive.js";
@@ -152,17 +156,21 @@ export function emotionTracks(charId: string, start: number, end: number, emotio
     default: return [];
   }
 }
-export interface AddDialogueInput { character: string; text?: string; audio?: string; emotion?: string; at?: number | string; offset?: number }
-export async function addDialogueInternal(project: ProjectState, input: AddDialogueInput): Promise<{ id: string; character: string; start: number; end: number; duration: number; audio: string }> {
+export interface AddDialogueInput { character: string; text?: string; audio?: string; emotion?: string; at?: number | string; offset?: number; voice?: string; engine?: "auto" | "kokoro" | "formant"; lang?: string; speed?: number }
+export async function addDialogueInternal(project: ProjectState, input: AddDialogueInput): Promise<{ id: string; character: string; start: number; end: number; duration: number; audio: string; engine: string; voice: string | null; lang: string | null; fallbackReason?: string }> {
   const scene = project.scene;
   const charNode = characterNode(scene, input.character);
-  if (!input.text && !input.audio) throw new ToolError("VALIDATION", "add_dialogue needs text or audio", "Pass {character, text, emotion?} — speech is synthesized locally (formant synth) — or {character, audio: 'path/to.wav'} to lip-sync a real recording.");
+  if (!input.text && !input.audio) throw new ToolError("VALIDATION", "add_dialogue needs text or audio", "Pass {character, text, emotion?} — speech is synthesized locally (Kokoro when installed, formant synth fallback incl. Bangla) — or {character, audio: 'path/to.wav'} to lip-sync a real recording.");
   let at: number;
   if (input.at !== undefined) at = resolveTime(scene, input.at);
   else at = sceneEnd(scene); // append after everything currently on the timeline
   at += input.offset ?? 0;
-  let audio: Awaited<ReturnType<typeof decodeAudioFile>>;
+  let audio!: Awaited<ReturnType<typeof decodeAudioFile>>; // assigned in every branch below
   let relAudioPath = "";
+  let engineUsed = "file";
+  let voiceUsedOut: string | null = null;
+  let langUsedOut: string | null = input.lang ?? null;
+  let fallbackReasonOut: string | undefined;
   const seqId = `dlg${scene.dialogue.length + 1}`;
   if (input.audio) {
     const abs = resolve(project.workDir, input.audio);
@@ -170,13 +178,69 @@ export async function addDialogueInternal(project: ProjectState, input: AddDialo
     catch (e) { throw new ToolError("AUDIO_LOAD_FAILED", `Could not load audio "${input.audio}": ${e instanceof Error ? e.message : String(e)}`, "Provide a WAV file, or an mp3/ogg/m4a (ffmpeg fallback). Set the project workDir so relative paths resolve."); }
     relAudioPath = relative(project.workDir, abs) || input.audio;
   } else {
-    const synth = formantSynthesize(input.text!, { seed: hashSeed(`${input.character}:${input.text}`) });
-    audio = synth.audio;
+    const text = input.text!;
     const dir = join(project.workDir, ".animatic-audio");
     await mkdir(dir, { recursive: true });
-    const fileName = `${seqId}-${input.character.replace(/[^A-Za-z0-9_-]/g, "_")}.wav`;
-    await writeFile(join(dir, fileName), encodeWav(audio));
-    relAudioPath = relative(project.workDir, join(dir, fileName));
+    // Voice engine selection: explicit `engine` > ANIMATIC_VOICE env > auto.
+    // Auto uses Kokoro when installed for a supported language, else the
+    // formant synth (which covers Bangla; Kokoro v1.0 has no bn voice).
+    const envVoice = process.env["ANIMATIC_VOICE"];
+    const engineReq = input.engine ?? (envVoice === "kokoro" || envVoice === "formant" ? envVoice : "auto");
+    let engine = "formant";
+    let voiceUsed: string | null = null;
+    let langUsed: string | null = null;
+    let fallbackReason: string | undefined;
+    if (engineReq !== "formant") {
+      const detected = detectKokoroLang(text, input.lang);
+      if (!detected.ok) {
+        if (engineReq === "kokoro") {
+          throw new ToolError("KOKORO_UNSUPPORTED_LANG", detected.reason, "Omit engine (auto) to fall back to the formant synth, or pass a supported lang (en-us, en-gb, hi, es, fr, it, ja, pt, zh).");
+        }
+        fallbackReason = detected.reason;
+      } else {
+        const avail = kokoroAvailable();
+        if (!avail.available) {
+          if (engineReq === "kokoro") {
+            throw new ToolError("KOKORO_UNAVAILABLE", avail.reason ?? "Kokoro engine is not available.", "Install kokoro-onnx (see AGENTS.md \"Voice (Kokoro)\"), set ANIMATIC_KOKORO_PYTHON/_MODEL/_VOICES, or omit engine to use the formant synth.");
+          }
+          fallbackReason = avail.reason;
+        } else {
+          const speed = Math.max(0.5, Math.min(2, input.speed ?? 1));
+          voiceUsed = input.voice ?? process.env["ANIMATIC_KOKORO_VOICE"] ?? defaultKokoroVoice(detected.lang);
+          const cacheName = `kokoro-${kokoroCacheKey(text, voiceUsed, detected.lang, speed)}.wav`;
+          const cachePath = join(dir, cacheName);
+          try {
+            if (existsSync(cachePath)) {
+              audio = await decodeAudioFile(cachePath);
+            } else {
+              const adapter = createKokoroAdapter({ voice: voiceUsed, lang: detected.lang, speed });
+              const result = await adapter.synthesize(text);
+              audio = result.audio;
+              await writeFile(cachePath, encodeWav(audio));
+            }
+            relAudioPath = relative(project.workDir, cachePath) || cacheName;
+            engine = "kokoro";
+            langUsed = detected.lang;
+          } catch (e) {
+            const message = e instanceof Error ? e.message : String(e);
+            throw new ToolError("KOKORO_FAILED", `Kokoro synthesis failed for voice "${voiceUsed}" (${detected.lang}): ${message}`, "Check the Kokoro install (ANIMATIC_KOKORO_* env, see AGENTS.md), or retry with engine:\"formant\".");
+          }
+        }
+      }
+    }
+    if (engine === "formant") {
+      const synth = formantSynthesize(text, { seed: hashSeed(`${input.character}:${text}`) });
+      audio = synth.audio;
+      const fileName = `${seqId}-${input.character.replace(/[^A-Za-z0-9_-]/g, "_")}.wav`;
+      await writeFile(join(dir, fileName), encodeWav(audio));
+      relAudioPath = relative(project.workDir, join(dir, fileName));
+      langUsed = input.lang ?? null;
+      voiceUsed = null;
+    }
+    engineUsed = engine;
+    voiceUsedOut = voiceUsed;
+    langUsedOut = langUsed;
+    fallbackReasonOut = fallbackReason;
   }
   const result = await lipSyncFromAudio(audio, input.text, input.character, {
     fps: scene.settings.fps, speakerOffset: at, visemeSet: charNode.character.mouthSet, performance: true,
@@ -192,7 +256,11 @@ export async function addDialogueInternal(project: ProjectState, input: AddDialo
   let trackEnd = end;
   for (const tr of result.tracks as unknown as SceneDocument["tracks"]) for (const k of tr.keys as Array<{ t: number }>) trackEnd = Math.max(trackEnd, k.t);
   scene.duration = Math.max(scene.duration, trackEnd);
-  return { id: seqId, character: input.character, start: at, end, duration: audio.duration, audio: relAudioPath };
+  return {
+    id: seqId, character: input.character, start: at, end, duration: audio.duration, audio: relAudioPath,
+    engine: engineUsed, voice: voiceUsedOut, lang: langUsedOut,
+    ...(fallbackReasonOut ? { fallbackReason: fallbackReasonOut } : {}),
+  };
 }
 export function buildCharacterDef(kind: string, opts: Record<string, unknown>): ReturnType<typeof buildCharacter> {
   const skill = getCharacterSkill(kind);

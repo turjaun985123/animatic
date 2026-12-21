@@ -242,7 +242,7 @@
     },
     {
       "name": "add_dialogue",
-      "description": "Add speech for a character from text (local formant TTS) or an audio file; creates lip-sync + performance tracks. Synced to marker via `at`.",
+      "description": "Add speech for a character from text or an audio file; creates lip-sync + performance tracks. Text voice engine: Kokoro (local kokoro-onnx) when installed for supported languages (en-us/en-gb/hi/es/fr/it/ja/pt/zh), else local formant synth (incl. Bangla — Kokoro has no bn voice). engine:\"kokoro\" forces Kokoro (structured errors when unavailable/unsupported), engine:\"formant\" forces formant, default auto. voice/lang/speed select the Kokoro voice. Synced to marker via `at`.",
       "inputs": {
         "character": {
           "type": "string",
@@ -265,6 +265,27 @@
           "required": false
         },
         "offset": {
+          "type": "number",
+          "required": false
+        },
+        "voice": {
+          "type": "string",
+          "required": false
+        },
+        "engine": {
+          "type": "\"auto\" | \"kokoro\" | \"formant\"",
+          "required": false,
+          "enum": [
+            "auto",
+            "kokoro",
+            "formant"
+          ]
+        },
+        "lang": {
+          "type": "string",
+          "required": false
+        },
+        "speed": {
           "type": "number",
           "required": false
         }

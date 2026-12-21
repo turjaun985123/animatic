@@ -1400,6 +1400,10 @@ Type: union
 | emotion | string | no |
 | at | number | string | no |
 | offset | number | no |
+| voice | string | no |
+| engine | string | no |
+| lang | string | no |
+| speed | number | no |
 
 ```json
 {
@@ -1425,6 +1429,25 @@ Type: union
     },
     "offset": {
       "type": "number"
+    },
+    "voice": {
+      "type": "string"
+    },
+    "engine": {
+      "type": "string",
+      "enum": [
+        "auto",
+        "kokoro",
+        "formant"
+      ]
+    },
+    "lang": {
+      "type": "string"
+    },
+    "speed": {
+      "type": "number",
+      "minimum": 0.5,
+      "maximum": 2
     }
   },
   "required": [
