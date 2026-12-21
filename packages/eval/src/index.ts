@@ -15,7 +15,9 @@ export interface EvalReport {
   generatedBy: string;
 }
 export async function loadBriefs(dir: string): Promise<EvalBrief[]> {
-  const files = (await readdir(dir)).filter((f) => f.endsWith(".json")).sort();
+  // Frozen suites (eval/briefs-v3-frozen, eval/briefs-v4-hard) carry a
+  // SHA-256 manifest.json that is not a brief.
+  const files = (await readdir(dir)).filter((f) => f.endsWith(".json") && f !== "manifest.json").sort();
   const briefs: EvalBrief[] = [];
   for (const f of files) {
     const data = JSON.parse(await readFile(join(dir, f), "utf8")) as EvalBrief;

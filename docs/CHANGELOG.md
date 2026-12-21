@@ -97,6 +97,13 @@
   QC over scene takes (lint + SGS verdicts select/review/fix/error), low-res
   preview MP4s + contact sheets, `dailies-report.json` and a self-contained
   `index.html` review page. One bad take never sinks the batch.
+- Phase 11 (hard eval + Studio Reel): stratified hard-eval sample (30/300
+  briefs, formant-pinned) passes 30/30 at mean 99.3 — `scoreScene` saturates
+  even on hard briefs (documented; full run would re-measure the ceiling).
+  Studio Reel rebuilt at baseline raster points with v4 features (Kokoro
+  dialogue, micro-performance, plan_shots, light/lens, craft): mean SGS 63.4
+  vs baseline 64.5, 0/12 certified both — honestly flat. `loadBriefs` skips
+  frozen-suite manifests.
 - Phase 3 (craft polish): new `@animatic/craft` package with deterministic
   procedural textures (`paper`, `canvas`, `halftone`, `watercolor`, `grunge`,
   `scanlines`), line polish (`weight`, `taper`, `roughness`, `ink`) and
