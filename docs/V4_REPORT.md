@@ -16,7 +16,7 @@ cut are listed explicitly as DEFERRED/FAIL rather than omitted.
 | P4 | Acting v2 (16 metrics + micro-performance) | **PASS (core scope)** | `packages/acting/src/micro.ts`, `packages/acting/src/critic.ts`, `tests/acting.test.ts`, 91 tools; lip-sync/perf/eval diagnostics below |
 | P5 | Closure + voice adapters | **PASS (core scope)** | `packages/lipsync/src/voices.ts`, `packages/lipsync/src/coarticulation.ts` (MBP 150 ms), `tests/kokoro.test.ts`, 92 tools; closure 0.78 → 0.912 synthetic-corpus, still below 0.95 on natural speech |
 | P6 | Shot grammar + animatic gate | **PASS (core scope)** | `packages/cinematic`, `packages/agent/src/toolsCinematic.ts`, `tests/cinematic.test.ts`, 93 tools |
-| P7 | (capacity phase) | DEFERRED | — |
+| P7 | (capacity phase) SVG export parity | **PASS (core scope)** | `packages/render/src/svg.ts`, `tests/svg-parity.test.ts`; gradients/blend/blur exported, mask/lights/lens still omitted (documented) |
 | P8 | (capacity phase) | DEFERRED | — |
 | P9 | Dailies / studio orchestration | **PASS (core scope)** | `packages/agent/src/dailies.ts`, `packages/agent/src/toolsDailies.ts`, `tests/dailies.test.ts`, 94 tools |
 | P10 | (capacity phase) | DEFERRED | — |
@@ -584,7 +584,33 @@ Delivered (sample-scoped, honestly bounded):
   concepts — reported as-is, no threshold touched. SGS remains an uncalibrated
   rubric; the reel's value is visual regression coverage, not score inflation.
 
-## Known issues carried into P7/P8/P10 (capacity phases)
+## Phase 7 — Capacity: SVG export parity (core)
+
+Scoped at execution time from the carried P2/P3 limitation ("SVG export lacks
+v3 look/light and craft fields"), implemented for shapes in
+`packages/render/src/svg.ts`:
+
+- `fillGradient` → `<linearGradient>`/`<radialGradient>` with
+  `gradientUnits="userSpaceOnUse"`, using the same geometry defaults and
+  node-matrix mapping as the canvas renderer (`look.ts`): linear from bbox
+  min→max (or explicit from/to), radial centre/radius (explicit radius scaled
+  by node matrix scale).
+- `blendMode` → CSS `mix-blend-mode` for the modes CSS supports
+  (`add` has no CSS equivalent and is omitted — documented in code).
+- Node `filter.blur` → `<filter><feGaussianBlur stdDeviation="blur/2">`
+  (CSS blur radius ≈ 2σ) with an expanded filter region.
+- Deterministic per-render def ids (same scene ⇒ byte-identical SVG);
+  legacy flat shapes unchanged (no defs/extra attrs).
+- Tests (`tests/svg-parity.test.ts`): linear/radial gradient emission with
+  mapped geometry, blend+blur attrs, byte-identical re-render, legacy shape
+  regression.
+
+Still omitted from SVG export (honest remainder): node masks, lights, lens
+effects, craft texture/line style, character-node blend/filter (shapes only
+in this phase), and 2.5D-specific fields beyond what the evaluator already
+bakes into `pointsWorld`/matrices.
+
+## Known issues carried into P8/P10 (capacity phases)
 
 - Post-FX stack still dominates base frame time (67.9 ms of 185.5 ms in the
   P4 re-profile; postfx incl. grade 100.9 ms = 54%); the ≥3.5× realtime

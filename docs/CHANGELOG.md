@@ -104,6 +104,11 @@
   dialogue, micro-performance, plan_shots, light/lens, craft): mean SGS 63.4
   vs baseline 64.5, 0/12 certified both — honestly flat. `loadBriefs` skips
   frozen-suite manifests.
+- Phase 7 (capacity: SVG parity core): SVG exporter now emits shape
+  `fillGradient` (linear/radial, userSpaceOnUse, canvas-identical geometry),
+  CSS `mix-blend-mode` for supported blend modes, and `feGaussianBlur` for
+  node blur filters — deterministic per-render def ids, legacy shapes
+  unchanged. Masks/lights/lens/craft fields remain documented SVG omissions.
 - Phase 3 (craft polish): new `@animatic/craft` package with deterministic
   procedural textures (`paper`, `canvas`, `halftone`, `watercolor`, `grunge`,
   `scanlines`), line polish (`weight`, `taper`, `roughness`, `ink`) and

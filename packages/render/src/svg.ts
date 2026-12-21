@@ -1,5 +1,44 @@
-import { colorToCss, type FrameState, type FrameNode } from "@animatic/core";
+import { applyMat, colorToCss, rectFromPoints, type FrameState, type FrameNode } from "@animatic/core";
 import { mouthGeometry } from "@animatic/assets";
+
+/** Canvas composite-op -> CSS mix-blend-mode (only modes CSS supports; "add" has no CSS equivalent and is omitted). */
+const SVG_BLEND_MODES: Record<string, string> = {
+  multiply: "multiply", screen: "screen", overlay: "overlay", "soft-light": "soft-light",
+  darken: "darken", lighten: "lighten", "hard-light": "hard-light", difference: "difference",
+  exclusion: "exclusion", "color-dodge": "color-dodge", "color-burn": "color-burn",
+  hue: "hue", saturation: "saturation", color: "color", luminosity: "luminosity",
+};
+
+/** userSpaceOnUse gradient mirroring look.ts gradientFill geometry (local from/to/center mapped by node matrix). */
+function gradientDefFor(node: FrameNode, seq: number): { id: string; def: string } | null {
+  const shape = node.shape;
+  const g = shape?.fillGradient;
+  if (!shape || !g || !shape.pointsWorld.length) return null;
+  const bb = rectFromPoints(shape.pointsWorld);
+  const m = node.matrix;
+  const mapPt = (p: [number, number]) => applyMat(m, { x: p[0], y: p[1] });
+  const stops = [...g.stops].sort((a, b) => a.at - b.at)
+    .map((s) => `<stop offset="${Math.max(0, Math.min(1, s.at))}" stop-color="${esc(colorToCss(s.color))}"/>`).join("");
+  const id = `grad-${node.id.replace(/[^A-Za-z0-9_-]/g, "-")}-${seq}`;
+  if (g.kind === "radial") {
+    const center = g.center ? mapPt(g.center) : { x: bb.x + bb.w / 2, y: bb.y + bb.h / 2 };
+    const det = Math.abs(m[0] * m[3] - m[1] * m[2]);
+    const scale = Math.sqrt(det) || 1;
+    const radius = Math.max(0.5, (g.radius ?? Math.max(bb.w, bb.h) / 2 / scale) * scale);
+    return { id, def: `<radialGradient id="${id}" gradientUnits="userSpaceOnUse" cx="${center.x.toFixed(2)}" cy="${center.y.toFixed(2)}" r="${radius.toFixed(2)}">${stops}</radialGradient>` };
+  }
+  const from = g.from ? mapPt(g.from) : { x: bb.x, y: bb.y };
+  const to = g.to ? mapPt(g.to) : { x: bb.x + bb.w, y: bb.y + bb.h };
+  return { id, def: `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${from.x.toFixed(2)}" y1="${from.y.toFixed(2)}" x2="${to.x.toFixed(2)}" y2="${to.y.toFixed(2)}">${stops}</linearGradient>` };
+}
+
+function blurDefFor(node: FrameNode, seq: number): { id: string; def: string } | null {
+  const blur = node.filter?.blur;
+  if (blur === undefined || blur <= 0) return null;
+  const id = `blur-${node.id.replace(/[^A-Za-z0-9_-]/g, "-")}-${seq}`;
+  // CSS blur(Npx) ≈ 2*stdDeviation per spec.
+  return { id, def: `<filter id="${id}" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="${(blur / 2).toFixed(2)}"/></filter>` };
+}
 
 function esc(s: string): string { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
 function ptsAttr(pts: Array<{ x: number; y: number }>): string { return pts.map((p) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(" "); }
@@ -153,16 +192,24 @@ export function renderFrameToSvg(fs: FrameState): string {
     parts.push(`<rect x="0" y="0" width="${fs.width}" height="${fs.height}" fill="${esc(colorToCss(fs.background.color))}"/>`);
   }
   parts.push(`<g transform="${viewTransform}">`);
+  const defs: string[] = [];
+  let defSeq = 0;
   for (const node of fs.nodes) {
     if (!node.visible) continue;
     if (node.type === "shape" || node.type === "sprite") {
       const shape = node.shape;
       if (shape?.pointsWorld.length) {
         const pts = ptsAttr(shape.pointsWorld);
-        const fill = shape.fill ? colorToCss(shape.fill, node.opacity) : "none";
+        const grad = gradientDefFor(node, defSeq++);
+        if (grad) defs.push(grad.def);
+        const fill = grad ? `url(#${grad.id})` : shape.fill ? colorToCss(shape.fill, node.opacity) : "none";
         const stroke = shape.stroke ? colorToCss(shape.stroke, node.opacity) : (shape.fill && (shape.kind === "polyline" || shape.kind === "line") ? colorToCss(shape.fill, node.opacity) : "none");
         const tag = shape.kind === "polyline" ? "polyline" : shape.kind === "line" ? "polyline" : "polygon";
-        parts.push(`<${tag} points="${pts}" fill="${esc(fill)}" stroke="${esc(stroke)}" stroke-width="${shape.strokeWidth ?? 3}" stroke-linejoin="round" stroke-linecap="round" opacity="${node.opacity}"/>`);
+        const blur = blurDefFor(node, defSeq++);
+        if (blur) defs.push(blur.def);
+        const blend = node.blendMode ? SVG_BLEND_MODES[node.blendMode] : undefined;
+        const extra = `${blend ? ` style="mix-blend-mode:${blend}"` : ""}${blur ? ` filter="url(#${blur.id})"` : ""}`;
+        parts.push(`<${tag} points="${pts}" fill="${esc(fill)}" stroke="${esc(stroke)}" stroke-width="${shape.strokeWidth ?? 3}" stroke-linejoin="round" stroke-linecap="round" opacity="${node.opacity}"${extra}/>`);
       } else if (node.type === "sprite") {
         parts.push(`<rect x="${node.bbox.x}" y="${node.bbox.y}" width="${node.bbox.w}" height="${node.bbox.h}" fill="${esc(colorToCss(node.fill ?? "#888888"))}" opacity="${node.opacity}"/>`);
       }
@@ -174,6 +221,7 @@ export function renderFrameToSvg(fs: FrameState): string {
       parts.push(characterSvg(node, fs));
     }
   }
+  if (defs.length) parts.push(`<defs>${defs.join("")}</defs>`);
   parts.push(`</g>`);
   for (const node of fs.nodes) {
     if (node.type !== "text" || !node.screenSpace || !node.visible || !node.text) continue;
