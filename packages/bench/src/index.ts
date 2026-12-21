@@ -3,6 +3,7 @@ import { cubicBezier, EASINGS, type SceneDocument } from "@animatic/core";
 import { fft as coreFft } from "@animatic/lipsync";
 import { solveTwoBoneIK, buildHumanoid } from "@animatic/rig";
 import { microPerformanceTracks, scoreActing } from "@animatic/acting";
+import { planShots } from "@animatic/cinematic";
 import { stepSpringChain, initSpringChain } from "@animatic/core";
 import { parseScene, renderFrame, SceneBuilder, scalarTrack, projectMatrix25D, type Mat3 } from "@animatic/core";
 import { applyPostFx, renderFrameToCanvas, canvasToRaw } from "@animatic/render";
@@ -225,6 +226,25 @@ export function microBenchmarks(scale = 1): BenchResult[] {
     let sink = 0;
     const r = timeIt(() => { sink += scoreActing(scene, { characterId: "hero", emotion: "proud" }).score; }, iters);
     out.push({ name: "actingScore16", kind: "micro", ...r, detail: `${iters} scorings 6s scene sink=${sink}` });
+  }
+  // Shot grammar (v4 P6): plan a 12s two-character dialogue scene.
+  {
+    const spec = {
+      width: 1280, height: 720, duration: 12, fps: 30,
+      subjects: [
+        { id: "hero", x: 420, y: 640, height: 340 },
+        { id: "side", x: 860, y: 640, height: 340 },
+      ],
+      lines: [
+        { id: "l1", character: "hero", start: 0.5, end: 3.5 },
+        { id: "l2", character: "side", start: 4, end: 5.2 },
+        { id: "l3", character: "hero", start: 6, end: 10.5 },
+      ],
+    };
+    const iters = Math.max(20, Math.round(400 * s));
+    let sink = 0;
+    const r = timeIt(() => { sink += planShots(spec).shots.length; }, iters);
+    out.push({ name: "cinematicPlan", kind: "micro", ...r, detail: `${iters} plans 12s scene sink=${sink}` });
   }
   return out;
 }

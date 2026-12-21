@@ -284,6 +284,8 @@ importers:
 
   packages/character: {}
 
+  packages/cinematic: {}
+
   packages/collab: {}
 
   packages/core: {}

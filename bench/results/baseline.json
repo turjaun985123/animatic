@@ -9,121 +9,128 @@
     {
       "name": "fft1024",
       "kind": "micro",
-      "opsPerSec": 42043.59980160468,
-      "msPerOp": 0.02378483299999999,
+      "opsPerSec": 39635.70035093453,
+      "msPerOp": 0.025229779999999976,
       "detail": "sink=40524.67"
     },
     {
       "name": "easingEval",
       "kind": "micro",
-      "opsPerSec": 32831379.838873565,
-      "msPerOp": 0.000030458664999999883,
+      "opsPerSec": 23484564.5351138,
+      "msPerOp": 0.000042581159999999724,
       "detail": "sink=383381.51"
     },
     {
       "name": "ikTwoBone",
       "kind": "micro",
-      "opsPerSec": 726512.0031588741,
-      "msPerOp": 0.0013764397500000002,
+      "opsPerSec": 783443.6115089589,
+      "msPerOp": 0.0012764160500000003,
       "detail": "sink=454670.02"
     },
     {
       "name": "springStep",
       "kind": "micro",
-      "opsPerSec": 1857458.9701244417,
-      "msPerOp": 0.0005383699000000008,
+      "opsPerSec": 1929719.4255495467,
+      "msPerOp": 0.000518210049999999,
       "detail": "sink=1073964.28"
     },
     {
       "name": "renderFrameEval",
       "kind": "micro",
-      "opsPerSec": 29469.75077431758,
-      "msPerOp": 0.03393310000000014,
+      "opsPerSec": 27200.4112702184,
+      "msPerOp": 0.03676415000000001,
       "detail": "nodes=240"
     },
     {
       "name": "skiaDraw640",
       "kind": "micro",
-      "opsPerSec": 242.81646508664272,
-      "msPerOp": 4.118336866666666,
+      "opsPerSec": 309.80167900944093,
+      "msPerOp": 3.227871466666666,
       "detail": "30 frames"
     },
     {
       "name": "skiaDrawStudioChar",
       "kind": "micro",
-      "opsPerSec": 495.94518686832765,
-      "msPerOp": 2.01635186,
+      "opsPerSec": 482.1160404712117,
+      "msPerOp": 2.07418944,
       "detail": "50 frames 640x360 studio look"
     },
     {
       "name": "skiaDrawLookV3",
       "kind": "micro",
-      "opsPerSec": 546.411286780822,
-      "msPerOp": 1.8301232499999998,
+      "opsPerSec": 688.9581170590924,
+      "msPerOp": 1.45146704166667,
       "detail": "24 frames 320x180 v3 look+light+lens"
     },
     {
       "name": "postfxStackV3",
       "kind": "micro",
-      "opsPerSec": 148.59244092236204,
-      "msPerOp": 6.729817437499996,
+      "opsPerSec": 151.16719640848657,
+      "msPerOp": 6.615191812500001,
       "detail": "16 frames 480x270 bloom+posterize"
     },
     {
       "name": "craftTextureComposite",
       "kind": "micro",
-      "opsPerSec": 191.38654106446435,
-      "msPerOp": 5.225027812500002,
+      "opsPerSec": 192.20615801861703,
+      "msPerOp": 5.202746937499995,
       "detail": "16 frames 480x270 paper overlay sink=0"
     },
     {
       "name": "skiaDrawCraft",
       "kind": "micro",
-      "opsPerSec": 225.513168463738,
-      "msPerOp": 4.434330849999998,
+      "opsPerSec": 232.71005861419513,
+      "msPerOp": 4.297192849999999,
       "detail": "20 frames 320x180 paper+line polish"
     },
     {
       "name": "overlapPolish",
       "kind": "micro",
-      "opsPerSec": 8153.439579445555,
-      "msPerOp": 0.12264762500000045,
+      "opsPerSec": 8152.2265259183905,
+      "msPerOp": 0.12266587500000128,
       "detail": "80 scenes 3 rotation tracks sink=23680"
     },
     {
       "name": "projectMatrix25D",
       "kind": "micro",
-      "opsPerSec": 2845885.0103560626,
-      "msPerOp": 0.00035138454166666594,
+      "opsPerSec": 2900379.925600416,
+      "msPerOp": 0.0003447824166666673,
       "detail": "8 depth layers/op sink=275210593"
     },
     {
       "name": "scene25dEval",
       "kind": "micro",
-      "opsPerSec": 20967.781954637958,
-      "msPerOp": 0.047692216666665864,
+      "opsPerSec": 20974.48506328274,
+      "msPerOp": 0.04767697499999978,
       "detail": "nodes=720 depth+yaw+pitch"
     },
     {
       "name": "skiaDrawPartKit",
       "kind": "micro",
-      "opsPerSec": 571.5966273695515,
-      "msPerOp": 1.7494854799999984,
+      "opsPerSec": 522.1241275136141,
+      "msPerOp": 1.9152533799999991,
       "detail": "50 frames 640x360 part-kit character"
     },
     {
       "name": "microPerformanceGen",
       "kind": "micro",
-      "opsPerSec": 4974.298421841621,
-      "msPerOp": 0.20103337500000104,
+      "opsPerSec": 4931.942887114953,
+      "msPerOp": 0.20275985000000105,
       "detail": "120 generations 6s@30fps sink=2400"
     },
     {
       "name": "actingScore16",
       "kind": "micro",
-      "opsPerSec": 22.93973481620672,
-      "msPerOp": 43.592483000000016,
+      "opsPerSec": 21.439769956413905,
+      "msPerOp": 46.64229150000002,
       "detail": "6 scorings 6s scene sink=486"
+    },
+    {
+      "name": "cinematicPlan",
+      "kind": "micro",
+      "opsPerSec": 69941.16025040841,
+      "msPerOp": 0.014297732500000392,
+      "detail": "400 plans 12s scene sink=2400"
     },
     {
       "name": "macroRender640",
@@ -131,10 +138,10 @@
       "frames": 60,
       "width": 640,
       "height": 360,
-      "opsPerSec": 954.6662415219686,
-      "msPerOp": 1.0474864999999984,
+      "opsPerSec": 980.8825340197857,
+      "msPerOp": 1.0194900666666664,
       "detail": "60 frames @640x360 (raster only, no encode)"
     }
   ],
-  "rssMB": 305
+  "rssMB": 295
 }

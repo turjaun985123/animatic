@@ -15,11 +15,11 @@ async function expectValidMp4(path: string): Promise<number> {
   return size;
 }
 
-describe("docs/QUICKSTART_AGENT.md recipe through the full 92-tool executor", () => {
+describe("docs/QUICKSTART_AGENT.md recipe through the full 93-tool executor", () => {
   it("Recipe A — vertical Short produces a valid MP4 and zero lint errors", async () => {
     const work = await tmpWork();
     const exec = createFullExecutor(work);
-    expect(exec.tools.size).toBe(92);
+    expect(exec.tools.size).toBe(93);
 
     const caps = await exec.execute("list_capabilities", {});
     expect(caps.ok).toBe(true);

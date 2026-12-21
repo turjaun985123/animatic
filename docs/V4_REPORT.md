@@ -15,7 +15,7 @@ cut are listed explicitly as DEFERRED/FAIL rather than omitted.
 | PK | Part-Kit Character Studio + 2.5D depth engine (extension port) | **PASS (engine integration)** | `docs/PARTKIT_AND_2_5D.md`, `packages/character/src/part*.ts`, `packages/core/src/depth25d.ts`, `packages/render/src/partKitDraw.ts`, `packages/templates/src/scene25d.ts`, `tests/partkit25d.test.ts`, 90 tools; procedural 2.5D / SVG limits below |
 | P4 | Acting v2 (16 metrics + micro-performance) | **PASS (core scope)** | `packages/acting/src/micro.ts`, `packages/acting/src/critic.ts`, `tests/acting.test.ts`, 91 tools; lip-sync/perf/eval diagnostics below |
 | P5 | Closure + voice adapters | **PASS (core scope)** | `packages/lipsync/src/voices.ts`, `packages/lipsync/src/coarticulation.ts` (MBP 150 ms), `tests/kokoro.test.ts`, 92 tools; closure 0.78 → 0.912 synthetic-corpus, still below 0.95 on natural speech |
-| P6 | Shot grammar + animatic gate | NOT STARTED | — |
+| P6 | Shot grammar + animatic gate | **PASS (core scope)** | `packages/cinematic`, `packages/agent/src/toolsCinematic.ts`, `tests/cinematic.test.ts`, 93 tools |
 | P7 | (capacity phase) | DEFERRED | — |
 | P8 | (capacity phase) | DEFERRED | — |
 | P9 | Dailies / studio orchestration | NOT STARTED | — |
@@ -484,7 +484,49 @@ and HTTP adapters are untested against live services (no keys/network in CI —
 unit-tested via availability/factory logic only); the 0.95 closure target
 remains unmet at perceptually balanced settings.
 
-## Known issues carried into P6
+## Phase 6 — Shot grammar + animatic gate
+
+Delivered:
+
+- **New package `@animatic/cinematic`** (`packages/cinematic/src/shots.ts`):
+  deterministic `planShots(spec)` — cuts at dialogue boundaries/beats,
+  sub-`minShotSec` segments coalesced into neighbours (insert beats exempt),
+  speaker `medium`, long-take (≥3.2 s) push-in to `close-up` at 55%, short
+  answer-after-other-speaker as `close-up` reaction, line-free `wide` /
+  `two-shot`, explicit `insert` beats. Camera framing from subject heights
+  (per-kind frame-height fractions, clamped zoom/centre) emitted as
+  `camera.x/y/zoom` tracks with one-frame hard cuts at boundaries, plus
+  `shot-N-<kind>` markers.
+- **Animatic gate `evaluateAnimaticGate`**: SG001 dialogue coverage
+  (interval-based — a line may span a medium→close-up push-in), SG002 minimum
+  shot durations, SG003 tiling, SG004 wrong-focal framing warnings, SG005
+  camera bounds, SG006 over-long holds. `pass` = no errors.
+- **Tool (93 total):** `plan_shots` (`toolsCinematic.ts`, registered in
+  `registerAllTools`) derives subjects/lines from the current scene, dry-runs
+  by default, and with `apply:true` appends camera tracks + markers only when
+  the gate passes (undoable snapshot; `NO_SUBJECTS` structured failure on
+  character-less scenes).
+- **Bench:** `cinematicPlan` (12 s two-character scene: 69,941 ops/s /
+  0.014 ms); baseline refreshed.
+- **Tests:** tiling invariant, speaker framing, long-take split, reaction
+  close-up, one-frame cut keys, determinism, gate pass on planned shots,
+  SG001 failure on tampered framing, SG003 on gappy timelines, tool
+  dry-run/apply/`NO_SUBJECTS`. Two grammar bugs were caught by the gate during
+  development and fixed (leading short segment coalescing; single-shot
+  coverage semantics). Gate: `pnpm typecheck`/`pnpm lint` clean;
+  `pnpm test:coverage` **38 files / 330 tests passed**, coverage
+  **81.12% statements / 65.83% branches / 81.06% functions / 84.63% lines**
+  (thresholds unchanged); schema regenerated at 93 tools.
+
+Honest limitations for P6: the grammar is a deterministic heuristic over
+ground-point subject specs (no per-frame subject tracking, no 180°-line
+crossing simulation with animated subjects, no lens/focal modelling beyond
+zoom); `over-shoulder` exists as a kind/camera rule but the planner does not
+auto-select it (insert/wide beats can force framing via beats in the library
+API); gate checks are structural, not aesthetic — a passing plan can still be
+a dull edit.
+
+## Known issues carried into P9
 
 - Post-FX stack still dominates base frame time (67.9 ms of 185.5 ms in the
   P4 re-profile; postfx incl. grade 100.9 ms = 54%); the ≥3.5× realtime

@@ -5772,3 +5772,26 @@ Type: union
   }
 }
 ```
+
+### `plan_shots`
+
+| Field | Type | Required |
+|---|---|---|
+| minShotSec | number | no |
+| apply | boolean | no |
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "minShotSec": {
+      "type": "number",
+      "minimum": 0.2,
+      "maximum": 10
+    },
+    "apply": {
+      "type": "boolean"
+    }
+  }
+}
+```

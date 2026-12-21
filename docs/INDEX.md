@@ -10,7 +10,7 @@ versions. Do not edit them. Generated files are marked **(generated)**.
 | [AGENTS.md](../AGENTS.md) | Rules and golden loop for AI agents (repo root) |
 | [llms.txt](../llms.txt) | Short machine-readable index (repo root) |
 | [QUICKSTART_AGENT.md](QUICKSTART_AGENT.md) | Tested brief-to-MP4 recipe + 3 variations |
-| [tools.json](tools.json) **(generated)** | All 92 tools with typed inputs; same as `animatic tools --json` |
+| [tools.json](tools.json) **(generated)** | All 93 tools with typed inputs; same as `animatic tools --json` |
 | [AGENT_GUIDE.md](AGENT_GUIDE.md) | Tool cheatsheet and full agent workflow |
 | [CAPABILITIES.md](CAPABILITIES.md) **(generated)** | Tool list, actions, presets, skills |
 | [SCHEMA.md](SCHEMA.md) **(generated)** | Scene schema + input schema per tool |

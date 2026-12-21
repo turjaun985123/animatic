@@ -6,7 +6,7 @@
   `docs/INDEX.md` (current vs historical docs) and
   `docs/QUICKSTART_AGENT.md` (tested recipe to MP4 + 3 variations). Added
   `animatic tools --json`, `buildToolCatalog` and generated `docs/tools.json`
-  (92 tools, typed inputs, required flags) from the same executor; CI drift
+  (93 tools, typed inputs, required flags) from the same executor; CI drift
   guard now covers `tools.json`. New `tests/quickstart-agent.test.ts` runs the
   recipe and variations through `createFullExecutor`, asserts zero lint errors
   and a valid MP4, and checks `tools.json` matches the live tool surface.
@@ -85,6 +85,14 @@
   local-command, http, elevenlabs with env-based availability (secrets never
   returned); `add_dialogue` engine accepts registered adapters (92 tools with
   new `list_voices` discovery tool).
+- Phase 6 (shot grammar + animatic gate): new `@animatic/cinematic` package —
+  deterministic `planShots` (cuts at dialogue/beats, min-shot coalescing,
+  speaker medium, long-take push-in to close-up, reaction close-ups,
+  wide/two-shot/insert), camera tracks with one-frame cuts + shot markers,
+  and `evaluateAnimaticGate` (SG001–SG006: coverage, durations, tiling,
+  framing, bounds). New tool `plan_shots` (93 tools): dry-run gate report,
+  `apply:true` appends tracks/markers only when the gate passes. Bench case
+  `cinematicPlan`; baseline refreshed.
 - Phase 3 (craft polish): new `@animatic/craft` package with deterministic
   procedural textures (`paper`, `canvas`, `halftone`, `watercolor`, `grunge`,
   `scanlines`), line polish (`weight`, `taper`, `roughness`, `ink`) and

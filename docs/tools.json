@@ -1,5 +1,5 @@
 {
-  "count": 92,
+  "count": 93,
   "tools": [
     {
       "name": "create_project",
@@ -2349,6 +2349,20 @@
           "required": false
         },
         "replace": {
+          "type": "boolean",
+          "required": false
+        }
+      }
+    },
+    {
+      "name": "plan_shots",
+      "description": "Plan cinematic shots (wide/two-shot/medium/close-up/insert) from the current scene's characters and dialogue, run the animatic gate (dialogue coverage, shot tiling/durations, framing, camera bounds), and optionally apply camera tracks + cut markers. Dry-run unless apply:true; applies only when the gate passes.",
+      "inputs": {
+        "minShotSec": {
+          "type": "number",
+          "required": false
+        },
+        "apply": {
           "type": "boolean",
           "required": false
         }

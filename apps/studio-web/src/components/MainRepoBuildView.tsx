@@ -273,9 +273,9 @@ const { scene } = await buildScene25D({
           <div className="flex flex-wrap gap-2 mt-4 relative">
             {[
               'tsc --noEmit: 0 errors',
-              '92 tools on createFullExecutor',
+              '93 tools on createFullExecutor',
               '16/16 Part-Kit tests pass',
-              '324 tests across 37 files pass',
+              '330 tests across 38 files pass',
               'Legacy hashes unchanged (verified)',
               '12 templates · 8 hand poses · 12 angles',
             ].map((b) => (
@@ -646,7 +646,7 @@ npx tsx tools/renderPartKitShowcase.ts          # re-render PNG sheets + MP4 via
 
             {/* 7 New Agent Tools */}
             <div className="p-4 rounded-xl bg-[#121a1e] border border-[#223238] space-y-3">
-              <h3 className="text-[13.5px] font-semibold text-[#e6eff0]">7 New Unified Agent Tools (92 tools total on main repo)</h3>
+              <h3 className="text-[13.5px] font-semibold text-[#e6eff0]">7 New Unified Agent Tools (93 tools total on main repo)</h3>
               <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
                 {NEW_REPO_TOOLS_UI.map((t) => (
                   <div key={t.name} className="p-2.5 rounded-lg bg-[#0d1417] border border-[#1f2e34]">

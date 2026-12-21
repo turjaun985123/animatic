@@ -20,7 +20,8 @@ of `(scene, t)`. Time is an input, never a side effect.
 | `craft` | deterministic procedural textures, line polish (weight/taper/roughness/ink) and scene-level rotation overlap/follow-through resampling |
 | `assets` | built-in characters (incl. Bangladeshi presets), mouth art sets, props, backgrounds, style packs, SVG/Lottie importers |
 | `autorig` | raster/flat-SVG auto-rigging, Rig Doctor (RD001–RD013), character sheets, rig DNA format |
-| `acting` | face v3 (25 AUs, 16 emotions, VAD blends), blink model, hand grips, 8-metric acting critic + transactional repair |
+| `acting` | face v3 (25 AUs, 16 emotions, VAD blends), blink model, hand grips, 16-metric acting critic + transactional repair, micro-performance |
+| `cinematic` | shot grammar planner (wide/two-shot/medium/close-up/insert from dialogue+beats) + animatic gate (coverage/tiling/framing) |
 | `templates` | 13 templates (12 spec + `bangladesh-starter`), 2.5D scene studio (`buildScene25D`: 4 multiplane backdrops, cast, dialogue, angle shots), 4 presets, typed slot validation (`TemplateFillError`), captions, duration auto-fit, golden hashes |
 | `studio` | transaction-log editing server, panels API, offline single-file preview UI |
 | `brand` | brand kit schema + lint (BR001–BR006) + series registry |
@@ -40,7 +41,7 @@ generated schema/capabilities docs — goes through one place:
 `packages/agent/src/executor.ts` (`createFullExecutor` / `registerAllTools`).
 It registers the base tools, planner tools, v2 tools, audio tools, the 12
 v3 pipeline tools (`packages/agent/src/toolsPipeline.ts`) and the v4 studio
-grade/character/look/craft/Part-Kit/2.5D tools, exposing 92 tools total.
+grade/character/look/craft/Part-Kit/2.5D tools, exposing 93 tools total.
 `registerV2Tools(createExecutor(...))` remains at 56 tools for existing v2
 callers.
 
@@ -49,7 +50,7 @@ callers.
 ```mermaid
 flowchart LR
   Brief["Text brief / tool calls"] --> Planner["agent/planner.ts<br/>LLMClient + local planner"]
-  Planner --> Exec["agent/executor.ts<br/>createFullExecutor (92 tools)"]
+  Planner --> Exec["agent/executor.ts<br/>createFullExecutor (93 tools)"]
   Exec --> Tools["agent/tools.ts<br/>zod-validated tool API"]
   Exec --> Pipe["agent/toolsPipeline.ts<br/>v3 craft + pipeline tools"]
   Exec --> PartStudio["agent/toolsPartStudio.ts<br/>Part-Kit + 2.5D studio tools"]

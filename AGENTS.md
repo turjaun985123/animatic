@@ -3,7 +3,7 @@
 Animatic turns a text brief into a finished MP4 through schema-validated tool
 calls. Everything is local code. External dependencies are `ffmpeg` and the
 Kokoro voice engine (local python venv, see "Voice (Kokoro)" below).
-The single tool surface is `createFullExecutor` (92 tools, shared by CLI, HTTP
+The single tool surface is `createFullExecutor` (93 tools, shared by CLI, HTTP
 API, MCP server and planner).
 
 ## The golden loop
@@ -13,6 +13,8 @@ API, MCP server and planner).
 3. Check: `lint_scene` — fix errors from `suggestedPatch` or the `hint`.
 4. Perceive (no vision needed): `describe_frame {t}` and `describe_timeline`.
 5. Grade: `score_studio_grade` — read the subscores and suggestions.
+   For shot coverage, `plan_shots` plans cuts from the dialogue and runs the
+   animatic gate (apply only when it passes).
 6. Finish: `render_final`. Never render final with lint errors.
 
 ## Start here (in this order)
