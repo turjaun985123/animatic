@@ -6,6 +6,7 @@ import { EXPRESSIONS } from "./expression.js";
 import { POSES } from "./body.js";
 import { ACTIONS } from "./timeline.js";
 import { exportMp4 } from "./export.js";
+import { SETS } from "./backdrop.js";
 
 export const drawCharacterTool = {
   name: "draw_character",
@@ -41,13 +42,13 @@ export function runDrawCharacter(input = {}) {
 
 export const animateTool = {
   name: "animate_scene",
-  description: `Render an MP4 from a scene. Each character has id, x (pixels), optional spec and size, and actions: {type, at, duration} with type ${ACTIONS.join("/")}. walk needs "to" (x), say needs "text", face needs "face" (${Object.keys(EXPRESSIONS).join("/")}), pose needs "pose" (${Object.keys(POSES).join("/")}), turn needs "yaw".`,
+  description: `Render an MP4 from a scene. Each character has id, x (pixels), optional spec and size, and actions: {type, at, duration} with type ${ACTIONS.join("/")}. walk needs "to" (x), say needs "text", face needs "face" (${Object.keys(EXPRESSIONS).join("/")}), pose needs "pose" (${Object.keys(POSES).join("/")}), turn needs "yaw". set picks a layered background. camera: list of {at, duration, x, y, zoom 1-4}; x,y is the point to centre on.`,
   input_schema: {
     type: "object",
     required: ["duration", "characters"],
     properties: {
       width: { type: "integer" }, height: { type: "integer" }, fps: { type: "integer" }, duration: { type: "number" },
-      background: { type: "string" }, ground: { type: "string" }, characters: { type: "array", items: { type: "object" } },
+      background: { type: "string" }, ground: { type: "string" }, set: { enum: SETS }, camera: { type: "array", items: { type: "object" } }, characters: { type: "array", items: { type: "object" } },
     },
   },
 };

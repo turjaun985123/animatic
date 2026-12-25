@@ -6,6 +6,7 @@
 import { characterGroup, svgDocument, createCharacter } from "./index.js";
 import { expression, blend } from "./expression.js";
 import { poseAngles } from "./body.js";
+import { backdrop, SETS } from "./backdrop.js";
 import { LIMITS, n, path, INK } from "./draw.js";
 
 export const ACTIONS = ["walk", "say", "face", "pose", "turn", "jump"];
@@ -15,13 +16,24 @@ const smooth = (u) => { const k = clamp(u); return k * k * (3 - 2 * k); };
 const num = (v) => typeof v === "number" && Number.isFinite(v);
 
 export function createScene(input = {}) {
-  const { width = 1280, height = 720, fps = 30, duration, background = "#cfe9ff", ground = "#9fd18b", characters = [] } = input;
+  const { width = 1280, height = 720, fps = 30, duration, background = "#cfe9ff", ground = "#9fd18b", set = "plain", camera = [], characters = [] } = input;
   const errors = [];
   for (const [k, v] of Object.entries({ width, height, fps, duration })) if (!num(v) || v <= 0) errors.push(`${k} must be a positive number`);
   if (width % 2 || height % 2) errors.push("width and height must be even (needed for MP4)");
   if (duration > 600) errors.push("duration must be 600 seconds or less");
   for (const [k, v] of Object.entries({ background, ground })) if (!/^#[0-9a-f]{6}$/i.test(v)) errors.push(`${k} must be #rrggbb`);
   if (!Array.isArray(characters) || characters.length === 0) errors.push("characters must be a non-empty list");
+  if (!SETS.includes(set)) errors.push(`set must be one of: ${SETS.join(", ")}`);
+  if (!Array.isArray(camera)) errors.push("camera must be a list");
+  let cameraBusy = 0;
+  for (const m of Array.isArray(camera) ? [...camera].sort((p, q) => p.at - q.at) : []) {
+    const where = `camera move at ${m.at}`;
+    if (!num(m.at) || m.at < 0 || !num(m.duration) || m.duration <= 0) errors.push(`${where}: needs at >= 0 and duration > 0`);
+    for (const k of ["x", "y"]) if (m[k] !== undefined && !num(m[k])) errors.push(`${where}: ${k} must be a number`);
+    if (m.zoom !== undefined && !(num(m.zoom) && m.zoom >= 1 && m.zoom <= 4)) errors.push(`${where}: zoom must be 1 to 4`);
+    if (m.at < cameraBusy - 1e-9) errors.push(`${where}: overlaps another camera move`);
+    cameraBusy = m.at + m.duration;
+  }
   const ids = new Set();
   for (const ch of Array.isArray(characters) ? characters : []) {
     if (typeof ch.id !== "string" || !/^[\w-]+$/.test(ch.id) || ids.has(ch.id)) errors.push("each character needs a unique id (letters, digits, - or _)");
@@ -43,7 +55,7 @@ export function createScene(input = {}) {
     }
   }
   if (errors.length) throw new Error(`Invalid scene: ${errors.join("; ")}`);
-  return { width, height, fps, duration, background, ground, characters };
+  return { width, height, fps, duration, background, ground, set, camera, characters };
 }
 
 /** How strongly a held action applies: eases in and out. */
@@ -123,14 +135,35 @@ function bubble(text, x, bottom, width) {
     `<rect x="${n(cx - w / 2)}" y="${n(top)}" width="${n(w)}" height="${n(h)}" rx="20" fill="#ffffff" stroke="${INK}" stroke-width="3"/>` +
     lines.map((l, i) => `<text x="${n(cx)}" y="${n(top + 36 + i * 32)}" font-family="sans-serif" font-size="24" text-anchor="middle" fill="${INK}">${escape(l)}</text>`).join("");
 }
+/** Camera centre and zoom at time t. Each move starts where the last one ended. */
+export function cameraAt(scene, t) {
+  let cam = { x: scene.width / 2, y: scene.height / 2, zoom: 1 };
+  for (const m of [...(scene.camera ?? [])].sort((a, b) => a.at - b.at)) {
+    if (t < m.at) break;
+    const u = smooth((t - m.at) / m.duration);
+    cam = Object.fromEntries(Object.entries(cam).map(([k, v]) => [k, v + ((m[k] ?? v) - v) * u]));
+  }
+  return cam;
+}
 export function renderScene(scene, t) {
   const groundY = scene.height * 0.82;
-  let out = `<rect y="${n(groundY)}" width="${scene.width}" height="${n(scene.height - groundY)}" fill="${scene.ground}"/>`, bubbles = "";
+  const { width: W, height: H } = scene, cam = cameraAt(scene, t);
+  // nearer layers move and scale more than far ones, which gives the depth
+  const view = (depth) => {
+    const zoom = 1 + (cam.zoom - 1) * depth;
+    const cx = W / 2 + (cam.x - W / 2) * depth, cy = H / 2 + (cam.y - H / 2) * depth;
+    return { zoom, tx: W / 2 - cx * zoom, ty: H / 2 - cy * zoom };
+  };
+  const layer = (depth, svg) => { const v = view(depth); return `<g transform="translate(${n(v.tx)} ${n(v.ty)}) scale(${n(v.zoom * 1000) / 1000})">${svg}</g>`; };
+  const layers = backdrop(scene.set, W, H, groundY) ?? [{ depth: 1, svg: `<rect x="${-W}" y="${n(groundY)}" width="${W * 3}" height="${H * 2}" fill="${scene.ground}"/>` }];
+  let out = layers.map((l) => layer(l.depth, l.svg)).join(""), cast = "", bubbles = "";
+  const main = view(1);
   for (const ch of scene.characters) {
     const s = stateAt(ch, t), size = ch.size ?? 60, y = ch.y ?? groundY + size * 0.4;
-    out += characterGroup(ch.spec ?? {}, { x: s.x, y: y - s.lift, size, yaw: s.yaw, tilt: s.tilt, pose: s.arms, face: s.face, step: s.step, sway: s.sway, id: ch.id });
+    cast += characterGroup(ch.spec ?? {}, { x: s.x, y: y - s.lift, size, yaw: s.yaw, tilt: s.tilt, pose: s.arms, face: s.face, step: s.step, sway: s.sway, id: ch.id });
     const tall = (ch.spec?.build === "tall" ? 5.6 : 4.3) * size;
-    if (s.speech !== null) bubbles += bubble(s.speech, s.x, y - tall - size * 0.6, scene.width);
+    // bubbles stay in screen space so their text is always readable
+    if (s.speech !== null) bubbles += bubble(s.speech, s.x * main.zoom + main.tx, (y - tall - size * 0.6) * main.zoom + main.ty, W);
   }
-  return svgDocument(scene.width, scene.height, out + bubbles, scene.background);
+  return svgDocument(W, H, out + layer(1, cast) + bubbles, scene.background);
 }
