@@ -16,6 +16,11 @@ export const CHARACTER_PRESETS: CharacterPreset[] = [
   { kind: "humanoid", label: "Humanoid", description: "Simple clothed humanoid with skin/hair/shirt/pants colors" },
 ];
 function build(kind: CharacterDef["kind"], opts: CharacterOptions): CharacterDef {
+  if (!CHARACTER_PRESETS.some((p) => p.kind === kind)) throw new Error(`Unknown character kind "${kind}"`);
+  for (const key of ["height", "headScale", "torsoScale", "legScale", "armScale", "shoulderScale", "lineWeight"] as const) {
+    const v = opts[key];
+    if (v !== undefined && !(Number.isFinite(v) && v > 0)) throw new Error(`Character option "${key}" must be a positive number, got ${v}`);
+  }
   const H = opts.height ?? 180;
   const headScale = opts.headScale ?? (kind === "blob" ? 1.35 : 1);
   const legLen = H * 0.46 * (opts.legScale ?? 1);
@@ -68,7 +73,8 @@ function build(kind: CharacterDef["kind"], opts: CharacterOptions): CharacterDef
     params: {
       headR, headLen, legLen, torsoLen, thigh, shin, upperArm, forearm, shoulderHalf, hipHalf,
       limbWidth, torsoWidth: H * (kind === "blob" ? 0.30 : 0.20),
-      limits: { forearm_L: [deg(-150), deg(5)], forearm_R: [deg(-150), deg(5)], shin_L: [deg(-10), deg(150)], shin_R: [deg(-10), deg(150)] },
+      limits: { forearm_L: [deg(-150), deg(150)], forearm_R: [deg(-150), deg(150)], shin_L: [deg(-10), deg(150)], shin_R: [deg(-10), deg(150)] },
+      ...(opts.hairStyle ? { hairStyle: opts.hairStyle } : {}),
       ...opts.proportions,
     },
     colors: { ...defaults, ...Object.fromEntries(Object.entries(opts.colors ?? {}).filter(([, v]) => v !== undefined)) as Record<string, string> },

@@ -23,17 +23,27 @@ export function createRig(def: CharacterDef): Rig {
   return { def, bones, children, roles: { ...def.roles }, rootName };
 }
 export interface SolvedBone { name: string; origin: Vec2; tip: Vec2; rotWorld: number; rotLocal: number; length: number; parent: string | null; matrix: Mat3 }
-export function solveFK(rig: Rig, pose: Pose = {}, rootMat: Mat3 = [1, 0, 0, 1, 0, 0], limits?: Record<string, [number, number]>): Record<string, SolvedBone> {
-  const out: Record<string, SolvedBone> = {};
-  const matrices = new Map<string, Mat3>();
+const orderCache = new WeakMap<BoneDef[], { size: number; ordered: BoneDef[] }>();
+/** Parent-before-child bone order, cached per bone list. */
+function orderBones(rig: Rig): BoneDef[] {
+  const all = rig.def.rig.bones;
+  const hit = orderCache.get(all);
+  if (hit && hit.size === all.length) return hit.ordered;
   const ordered: BoneDef[] = [];
   const done = new Set<string>();
   let progress = true;
-  while (ordered.length < rig.def.rig.bones.length && progress) {
+  while (ordered.length < all.length && progress) {
     progress = false;
-    for (const b of rig.def.rig.bones) if (!done.has(b.name) && (!b.parent || done.has(b.parent))) { done.add(b.name); ordered.push(b); progress = true; }
+    for (const b of all) if (!done.has(b.name) && (!b.parent || done.has(b.parent))) { done.add(b.name); ordered.push(b); progress = true; }
   }
-  for (const b of rig.def.rig.bones) if (!done.has(b.name)) ordered.push(b);
+  for (const b of all) if (!done.has(b.name)) ordered.push(b);
+  orderCache.set(all, { size: all.length, ordered });
+  return ordered;
+}
+export function solveFK(rig: Rig, pose: Pose = {}, rootMat: Mat3 = [1, 0, 0, 1, 0, 0], limits?: Record<string, [number, number]>): Record<string, SolvedBone> {
+  const out: Record<string, SolvedBone> = {};
+  const matrices = new Map<string, Mat3>();
+  const ordered = orderBones(rig);
   for (const bone of ordered) {
     const off = pose[bone.name] ?? {};
     let rot = (bone.rot ?? 0) + (off.rot ?? 0);
@@ -58,10 +68,9 @@ export function roleBone(rig: Rig, role: string): string {
 export function clampAngleLimits(angle: number, limits: readonly [number, number] | undefined): number {
   if (!limits) return angle;
   const [mn, mx] = limits;
-  // choose representation of angle nearest to interval midpoint, then clamp (shortest-arc safe)
-  let a = angle;
-  while (a < mn - Math.PI) a += 2 * Math.PI;
-  while (a > mx + Math.PI) a -= 2 * Math.PI;
+  // pick the turn of the angle nearest the interval midpoint, then clamp
+  const mid = (mn + mx) / 2;
+  const a = mid + wrapAngle(angle - mid);
   return Math.min(mx, Math.max(mn, a));
 }
 export function aimAngle(from: Vec2, to: Vec2): number { return Math.atan2(to.y - from.y, to.x - from.x); }

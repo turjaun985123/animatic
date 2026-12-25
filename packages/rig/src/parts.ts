@@ -5,9 +5,13 @@ export type { Pose };
 export const PART_SLOTS = ["mouth", "eye_L", "eye_R", "brow_L", "brow_R", "hand_L", "hand_R", "outfit"] as const;
 export type PartSlot = (typeof PART_SLOTS)[number];
 export interface PartAssignment { slot: PartSlot; part: string; from: number; to?: number }
-export function slotTrackKeys(slot: PartSlot, assignments: PartAssignment[]): Array<{ t: number; v: string }> {
+export function slotTrackKeys(slot: PartSlot, assignments: PartAssignment[], fallback = "rest"): Array<{ t: number; v: string }> {
   void slot;
-  return assignments.filter((a) => a.slot === slot).map((a) => ({ t: a.from, v: a.part })).sort((x, y) => x.t - y.t);
+  const own = assignments.filter((a) => a.slot === slot);
+  const keys = own.map((a) => ({ t: a.from, v: a.part }));
+  // an assignment with `to` reverts to fallback unless another one starts there
+  for (const a of own) if (a.to !== undefined && !own.some((o) => o.from === a.to)) keys.push({ t: a.to, v: fallback });
+  return keys.sort((x, y) => x.t - y.t);
 }
 /** Build discrete swap tracks for the given part assignments of one character. */
 export function partSwapTracks(characterId: string, assignments: PartAssignment[]): Track[] {

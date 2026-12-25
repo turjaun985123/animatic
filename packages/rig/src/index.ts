@@ -6,3 +6,5 @@ export * from "./parts.js";
 export * from "./characters.js";
 export * from "./hands.js";
 export * from "./skinning.js";
+export * from "./performance.js";
+export * from "./body.js";
