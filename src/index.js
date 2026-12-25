@@ -15,13 +15,13 @@ let serial = 0;
 /** A character as an SVG group with its feet at (x, y). Angles are in degrees. */
 export function characterGroup(spec, opts = {}) {
   const c = createCharacter(spec);
-  const { x = 0, y = 0, size = 60, yaw = 0, pitch = 0, tilt = 0, pose = "stand", face = "neutral", bodyOnly = false, sway = 0, id = `ch${serial++}` } = opts;
+  const { x = 0, y = 0, size = 60, yaw = 0, pitch = 0, tilt = 0, pose = "stand", face = "neutral", bodyOnly = false, sway = 0, step = null, id = `ch${serial++}` } = opts;
   for (const [key, v] of Object.entries({ x, y, size, yaw, pitch, tilt, sway })) if (!Number.isFinite(v)) throw new Error(`${key} must be a number`);
   const clamp = (v, m) => (Math.min(m, Math.max(-m, v)) * Math.PI) / 180;
   const a = clamp(yaw, LIMITS.yaw), b = clamp(pitch, LIMITS.pitch), r = size;
   const ex = typeof face === "string" ? expression(face) : { ...expression(), ...face };
   const p = projector(a, b, r);
-  const body = drawBody(c, r, a, pose);
+  const body = drawBody(c, r, a, pose, step);
   const roll = `rotate(${n(Math.min(LIMITS.tilt, Math.max(-LIMITS.tilt, tilt)))} 0 ${n(r * 0.9)})`;
   const head = bodyOnly ? "" : `<g transform="${roll}">${drawFace(c, ex, p, r, id, a)}${hairFront(c, p, r, a)}</g>`;
   const behind = `<g transform="${roll}">${hairBack(c, r, a, sway)}</g>`;
@@ -30,4 +30,6 @@ export function characterGroup(spec, opts = {}) {
 export function svgDocument(width, height, content, background = "#fdf3ea") {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="100%" height="100%" fill="${background}"/>${content}</svg>`;
 }
-export { drawCharacterTool, runDrawCharacter } from "./agent.js";
+export { drawCharacterTool, runDrawCharacter, animateTool, runAnimate } from "./agent.js";
+export { createScene, renderScene, stateAt, ACTIONS } from "./timeline.js";
+export { exportMp4 } from "./export.js";

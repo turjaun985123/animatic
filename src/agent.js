@@ -4,6 +4,8 @@ import { LIMITS } from "./draw.js";
 import { HAIR_STYLES, PALETTE } from "./spec.js";
 import { EXPRESSIONS } from "./expression.js";
 import { POSES } from "./body.js";
+import { ACTIONS } from "./timeline.js";
+import { exportMp4 } from "./export.js";
 
 export const drawCharacterTool = {
   name: "draw_character",
@@ -32,6 +34,27 @@ export function runDrawCharacter(input = {}) {
     const { character = {}, face, pose, yaw } = input;
     const group = characterGroup(character, { x: 256, y: 480, size: 90, face, pose, yaw, id: "agent" });
     return { ok: true, svg: svgDocument(512, 512, group) };
+  } catch (error) {
+    return { ok: false, error: error.message };
+  }
+}
+
+export const animateTool = {
+  name: "animate_scene",
+  description: `Render an MP4 from a scene. Each character has id, x (pixels), optional spec and size, and actions: {type, at, duration} with type ${ACTIONS.join("/")}. walk needs "to" (x), say needs "text", face needs "face" (${Object.keys(EXPRESSIONS).join("/")}), pose needs "pose" (${Object.keys(POSES).join("/")}), turn needs "yaw".`,
+  input_schema: {
+    type: "object",
+    required: ["duration", "characters"],
+    properties: {
+      width: { type: "integer" }, height: { type: "integer" }, fps: { type: "integer" }, duration: { type: "number" },
+      background: { type: "string" }, ground: { type: "string" }, characters: { type: "array", items: { type: "object" } },
+    },
+  },
+};
+/** The host chooses the output file; the agent only describes the scene. */
+export async function runAnimate(input, file) {
+  try {
+    return { ok: true, ...(await exportMp4(input, file)) };
   } catch (error) {
     return { ok: false, error: error.message };
   }
