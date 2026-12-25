@@ -8,8 +8,14 @@ export const POSES = {
   shrug: { armL: [30, 75], armR: [30, 75] },
   hips: { armL: [48, -100], armR: [48, -100] },
 };
-export function drawBody(c, r, yaw, pose) {
+export function poseAngles(pose) {
+  if (typeof pose !== "string") return pose;
   if (!Object.hasOwn(POSES, pose)) throw new Error(`Unknown pose "${pose}". Use: ${Object.keys(POSES).join(", ")}`);
+  return POSES[pose];
+}
+/** step is null when standing, or the walk cycle phase in radians. */
+export function drawBody(c, r, yaw, pose, step = null) {
+  const angles = poseAngles(pose);
   const tall = c.build === "tall", torso = r * (tall ? 1.45 : 1.05), leg = r * (tall ? 1.7 : 0.9);
   const top = r * 0.98, hip = top + torso, foot = hip + leg;
   const narrow = 1 - Math.abs(Math.sin(yaw)) * 0.18, sh = r * 0.58 * narrow, turn = Math.sin(yaw);
@@ -18,7 +24,7 @@ export function drawBody(c, r, yaw, pose) {
     return path(d, "none", INK, w + r * 0.08) + path(d, "none", color, w);
   };
   const arm = (side) => {
-    const [a, b] = POSES[pose][side < 0 ? "armL" : "armR"].map((v) => (v * Math.PI) / 180);
+    const [a, b] = angles[side < 0 ? "armL" : "armR"].map((v) => (v * Math.PI) / 180);
     const s0 = [side * sh * 0.88, top + r * 0.27], len = torso * 0.46;
     const elbow = [s0[0] + side * Math.sin(a) * len, s0[1] + Math.cos(a) * len];
     const hand = [elbow[0] + side * Math.sin(a + b) * len, elbow[1] + Math.cos(a + b) * len];
@@ -28,8 +34,11 @@ export function drawBody(c, r, yaw, pose) {
   };
   const legs = [-1, 1].map((side) => {
     const x = side * r * 0.25 * narrow;
-    return limb([[x, hip - r * 0.1], [x, foot - r * 0.12]], c.pants, r * 0.33) +
-      ellipse(x + turn * r * 0.18 + side * r * 0.04, foot, r * 0.29, r * 0.16, c.shoes, `stroke="${INK}" stroke-width="${n(r * 0.04)}"`);
+    // front-view walk: feet alternately lift and drift in the walking direction
+    const swing = step === null ? 0 : Math.sin(step + (side > 0 ? Math.PI : 0));
+    const lift = Math.max(0, swing) * r * 0.22, dx = swing * turn * r * 0.45;
+    return limb([[x, hip - r * 0.1], [x + dx, foot - r * 0.12 - lift]], c.pants, r * 0.33) +
+      ellipse(x + dx + turn * r * 0.18 + side * r * 0.04, foot - lift, r * 0.29, r * 0.16, c.shoes, `stroke="${INK}" stroke-width="${n(r * 0.04)}"`);
   }).join("");
   const body = `M ${n(-sh * 0.55)} ${n(top)} C ${n(-sh)} ${n(top)} ${n(-sh)} ${n(top + r * 0.35)} ${n(-sh * 0.93)} ${n(hip)} Q 0 ${n(hip + r * 0.15)} ${n(sh * 0.93)} ${n(hip)} C ${n(sh)} ${n(top + r * 0.35)} ${n(sh)} ${n(top)} ${n(sh * 0.55)} ${n(top)} Z`;
   const neck = limb([[turn * r * 0.08, r * 0.7], [0, top + r * 0.08]], shade(c.skin, 0.12), r * 0.27);

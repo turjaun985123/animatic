@@ -11,7 +11,8 @@ const svg = svgDocument(400, 400, hero);
 - `npm test` runs the tests (no dependencies needed).
 - `npm install && npm run sheet` draws `out/sheet.png`.
 - Agents use `drawCharacterTool` with `runDrawCharacter`.
+- `npm run demo` renders `out/demo.mp4` (needs ffmpeg). Agents use `animateTool` with `runAnimate`.
 
 ## Status
-Done: character design, expressions, 2.5D head turn (±28°), poses, agent tool.
-Not yet: timeline, walking, lip sync, scenes, camera, video export.
+Done: character design, expressions, 2.5D head turn (±28°), poses, timeline (walk, talk, jump, turn), blinking, MP4 export, agent tools.
+Not yet: audio and real lip sync, camera moves, backgrounds and props, side-view walking.
