@@ -4,6 +4,7 @@ import { expression } from "./expression.js";
 import { projector, drawFace } from "./head.js";
 import { hairBack, hairFront } from "./hair.js";
 import { drawBody } from "./body.js";
+import { drawSide } from "./side.js";
 
 export { createCharacter, PALETTE, HAIR_STYLES } from "./spec.js";
 export { expression, blend, EXPRESSIONS } from "./expression.js";
@@ -15,12 +16,16 @@ let serial = 0;
 /** A character as an SVG group with its feet at (x, y). Angles are in degrees. */
 export function characterGroup(spec, opts = {}) {
   const c = createCharacter(spec);
-  const { x = 0, y = 0, size = 60, yaw = 0, pitch = 0, tilt = 0, pose = "stand", face = "neutral", bodyOnly = false, sway = 0, step = null, sit = 0, held = null, id = `ch${serial++}` } = opts;
+  const { x = 0, y = 0, size = 60, yaw = 0, pitch = 0, tilt = 0, pose = "stand", face = "neutral", bodyOnly = false, sway = 0, step = null, sit = 0, held = null, side = 0, id = `ch${serial++}` } = opts;
   for (const [key, v] of Object.entries({ x, y, size, yaw, pitch, tilt, sway })) if (!Number.isFinite(v)) throw new Error(`${key} must be a number`);
   const clamp = (v, m) => (Math.min(m, Math.max(-m, v)) * Math.PI) / 180;
   const a = clamp(yaw, LIMITS.yaw), b = clamp(pitch, LIMITS.pitch), r = size;
   const ex = typeof face === "string" ? expression(face) : { ...expression(), ...face };
   const p = projector(a, b, r);
+  if (side) { // 1 faces right, -1 faces left
+    const view = drawSide(c, ex, r, step ?? 0, sway);
+    return `<g transform="translate(${n(x)} ${n(y - view.foot)})">${ellipse(0, view.foot + r * 0.1, r * 0.95, r * 0.17, "#2b1c3a", 'opacity="0.16"')}<g transform="scale(${side < 0 ? -1 : 1} 1)">${view.svg}</g></g>`;
+  }
   const body = drawBody(c, r, a, pose, step, { sit, held });
   const roll = `rotate(${n(Math.min(LIMITS.tilt, Math.max(-LIMITS.tilt, tilt)))} 0 ${n(r * 0.9)})`;
   const lower = `translate(0 ${n(body.drop)})`;
