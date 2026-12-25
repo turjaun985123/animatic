@@ -68,6 +68,7 @@ export function createScene(input = {}) {
       if (!num(a.at) || a.at < 0 || !num(a.duration) || a.duration <= 0) errors.push(`${where}: needs at >= 0 and duration > 0`);
       for (const f of FIELDS[a.type]) if (a[f] === undefined) errors.push(`${where}: missing "${f}"`);
       if (a.type === "walk" && a.to !== undefined && !num(a.to)) errors.push(`${where}: "to" must be a number`);
+      if (a.view !== undefined && !["side", "front"].includes(a.view)) errors.push(`${where}: "view" must be side or front`);
       if (a.type === "turn" && a.yaw !== undefined && !num(a.yaw)) errors.push(`${where}: "yaw" must be a number`);
       if (a.type === "say" && a.text !== undefined && typeof a.text !== "string") errors.push(`${where}: "text" must be a string`);
       if (a.audio !== undefined && (a.type !== "say" || typeof a.audio !== "string")) errors.push(`${where}: "audio" is a file name, only for say`);
@@ -106,7 +107,7 @@ function talk(a, t) {
 export function stateAt(ch, t, voices) {
   const actions = [...(ch.actions ?? [])].sort((a, b) => a.at - b.at);
   const seed = seedOf(ch.id);
-  let sit = 0, chair = null, holding = null, x = ch.x, yaw = ch.yaw ?? 0, lift = 0, step = null, speech = null, mouth = 0;
+  let side = 0, sit = 0, chair = null, holding = null, x = ch.x, yaw = ch.yaw ?? 0, lift = 0, step = null, speech = null, mouth = 0;
   let face = expression(ch.face ?? "neutral");
   const base = poseAngles(ch.pose ?? "stand");
   let arms = { armL: [...base.armL], armR: [...base.armR] };
@@ -118,6 +119,8 @@ export function stateAt(ch, t, voices) {
       x = from + (a.to - from) * smooth(u);
       if (active && a.to !== from) {
         const w = weight(a, t);
+        // the head turns first, then the body swaps to profile, and back again at the end
+        if (a.view !== "front" && w > 0.6) side = Math.sign(a.to - from);
         yaw += (Math.sign(a.to - from) * LIMITS.yaw - yaw) * w;
         step = Math.abs(x - from) / ((ch.size ?? 60) * 0.55) * Math.PI;
         arms.armL[0] += Math.sin(step) * 16 * w;
@@ -152,7 +155,7 @@ export function stateAt(ch, t, voices) {
   const lids = blinkAt(t, seed);
   face = { ...face, open: face.open * (1 - lids), mouth: Math.max(speech === null ? face.mouth : face.mouth * 0.15, mouth) };
   const breath = Math.sin(t * Math.PI * 0.6 + (seed % 7));
-  return { sit, chair, holding, x, yaw, lift, step, arms, face, speech, tilt: breath * 0.8, breath, sway: Math.sin(t * 2.2 + (seed % 5)) * (step === null ? 0.25 : 1) };
+  return { side, sit, chair, holding, x, yaw, lift, step, arms, face, speech, tilt: breath * 0.8, breath, sway: Math.sin(t * 2.2 + (seed % 5)) * (step === null ? 0.25 : 1) };
 }
 
 const escape = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -220,7 +223,7 @@ export function renderScene(scene, t, voices) {
     const x = s.x + (seatX - s.x) * s.sit;
     const item = props.find((p) => p.id === s.holding);
     const inHand = item ? (hx, hy) => `<g transform="translate(${n(hx + (item.size ?? size) * 0.12)} ${n(hy + (item.size ?? size) * 0.04)})">${drawProp(item.type, item.size ?? size, item.color)}</g>` : null;
-    cast += characterGroup(ch.spec ?? {}, { sit: s.sit, held: inHand, x, y: y - s.lift, size, yaw: s.yaw, tilt: s.tilt, pose: s.arms, face: s.face, step: s.step, sway: s.sway, id: ch.id });
+    cast += characterGroup(ch.spec ?? {}, { side: s.side, sit: s.sit, held: inHand, x, y: y - s.lift, size, yaw: s.yaw, tilt: s.tilt, pose: s.arms, face: s.face, step: s.step, sway: s.sway, id: ch.id });
     const tall = (ch.spec?.build === "tall" ? 5.6 : 4.3) * size;
     // bubbles stay in screen space so their text is always readable
     if (s.speech !== null) bubbles += bubble(s.speech, x * main.zoom + main.tx, (y - tall - size * 0.6) * main.zoom + main.ty, W);
