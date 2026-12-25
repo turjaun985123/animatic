@@ -1,26 +1,2 @@
 node_modules/
-dist/
-*.log
-examples/out/*.mp4
-!examples/out/.gitkeep
-projects/yamdoot-vs-kerani/out/
-projects/night-ocean-borrowed-sky/out/
-run.jsonl
-.DS_Store
-examples/out/work/
-examples/out/*.log
-examples/out/*.jsonl
-examples/out/*.json
-coverage/
-examples/out_v2/
-eval/results/work/
-examples/gallery/clips/
-projects/yamdoot-vs-kerani/.env
-# Local secrets written by `elevenlabs onboard`
-/.env
-examples/out_v3/
-examples/out_partkit/
-.animatic-cache/
-.animatic-plugins/
-.animatic-audio/
-.animatic-assets.json
+out/
