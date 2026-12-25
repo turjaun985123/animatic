@@ -70,6 +70,7 @@ export function createScene(input = {}) {
       if (a.type === "walk" && a.to !== undefined && !num(a.to)) errors.push(`${where}: "to" must be a number`);
       if (a.type === "turn" && a.yaw !== undefined && !num(a.yaw)) errors.push(`${where}: "yaw" must be a number`);
       if (a.type === "say" && a.text !== undefined && typeof a.text !== "string") errors.push(`${where}: "text" must be a string`);
+      if (a.audio !== undefined && (a.type !== "say" || typeof a.audio !== "string")) errors.push(`${where}: "audio" is a file name, only for say`);
       try { if (a.type === "face" && a.face) expression(a.face); if (a.type === "pose" && a.pose) poseAngles(a.pose); } catch (e) { errors.push(`${where}: ${e.message}`); }
       if (a.type === "sit" && a.on !== undefined && byId.get(a.on)?.type !== "chair") errors.push(`${where}: "on" must name a chair`);
       if (a.type === "hold" && a.prop !== undefined && !HOLDABLE.includes(byId.get(a.prop)?.type)) errors.push(`${where}: "prop" must name a ${HOLDABLE.join(", ")}`);
@@ -101,7 +102,8 @@ function talk(a, t) {
   return (vowel ? 0.6 : 0.25) * (0.6 + 0.4 * Math.abs(Math.sin(pos * Math.PI)));
 }
 
-export function stateAt(ch, t) {
+/** voices maps a say action to the envelope of its audio file. */
+export function stateAt(ch, t, voices) {
   const actions = [...(ch.actions ?? [])].sort((a, b) => a.at - b.at);
   const seed = seedOf(ch.id);
   let sit = 0, chair = null, holding = null, x = ch.x, yaw = ch.yaw ?? 0, lift = 0, step = null, speech = null, mouth = 0;
@@ -142,7 +144,8 @@ export function stateAt(ch, t) {
       const w = weight({ ...a, duration: Math.max(a.duration, 0.01) }, t);
       arms.armR = arms.armR.map((v, i) => v + ([35, 75][i] - v) * w);
     } else if (a.type === "say") {
-      mouth = talk(a, t);
+      const voice = voices?.get(a);
+      mouth = voice ? voice[Math.floor((t - a.at) * 100)] ?? 0 : talk(a, t);
       speech = a.text;
     }
   }
@@ -192,7 +195,7 @@ export function propAt(scene, prop, t) {
   }
   return { x, y };
 }
-export function renderScene(scene, t) {
+export function renderScene(scene, t, voices) {
   const groundY = scene.height * 0.82;
   const { width: W, height: H } = scene, cam = cameraAt(scene, t);
   // nearer layers move and scale more than far ones, which gives the depth
@@ -205,7 +208,7 @@ export function renderScene(scene, t) {
   const layers = backdrop(scene.set, W, H, groundY) ?? [{ depth: 1, svg: `<rect x="${-W}" y="${n(groundY)}" width="${W * 3}" height="${H * 2}" fill="${scene.ground}"/>` }];
   let out = layers.map((l) => layer(l.depth, l.svg)).join(""), cast = "", bubbles = "";
   const main = view(1);
-  const props = scene.props ?? [], states = scene.characters.map((ch) => stateAt(ch, t));
+  const props = scene.props ?? [], states = scene.characters.map((ch) => stateAt(ch, t, voices));
   const held = new Set(states.map((s) => s.holding));
   const isFront = (p) => p.front ?? (p.type === "table" || props.find((b) => b.id === p.on)?.type === "table");
   const propLayer = (front) => props.filter((p) => !held.has(p.id) && Boolean(isFront(p)) === front)

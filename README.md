@@ -16,5 +16,6 @@ const svg = svgDocument(400, 400, hero);
 ## Status
 Done: character design, expressions, 2.5D head turn (±28°), poses, timeline (walk, talk, jump, turn), blinking, MP4 export, agent tools.
 Also done: camera pan and zoom, parallax sets (park, city, night, room).
+Voice files: add `audio` to a `say` action and pass `{ audioDir }` to `exportMp4`; the mouth follows the loudness.
 Props: chair, table, ball, phone, box, cup; characters can `sit` and `hold`, and items can move.
-Not yet: audio and real lip sync, side-view walking.
+Not yet: phoneme-accurate lip sync, text-to-speech, music, side-view walking.
