@@ -3,6 +3,12 @@ import { exportMp4 } from "../src/index.js";
 
 const scene = {
   duration: 12,
+  set: "park",
+  camera: [
+    { at: 3.2, duration: 1.2, x: 470, y: 460, zoom: 1.7 },
+    { at: 6.6, duration: 1, x: 830, y: 460, zoom: 1.7 },
+    { at: 9.4, duration: 1.2, x: 640, y: 390, zoom: 1.1 },
+  ],
   characters: [
     { id: "mina", x: -90, size: 72, spec: { hairStyle: "ponytail", hair: "chestnut" }, actions: [
       { type: "walk", at: 0.3, duration: 3, to: 420 },

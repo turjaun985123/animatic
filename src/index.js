@@ -31,5 +31,6 @@ export function svgDocument(width, height, content, background = "#fdf3ea") {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="100%" height="100%" fill="${background}"/>${content}</svg>`;
 }
 export { drawCharacterTool, runDrawCharacter, animateTool, runAnimate } from "./agent.js";
-export { createScene, renderScene, stateAt, ACTIONS } from "./timeline.js";
+export { createScene, renderScene, stateAt, cameraAt, ACTIONS } from "./timeline.js";
+export { SETS } from "./backdrop.js";
 export { exportMp4 } from "./export.js";
