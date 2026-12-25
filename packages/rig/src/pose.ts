@@ -8,15 +8,15 @@ export function blendPoses(a: Pose, b: Pose, t: number): Pose {
   for (const name of names) {
     const pa = a[name] ?? {}, pb = b[name] ?? {};
     out[name] = {
-      x: lerpNum(pa.x, pb.x, t), y: lerpNum(pa.y, pb.y, t),
+      x: lerpNum(pa.x, pb.x, t, 0), y: lerpNum(pa.y, pb.y, t, 0),
       rot: lerpAngle(pa.rot ?? 0, pb.rot ?? 0, t),
-      scaleX: lerpNum(pa.scaleX, pb.scaleX, t), scaleY: lerpNum(pa.scaleY, pb.scaleY, t),
+      scaleX: lerpNum(pa.scaleX, pb.scaleX, t, 1), scaleY: lerpNum(pa.scaleY, pb.scaleY, t, 1),
     };
   }
   return out;
 }
-function lerpNum(a: number | undefined, b: number | undefined, t: number): number {
-  const x = a ?? 0, y = b ?? 0; return x + (y - x) * t;
+function lerpNum(a: number | undefined, b: number | undefined, t: number, rest: number): number {
+  const x = a ?? rest, y = b ?? rest; return x + (y - x) * t;
 }
 /** Additive pose (secondary motion layered on top of a base pose). */
 export function addPoses(base: Pose, additive: Pose, weight = 1): Pose {
@@ -37,10 +37,10 @@ export interface PoseLibraryEntry { name: string; pose: Pose; channels?: Record<
 const D = Math.PI / 180;
 export const POSE_LIBRARY: PoseLibraryEntry[] = [
   { name: "stand", pose: {} },
-  { name: "tpose", pose: { upperArm_L: { rot: -90 * D }, upperArm_R: { rot: -90 * D }, forearm_L: { rot: 0 }, forearm_R: { rot: 0 } } },
-  { name: "wave", pose: { upperArm_R: { rot: 150 * D }, forearm_R: { rot: -25 * D } } },
-  { name: "point", pose: { upperArm_R: { rot: 80 * D }, forearm_R: { rot: 0 } } },
-  { name: "shrug", pose: { upperArm_L: { rot: 55 * D }, upperArm_R: { rot: 55 * D }, forearm_L: { rot: 95 * D }, forearm_R: { rot: 95 * D }, torso: { rot: 0 } } },
+  { name: "tpose", pose: { upperArm_L: { rot: 90 * D }, upperArm_R: { rot: -90 * D }, forearm_L: { rot: 0 }, forearm_R: { rot: 0 } } },
+  { name: "wave", pose: { upperArm_R: { rot: -150 * D }, forearm_R: { rot: -25 * D } } },
+  { name: "point", pose: { upperArm_R: { rot: -80 * D }, forearm_R: { rot: 0 } } },
+  { name: "shrug", pose: { upperArm_L: { rot: 35 * D }, upperArm_R: { rot: -35 * D }, forearm_L: { rot: 95 * D }, forearm_R: { rot: -95 * D }, torso: { rot: 0 } } },
   { name: "sit", pose: { thigh_L: { rot: -85 * D }, thigh_R: { rot: -85 * D }, shin_L: { rot: 85 * D }, shin_R: { rot: 85 * D }, root: { y: 0 } } },
   { name: "walkMid", pose: { thigh_L: { rot: 28 * D }, thigh_R: { rot: -28 * D }, shin_L: { rot: -12 * D }, shin_R: { rot: 30 * D }, upperArm_L: { rot: -22 * D }, upperArm_R: { rot: 22 * D } } },
 ];

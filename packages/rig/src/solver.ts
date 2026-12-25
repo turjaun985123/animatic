@@ -1,4 +1,4 @@
-import { clampNum, len, sub, norm, perp, angleOf, wrapAngle, type Vec2 } from "@animatic/core";
+import { clampNum, len, sub, norm, perp, angleOf, wrapAngle, type Vec2, type Mat3 } from "@animatic/core";
 import { aimAngle, clampAngleLimits, solveFK, type Pose, type Rig } from "./rig.js";
 
 export interface TwoBoneResult { elbow: Vec2; end: Vec2; aAngle: number; bAngle: number; reachable: boolean; dist: number }
@@ -31,11 +31,18 @@ export function solveTwoBoneIK(root: Vec2, l1: number, l2: number, target: Vec2,
   let bAngle = aimAngle(elbow, clampedTarget);
   if (limits?.["a"] ) aAngle = clampAngleLimits(aAngle, limits["a"]);
   if (limits?.["b"] ) bAngle = clampAngleLimits(bAngle, limits["b"]);
-  return { elbow, end: clampedTarget, aAngle, bAngle, reachable, dist };
+  // keep elbow/end consistent with the (possibly clamped) angles
+  const solvedElbow = elbowPos(aAngle);
+  const solvedEnd = { x: solvedElbow.x + Math.cos(bAngle) * l2, y: solvedElbow.y + Math.sin(bAngle) * l2 };
+  const limited = Math.hypot(solvedEnd.x - clampedTarget.x, solvedEnd.y - clampedTarget.y) > 1e-4;
+  return limited
+    ? { elbow: solvedElbow, end: solvedEnd, aAngle, bAngle, reachable: false, dist }
+    : { elbow, end: clampedTarget, aAngle, bAngle, reachable, dist };
 }
 /** FABRIK for an N-bone chain. Returns new points (root pinned), success, end error. */
 export function solveFABRIK(initial: Vec2[], lengths: number[], target: Vec2, opts: { iterations?: number; tolerance?: number } = {}): { points: Vec2[]; success: boolean; error: number } {
   const pts = initial.map((p) => ({ ...p }));
+  if (pts.length > 0 && lengths.length !== pts.length - 1) throw new Error(`FABRIK needs ${pts.length - 1} lengths, got ${lengths.length}`);
   if (pts.length === 0) return { points: pts, success: false, error: Infinity };
   const root = pts[0]!;
   const total = lengths.reduce((a, b) => a + b, 0);
@@ -90,17 +97,20 @@ export function boneChain(rig: Rig, boneName: string): string[] {
  * CCD IK: iteratively rotate each bone in the chain (tip→root) toward the
  * target point, respecting per-bone angle limits from rig params.
  */
-export function solveCCD(rig: Rig, pose: Pose, targets: IkTarget[], opts: { iterations?: number } = {}): Pose {
+export function solveCCD(rig: Rig, pose: Pose, targets: IkTarget[], opts: { iterations?: number; tolerance?: number; rootMat?: Mat3 } = {}): Pose {
   const work: Pose = JSON.parse(JSON.stringify(pose)) as Pose;
   const limits = rig.def.params["limits"] as Record<string, [number, number]> | undefined;
   const iterations = opts.iterations ?? 10;
+  const tolerance = opts.tolerance ?? 1e-3;
   for (let iter = 0; iter < iterations; iter++) {
+    const now = solveFK(rig, work, opts.rootMat);
+    if (targets.every((t) => { const b = now[t.bone]; return !b || Math.hypot(b[t.point].x - t.pos.x, b[t.point].y - t.pos.y) <= tolerance; })) break;
     for (const target of targets) {
       const chain = boneChain(rig, target.bone);
       for (let ci = chain.length - 1; ci >= 0; ci--) {
         const boneName = chain[ci]!;
         if (boneName === rig.rootName) continue;
-        const fk = solveFK(rig, work);
+        const fk = solveFK(rig, work, opts.rootMat);
         const bone = fk[boneName];
         const effBone = fk[target.bone];
         if (!bone || !effBone) continue;

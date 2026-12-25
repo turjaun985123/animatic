@@ -13,7 +13,11 @@ export class SpringBoneChain {
     private readonly lengths: number[],
     private readonly opts: SpringBoneOptions,
     private readonly targetsAt: (tau: number) => Vec2[],
-  ) {}
+  ) {
+    const bad = (v: number) => !Number.isFinite(v);
+    if (lengths.some((l) => bad(l) || l < 0)) throw new Error("Spring lengths must be non-negative numbers");
+    if (bad(opts.stiffness) || bad(opts.damping) || opts.damping < 0 || opts.damping > 1) throw new Error("Spring damping must be 0..1 and stiffness finite");
+  }
   private ensure(t: number): SpringChainState {
     const h = SPRING_SUBSTEP;
     const stepOpts = { stiffness: this.opts.stiffness, damping: this.opts.damping, gravity: this.opts.gravity ?? 900, iterations: this.opts.iterations ?? 3 };
