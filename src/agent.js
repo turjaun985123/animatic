@@ -42,7 +42,7 @@ export function runDrawCharacter(input = {}) {
 
 export const animateTool = {
   name: "animate_scene",
-  description: `Render an MP4 from a scene. Each character has id, x (pixels), optional spec and size, and actions: {type, at, duration} with type ${ACTIONS.join("/")}. walk needs "to" (x), say needs "text", face needs "face" (${Object.keys(EXPRESSIONS).join("/")}), pose needs "pose" (${Object.keys(POSES).join("/")}), turn needs "yaw", sit needs "on" (a chair id; walk next to it first), hold needs "prop" (an item id). props: list of {id, type: chair/table/ball/phone/box/cup, x, size, color, on (table or box id), moves: [{at, duration, x, y, arc}]}. set picks a layered background. camera: list of {at, duration, x, y, zoom 1-4}; x,y is the point to centre on.`,
+  description: `Render an MP4 from a scene. Each character has id, x (pixels), optional spec and size, and actions: {type, at, duration} with type ${ACTIONS.join("/")}. walk needs "to" (x), say needs "text" and may take "audio" (file name of a voice recording), face needs "face" (${Object.keys(EXPRESSIONS).join("/")}), pose needs "pose" (${Object.keys(POSES).join("/")}), turn needs "yaw", sit needs "on" (a chair id; walk next to it first), hold needs "prop" (an item id). props: list of {id, type: chair/table/ball/phone/box/cup, x, size, color, on (table or box id), moves: [{at, duration, x, y, arc}]}. set picks a layered background. camera: list of {at, duration, x, y, zoom 1-4}; x,y is the point to centre on.`,
   input_schema: {
     type: "object",
     required: ["duration", "characters"],
@@ -53,9 +53,9 @@ export const animateTool = {
   },
 };
 /** The host chooses the output file; the agent only describes the scene. */
-export async function runAnimate(input, file) {
+export async function runAnimate(input, file, options) {
   try {
-    return { ok: true, ...(await exportMp4(input, file)) };
+    return { ok: true, ...(await exportMp4(input, file, options)) };
   } catch (error) {
     return { ok: false, error: error.message };
   }
