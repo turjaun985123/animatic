@@ -16,9 +16,14 @@ export async function exportMp4(input, file) {
   });
   done.catch(() => {});
   const frames = Math.round(scene.duration * scene.fps);
-  for (let i = 0; i < frames && ffmpeg.exitCode === null; i++) {
-    const png = new Resvg(renderScene(scene, i / scene.fps), { font: { loadSystemFonts: true } }).render().asPng();
-    if (!ffmpeg.stdin.write(png)) await Promise.race([once(ffmpeg.stdin, "drain"), done]);
+  try {
+    for (let i = 0; i < frames && ffmpeg.exitCode === null; i++) {
+      const png = new Resvg(renderScene(scene, i / scene.fps), { font: { loadSystemFonts: true } }).render().asPng();
+      if (!ffmpeg.stdin.write(png)) await Promise.race([once(ffmpeg.stdin, "drain"), done]);
+    }
+  } catch (error) {
+    ffmpeg.kill("SIGKILL"); // otherwise it waits for frames forever
+    throw error;
   }
   ffmpeg.stdin.end();
   await done;
