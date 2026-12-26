@@ -186,6 +186,9 @@ export function stateAt(ch, t, voices) {
     const w = smooth((t - carry.at) / 0.25);
     const put = actions.find((a) => a.type === "put" && a.at >= carry.at);
     const k = w * (put ? 1 - smooth((t - releaseTime(put)) / 0.25) : 1);
+    // with the right hand busy, gestures such as wave or point move to the left arm
+    const moved = (key) => Math.max(...arms[key].map((v, i) => Math.abs(v - base[key][i])));
+    if (moved("armR") > 20 && moved("armL") < 18) arms.armL = arms.armL.map((v, i) => v + (arms.armR[i] - v) * k);
     arms.armR = arms.armR.map((v, i) => v + ([35, 75][i] - v) * k);
   }
   const lids = blinkAt(t, seed);

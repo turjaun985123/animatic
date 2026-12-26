@@ -40,3 +40,8 @@ test("mouth shapes wait during silence", () => {
   const voice = [0.5, 0, 0, 0.5];
   assert.equal(voicedProgress(voice, 1), voicedProgress(voice, 3));
 });
+test("gestures use the free hand while holding", () => {
+  const ch = { id: "a", x: 0, actions: [{ type: "hold", at: 0, duration: 1, prop: "m" }, { type: "pose", at: 2, duration: 2, pose: "point" }] };
+  assert.ok(stateAt(ch, 3).arms.armL[0] > 80);
+  assert.ok(Math.abs(stateAt(ch, 3).arms.armR[0] - 35) <= 1.5); // idle motion
+});
