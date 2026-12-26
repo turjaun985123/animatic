@@ -1,5 +1,5 @@
 /** A film is a list of shots (scenes) joined with fades, optional titles and music. */
-import { createScene, renderScene } from "./timeline.js";
+import { compileScene, renderScene } from "./timeline.js";
 import { n, INK } from "./draw.js";
 import { FONT_STACK } from "./raster.js";
 
@@ -14,7 +14,7 @@ export function createFilm(input = {}) {
   const list = shots.map((shot, i) => {
     const { title, subtitles, beats, ...rest } = shot;
     let scene;
-    try { scene = createScene(rest); } catch (e) { throw new Error(`shot ${i + 1}: ${e.message}`); }
+    try { scene = compileScene(rest); } catch (e) { throw new Error(`shot ${i + 1}: ${e.message}`); }
     const entry = { scene, title, start, frames: Math.round(scene.duration * scene.fps) };
     start += entry.frames / scene.fps;
     return entry;

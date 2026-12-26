@@ -19,6 +19,50 @@ const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
 const smooth = (u) => { const k = clamp(u); return k * k * (3 - 2 * k); };
 const num = (v) => typeof v === "number" && Number.isFinite(v);
 
+// Compiled scenes are immutable snapshots. Their sorted tracks are prepared once,
+// rather than sorting action arrays during every frame evaluation.
+const compiledScenes = new WeakSet();
+const compiledActions = new WeakMap();
+const compiledCamera = new WeakMap();
+const compiledPropMoves = new WeakMap();
+const voicedPrefixes = new WeakMap();
+const actionsOf = (ch) => compiledActions.get(ch) ?? [...(ch.actions ?? [])].sort((a, b) => a.at - b.at);
+const cameraMovesOf = (scene) => compiledCamera.get(scene) ?? [...(scene.camera ?? [])].sort((a, b) => a.at - b.at);
+const propMovesOf = (prop) => compiledPropMoves.get(prop) ?? [...(prop.moves ?? [])].sort((a, b) => a.at - b.at);
+function deepFreeze(value) {
+  if (!value || typeof value !== "object" || Object.isFrozen(value)) return value;
+  Object.freeze(value);
+  for (const child of Object.values(value)) deepFreeze(child);
+  return value;
+}
+
+/** Validate, snapshot and precompile a scene for repeated random-access rendering. */
+export function compileScene(input = {}) {
+  if (input && compiledScenes.has(input)) return input;
+  const validated = createScene(input);
+  const scene = structuredClone(validated);
+  for (const ch of scene.characters) compiledActions.set(ch, Object.freeze([...ch.actions].sort((a, b) => a.at - b.at)));
+  compiledCamera.set(scene, Object.freeze([...scene.camera].sort((a, b) => a.at - b.at)));
+  for (const prop of scene.props) compiledPropMoves.set(prop, Object.freeze([...(prop.moves ?? [])].sort((a, b) => a.at - b.at)));
+  deepFreeze(scene);
+  compiledScenes.add(scene);
+  return scene;
+}
+
+/** Evaluate a compiled scene at an arbitrary timestamp. */
+export function evaluateFrame(scene, time, voices) {
+  if (!num(time) || time < 0) throw new Error("time must be a non-negative number");
+  const compiled = compiledScenes.has(scene) ? scene : compileScene(scene);
+  return statesAt(compiled, time, voices);
+}
+
+/** Render a single SVG frame from a compiled scene. */
+export function renderFrame(scene, time, voices) {
+  if (!num(time) || time < 0) throw new Error("time must be a non-negative number");
+  const compiled = compiledScenes.has(scene) ? scene : compileScene(scene);
+  return renderScene(compiled, time, voices);
+}
+
 export function createScene(input = {}) {
   const { width = 1280, height = 720, fps = 30, duration, background = "#cfe9ff", ground = "#9fd18b", set = "plain", camera = [], characters = [], props = [] } = input;
   const errors = [];
@@ -65,12 +109,14 @@ export function createScene(input = {}) {
     if (!num(ch.x)) errors.push(`${ch.id}: x must be a number`);
     try { createCharacter(ch.spec ?? {}); } catch (e) { errors.push(`${ch.id}: ${e.message}`); }
     const busy = {};
-    for (const a of [...(ch.actions ?? [])].sort((p, q) => p.at - q.at)) {
+    for (const a of actionsOf(ch)) {
       const where = `${ch.id} ${a.type} at ${a.at}`;
       if (!ACTIONS.includes(a.type)) { errors.push(`${where}: type must be one of ${ACTIONS.join(", ")}`); continue; }
       if (!num(a.at) || a.at < 0 || !num(a.duration) || a.duration <= 0) errors.push(`${where}: needs at >= 0 and duration > 0`);
       for (const f of FIELDS[a.type]) if (a[f] === undefined) errors.push(`${where}: missing "${f}"`);
       if (a.type === "walk" && a.to !== undefined && !num(a.to)) errors.push(`${where}: "to" must be a number`);
+      if (a.type === "walk" && a.cadence !== undefined && !(num(a.cadence) && a.cadence > 0 && a.cadence <= 8)) errors.push(`${where}: "cadence" must be greater than 0 and at most 8 cycles/second`);
+      if (a.type === "walk" && a.stride !== undefined && !(num(a.stride) && a.stride > 0)) errors.push(`${where}: "stride" must be a positive number`);
       if (a.view !== undefined && !["side", "front"].includes(a.view)) errors.push(`${where}: "view" must be side or front`);
       if (a.type === "turn" && a.yaw !== undefined && !num(a.yaw)) errors.push(`${where}: "yaw" must be a number`);
       if (a.type === "say" && a.text !== undefined && typeof a.text !== "string") errors.push(`${where}: "text" must be a string`);
@@ -104,9 +150,17 @@ const releaseTime = (a) => a.at + a.duration / 2;
 const stretch = (t, moment, span) => smooth(1 - Math.abs(t - moment) / span);
 /** Progress through the voiced part of a recording, so mouth shapes wait during pauses. */
 export function voicedProgress(voice, index) {
-  let total = 0, before = 0;
-  for (let i = 0; i < voice.length; i++) if (voice[i] > 0.04) { total++; if (i < index) before++; }
-  return total ? before / total : 1;
+  if (!voice?.length) return 1;
+  let prefix = voicedPrefixes.get(voice);
+  if (!prefix) {
+    prefix = new Uint32Array(voice.length + 1);
+    for (let i = 0; i < voice.length; i++) prefix[i + 1] = prefix[i] + (voice[i] > 0.04 ? 1 : 0);
+    voicedPrefixes.set(voice, prefix);
+  }
+  const total = prefix[voice.length];
+  if (!total) return 1;
+  const end = Math.max(0, Math.min(voice.length, Math.floor(index)));
+  return prefix[end] / total;
 }
 
 /** How strongly a held action applies: eases in and out. */
@@ -119,7 +173,7 @@ function blinkAt(t, seed) {
 }
 /** voices maps a say action to the envelope of its audio file. */
 export function stateAt(ch, t, voices) {
-  const actions = [...(ch.actions ?? [])].sort((a, b) => a.at - b.at);
+  const actions = actionsOf(ch);
   const seed = seedOf(ch.id);
   let side = 0, sit = 0, chair = null, holding = null, carry = null, crouch = 0, air = 0, x = ch.x, yaw = ch.yaw ?? 0, lift = 0, step = null, speech = null, mouth = 0, lips = null, squash = 1;
   let face = expression(ch.face ?? "neutral");
@@ -138,7 +192,11 @@ export function stateAt(ch, t, voices) {
         // narrow for a moment around the swap so it reads as a turn, not a jump cut
         if (a.view !== "front" && a.duration > 0.6) squash = 1 - 0.35 * Math.max(0, 1 - Math.abs(w - 0.6) / 0.35);
         yaw += (Math.sign(a.to - from) * LIMITS.yaw - yaw) * w;
-        step = Math.abs(x - from) / ((ch.size ?? 60) * 0.55) * Math.PI;
+        // Phase advances linearly in time. The default cadence is derived from
+        // stride length and travel distance, while an explicit cadence can tune it.
+        const stride = Math.max(1, a.stride ?? (ch.size ?? 60) * 0.55);
+        const cycles = Math.max(0.25, a.cadence ? a.cadence * a.duration : Math.abs(a.to - from) / stride);
+        step = (u * cycles * Math.PI * 2) % (Math.PI * 2);
         arms.armL[0] += Math.sin(step) * 16 * w;
         arms.armR[0] -= Math.sin(step) * 16 * w;
         lift += Math.abs(Math.cos(step)) * (ch.size ?? 60) * 0.07 * w;
@@ -229,7 +287,7 @@ function bubble(text, x, bottom, width, height, placed) {
 /** Camera centre and zoom at time t. Each move starts where the last one ended. */
 export function cameraAt(scene, t) {
   let cam = { x: scene.width / 2, y: scene.height / 2, zoom: 1 };
-  for (const m of [...(scene.camera ?? [])].sort((a, b) => a.at - b.at)) {
+  for (const m of cameraMovesOf(scene)) {
     if (t < m.at) break;
     const u = smooth((t - m.at) / m.duration);
     cam = Object.fromEntries(Object.entries(cam).map(([k, v]) => [k, v + ((m[k] ?? v) - v) * u]));
@@ -244,13 +302,13 @@ export function propAt(scene, prop, t) {
   const puts = [];
   for (const ch of scene.characters ?? []) {
     let item = null;
-    for (const a of [...(ch.actions ?? [])].sort((p, q) => p.at - q.at)) {
+    for (const a of actionsOf(ch)) {
       if (a.type === "hold") item = a.prop;
       else if (a.type === "put" && item === prop.id) { puts.push({ a, ch }); item = null; }
       else if (a.type === "put") item = null;
     }
   }
-  const events = [...(prop.moves ?? []).map((m) => ({ at: m.at, m })), ...puts.map(({ a, ch }) => ({ at: releaseTime(a), a, ch }))].sort((p, q) => p.at - q.at);
+  const events = [...propMovesOf(prop).map((m) => ({ at: m.at, m })), ...puts.map(({ a, ch }) => ({ at: releaseTime(a), a, ch }))].sort((p, q) => p.at - q.at);
   for (const { at, m, a, ch } of events) {
     if (t < at) break;
     if (a) {
@@ -281,7 +339,7 @@ export function statesAt(scene, t, voices) {
   // listeners turn their eyes and head toward whoever is speaking
   let speaker = null, started = -Infinity, ends = 0;
   scene.characters.forEach((ch) => {
-    for (const a of ch.actions ?? []) if (a.type === "say" && t >= a.at && t <= a.at + a.duration && a.at > started) { speaker = ch; started = a.at; ends = a.at + a.duration; }
+    for (const a of actionsOf(ch)) if (a.type === "say" && t >= a.at && t <= a.at + a.duration && a.at > started) { speaker = ch; started = a.at; ends = a.at + a.duration; }
   });
   if (speaker) {
     const from = states[scene.characters.indexOf(speaker)].x, k = smooth((t - started) / 0.3) * smooth((ends - t) / 0.3);
@@ -326,12 +384,12 @@ export function renderScene(scene, t, voices) {
     const inHand = item ? (hx, hy) => `<g transform="translate(${n(hx + (item.size ?? size) * 0.12)} ${n(hy + (item.size ?? size) * 0.04)})">${drawProp(item.type, item.size ?? size, item.color)}</g>` : null;
     // the hand stretches to where an item is picked up or set down
     let reach = null;
-    for (const a of ch.actions ?? []) {
+    for (const a of actionsOf(ch)) {
       if (a.type !== "hold" && a.type !== "put") continue;
       const moment = a.type === "hold" ? a.at + reachTime(a) : releaseTime(a), span = a.type === "hold" ? reachTime(a) : 0.3;
       const weight = stretch(t, moment, span);
       if (!(weight > 0)) continue;
-      const carried = a.type === "put" ? [...ch.actions].filter((h) => h.type === "hold" && h.at < a.at).sort((p, q) => q.at - p.at)[0]?.prop : a.prop;
+      const carried = a.type === "put" ? actionsOf(ch).filter((h) => h.type === "hold" && h.at < a.at).at(-1)?.prop : a.prop;
       const target = props.find((p) => p.id === carried);
       if (!target) continue;
       const at = propAt(scene, target, a.type === "hold" ? a.at : moment);

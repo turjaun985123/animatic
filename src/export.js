@@ -1,4 +1,4 @@
-/** MP4 export. Needs sharp and an ffmpeg binary on PATH. */
+/** Deterministic, bounded-memory MP4 export. Requires Sharp and ffmpeg on PATH. */
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { availableParallelism } from "node:os";
@@ -25,7 +25,22 @@ export function soundArgs(clips, music, duration) {
   return [...inputs, "-filter_complex", parts.join(";"), "-map", "0:v", "-map", "[mix]", "-c:a", "aac", "-t", String(duration)];
 }
 
-export async function exportFilm(input, file, { audioDir } = {}) {
+/**
+ * Export with a bounded in-flight frame queue. `workers` controls memory use;
+ * `signal` cancels safely; `onProgress` receives {frames, total, ratio}.
+ */
+export async function exportFilm(input, file, {
+  audioDir,
+  workers = Math.min(2, availableParallelism()),
+  quality = "standard",
+  signal,
+  onProgress,
+} = {}) {
+  if (!Number.isInteger(workers) || workers < 1 || workers > 8) throw new Error("workers must be an integer from 1 to 8");
+  const profiles = { draft: { crf: 28, preset: "ultrafast" }, standard: { crf: 20, preset: "veryfast" }, high: { crf: 16, preset: "medium" } };
+  if (!profiles[quality]) throw new Error('quality must be "draft", "standard" or "high"');
+  if (signal?.aborted) throw new Error("Export cancelled");
+
   const film = createFilm(input);
   const voices = new Map(), clips = [], warnings = [];
   for (const shot of film.shots) for (const ch of shot.scene.characters) for (const a of ch.actions ?? []) {
@@ -36,38 +51,60 @@ export async function exportFilm(input, file, { audioDir } = {}) {
     if (voice.seconds > a.duration + 0.05) warnings.push(`${a.audio} is ${voice.seconds.toFixed(2)}s but its say lasts ${a.duration}s, so it is cut off`);
   }
   const music = film.music && { path: await resolveAudio(film.music.file, audioDir), volume: film.music.volume };
-  const ffmpeg = spawn("ffmpeg", ["-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", String(film.fps), "-i", "-", ...soundArgs(clips, music, film.duration), "-c:v", "libx264", "-pix_fmt", "yuv420p", file], { stdio: ["pipe", "ignore", "pipe"] });
+  const profile = profiles[quality];
+  const ffmpeg = spawn("ffmpeg", ["-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", String(film.fps), "-i", "-", ...soundArgs(clips, music, film.duration), "-c:v", "libx264", "-preset", profile.preset, "-crf", String(profile.crf), "-pix_fmt", "yuv420p", file], { stdio: ["pipe", "ignore", "pipe"] });
   let log = "";
   ffmpeg.stderr.on("data", (d) => (log += d));
   ffmpeg.stdin.on("error", () => {});
   const done = new Promise((resolve, reject) => {
     ffmpeg.on("error", (e) => reject(new Error(`Could not start ffmpeg: ${e.message}`)));
-    ffmpeg.on("close", (code) => (code === 0 ? resolve() : reject(new Error(`ffmpeg failed: ${log}`))));
+    ffmpeg.on("close", (code) => (code === 0 ? resolve() : reject(new Error(`ffmpeg failed (${code}): ${log}`))));
   });
   done.catch(() => {});
+
+  const total = film.shots.reduce((sum, shot) => sum + shot.frames, 0);
   let frames = 0;
-  // draw several frames at once, but always write them in order
-  const lanes = Math.max(1, Math.min(8, availableParallelism()));
-  const jobs = film.shots.flatMap((shot, index) => Array.from({ length: shot.frames }, (_, i) => [index, i / film.fps]));
   const queue = [];
-  const draw = ([index, t]) => {
-    const job = toPng(renderShot(film, index, t, voices));
-    job.catch(() => {}); // the error is raised when this frame's turn comes
+  const draw = (shotIndex, time) => {
+    const job = toPng(renderShot(film, shotIndex, time, voices));
+    job.catch(() => {});
     return job;
   };
+  const checkCancelled = () => {
+    if (signal?.aborted) throw new Error("Export cancelled");
+    if (ffmpeg.exitCode !== null) throw new Error(`ffmpeg exited early (${ffmpeg.exitCode}): ${log}`);
+  };
   try {
-    for (let next = 0; frames < jobs.length && ffmpeg.exitCode === null; frames++) {
-      while (next < jobs.length && queue.length < lanes) queue.push(draw(jobs[next++]));
+    for (let shotIndex = 0; shotIndex < film.shots.length; shotIndex++) {
+      const shot = film.shots[shotIndex];
+      for (let frame = 0; frame < shot.frames; frame++) {
+        checkCancelled();
+        queue.push(draw(shotIndex, frame / film.fps));
+        if (queue.length >= workers) {
+          const png = await queue.shift();
+          checkCancelled();
+          if (!ffmpeg.stdin.write(png)) await Promise.race([once(ffmpeg.stdin, "drain"), done]);
+          frames++;
+          onProgress?.({ frames, total, ratio: frames / total });
+        }
+      }
+    }
+    while (queue.length) {
+      checkCancelled();
       const png = await queue.shift();
       if (!ffmpeg.stdin.write(png)) await Promise.race([once(ffmpeg.stdin, "drain"), done]);
+      frames++;
+      onProgress?.({ frames, total, ratio: frames / total });
     }
   } catch (error) {
-    ffmpeg.kill("SIGKILL"); // otherwise it waits for frames forever
+    ffmpeg.kill("SIGKILL");
+    await done.catch(() => {});
     throw error;
   }
   ffmpeg.stdin.end();
   await done;
-  return { file, frames, warnings };
+  return { file, frames, warnings, quality, workers };
 }
+
 /** One scene, no fades. */
 export const exportMp4 = (scene, file, options) => exportFilm({ shots: [scene], fade: 0 }, file, options);

@@ -43,7 +43,7 @@ export function svgDocument(width, height, content, background = "#fdf3ea") {
 export { drawCharacterTool, runDrawCharacter, animateTool, runAnimate, videoTool, runMakeVideo, previewTool, runPreview } from "./agent.js";
 export { registerProp, registerSet } from "./plugins.js";
 export { espeakProvider, speak } from "./tts.js";
-export { createScene, renderScene, stateAt, statesAt, voicedProgress, cameraAt, propAt, ACTIONS } from "./timeline.js";
+export { createScene, compileScene, evaluateFrame, renderFrame, renderScene, stateAt, statesAt, voicedProgress, cameraAt, propAt, ACTIONS } from "./timeline.js";
 export { SETS } from "./backdrop.js";
 export { exportMp4 } from "./export.js";
 export { PROPS } from "./props.js";
