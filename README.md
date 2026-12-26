@@ -13,6 +13,11 @@ const svg = svgDocument(400, 400, hero);
 - Agents use `drawCharacterTool` with `runDrawCharacter`.
 - `npm run demo` renders `out/demo.mp4` (needs ffmpeg). Agents use `animateTool` with `runAnimate`.
 
+## Make a video from a script
+`node bin/animatic.js examples/story.json out/story.mp4`
+
+A shot needs only `cast` and `lines`; placement, timing and camera are automatic. Add `title` to a shot, and `"music": { "file": "song.mp3" }` to the film (with `--audio folder`). Music gets quieter under recorded voices.
+
 ## Status
 Done: character design, expressions, 2.5D head turn (±28°), poses, timeline (walk, talk, jump, turn), blinking, MP4 export, agent tools.
 Also done: camera pan and zoom, parallax sets (park, city, night, room).

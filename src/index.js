@@ -36,8 +36,11 @@ export function characterGroup(spec, opts = {}) {
 export function svgDocument(width, height, content, background = "#fdf3ea") {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="100%" height="100%" fill="${background}"/>${content}</svg>`;
 }
-export { drawCharacterTool, runDrawCharacter, animateTool, runAnimate } from "./agent.js";
+export { drawCharacterTool, runDrawCharacter, animateTool, runAnimate, videoTool, runMakeVideo } from "./agent.js";
 export { createScene, renderScene, stateAt, cameraAt, propAt, ACTIONS } from "./timeline.js";
 export { SETS } from "./backdrop.js";
 export { exportMp4 } from "./export.js";
 export { PROPS } from "./props.js";
+export { scriptToScene } from "./script.js";
+export { createFilm, renderShot } from "./film.js";
+export { exportFilm, soundArgs } from "./export.js";

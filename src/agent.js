@@ -5,7 +5,8 @@ import { HAIR_STYLES, PALETTE } from "./spec.js";
 import { EXPRESSIONS } from "./expression.js";
 import { POSES } from "./body.js";
 import { ACTIONS } from "./timeline.js";
-import { exportMp4 } from "./export.js";
+import { exportMp4, exportFilm } from "./export.js";
+import { scriptToScene } from "./script.js";
 import { SETS } from "./backdrop.js";
 
 export const drawCharacterTool = {
@@ -56,6 +57,21 @@ export const animateTool = {
 export async function runAnimate(input, file, options) {
   try {
     return { ok: true, ...(await exportMp4(input, file, options)) };
+  } catch (error) {
+    return { ok: false, error: error.message };
+  }
+}
+
+export const videoTool = {
+  name: "make_video",
+  description: `Make an MP4 from a script or film. Simplest form: {set, title, cast: [{id, spec}], lines: [{who, text, face, pose, audio}]}; timing and camera are automatic. set: ${SETS.join("/")}. For several parts use {shots: [...], music: {file, volume}}.`,
+  input_schema: { type: "object", properties: { set: { enum: SETS }, title: { type: "string" }, cast: { type: "array" }, lines: { type: "array" }, shots: { type: "array" }, music: { type: "object" }, fade: { type: "number" } } },
+};
+export async function runMakeVideo(input, file, options) {
+  try {
+    const toShot = (s) => (s.lines ? scriptToScene(s, options) : s);
+    const film = input.shots ? { ...input, shots: await Promise.all(input.shots.map(toShot)) } : { shots: [await toShot(input)], fade: 0 };
+    return { ok: true, ...(await exportFilm(film, file, options)) };
   } catch (error) {
     return { ok: false, error: error.message };
   }
