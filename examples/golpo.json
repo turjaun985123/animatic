@@ -1,0 +1,15 @@
+{
+  "shots": [
+    { "title": "ছোট্ট বীজ", "set": "room",
+      "props": [ { "id": "chair", "type": "chair", "x": 420, "size": 72 }, { "id": "table", "type": "table", "x": 640, "size": 72 }, { "id": "cup", "type": "cup", "on": "table", "size": 72 } ],
+      "cast": [ { "id": "mina", "enter": "left", "spec": { "hairStyle": "ponytail", "hair": "chestnut" } }, { "id": "rafi", "x": 900, "spec": { "skin": "tan", "hairStyle": "spiky", "shirt": "#4c8fd6" } } ],
+      "lines": [
+        { "who": "mina", "walk": 300 },
+        { "who": "mina", "text": "রাফি, আমি একটা বীজ লাগিয়েছি!", "face": "happy", "pose": "wave" },
+        { "who": "rafi", "text": "সত্যি? গাছটা কোথায়?", "face": "surprised" },
+        { "who": "mina", "sit": "chair" },
+        { "who": "mina", "text": "গাছ হতে সময় লাগে।", "face": "laugh" },
+        { "who": "rafi", "text": "তাহলে আমি অপেক্ষা করব।", "hold": "cup", "face": "happy" }
+      ] }
+  ]
+}

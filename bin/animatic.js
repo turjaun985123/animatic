@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-/** animatic <input.json> <output.mp4> [--audio folder]. Input: a scene, a film {shots} or a script {cast, lines}. */
-import { readFile } from "node:fs/promises";
-import { exportFilm, scriptToScene } from "../src/index.js";
+/** animatic <input.json> <output.mp4|.png> [--audio folder]. A .png output is a storyboard. Input: a scene, a film {shots} or a script {cast, lines}. */
+import { readFile, writeFile } from "node:fs/promises";
+import { toPng } from "../src/raster.js";
+import { exportFilm, scriptToScene, storyboard, toSrt } from "../src/index.js";
 
 const args = process.argv.slice(2);
 const flag = args.indexOf("--audio");
@@ -15,7 +16,14 @@ try {
   const data = JSON.parse(await readFile(input, "utf8"));
   const toShot = (s) => (s.lines ? scriptToScene(s, { audioDir }) : s);
   const film = data.shots ? { ...data, shots: await Promise.all(data.shots.map(toShot)) } : { shots: [await toShot(data)], fade: 0 };
-  console.log(await exportFilm(film, output, { audioDir }));
+  if (output.endsWith(".png")) {
+    await writeFile(output, await toPng(storyboard(film)));
+    console.log({ file: output });
+  } else {
+    console.log(await exportFilm(film, output, { audioDir }));
+    const srt = toSrt(film.shots);
+    if (srt) await writeFile(output.replace(/\.[^./\\]*$/, "") + ".srt", srt);
+  }
 } catch (error) {
   console.error(error.message);
   process.exit(1);

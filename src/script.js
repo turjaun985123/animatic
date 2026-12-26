@@ -1,34 +1,91 @@
-/** Turn dialogue into a timed scene: placement, turns, timing and camera are worked out here. */
-import { createScene } from "./timeline.js";
+/** Turn a script into a timed scene: placement, timing, turns and camera are worked out here. */
+import { createScene, stateAt } from "./timeline.js";
 import { resolveAudio, loadEnvelope } from "./audio.js";
 
+/** Reading time by visible characters. Bangla clusters carry more sound than Latin letters. */
+export function lineSeconds(text) {
+  const clusters = [...new Intl.Segmenter("bn", { granularity: "grapheme" }).segment(text)].length;
+  const each = /[\u0980-\u09ff]/.test(text) ? 0.11 : 0.07;
+  return Math.min(8, 0.9 + clusters * each);
+}
+/** Zoom toward the speaker while every listed x stays inside the frame. */
+export function frameShot(speakerX, xs, size, width, height) {
+  const lo = Math.min(...xs) - size * 1.8, hi = Math.max(...xs) + size * 1.8;
+  const zoom = Math.min(1.5, Math.max(1, width / (hi - lo)));
+  const half = width / zoom / 2;
+  const x = zoom === 1 ? width / 2 : Math.min(lo + half, Math.max(hi - half, speakerX));
+  // keep the floor at the same place on screen at any zoom
+  return { x: Math.round(x), y: Math.round(height * 0.82 - (height * 0.32) / zoom), zoom: Math.round(zoom * 100) / 100 };
+}
+
 export async function scriptToScene(script = {}, { audioDir } = {}) {
-  const { cast = [], lines = [], set = "park", closeUps = true, width = 1280, height = 720, fps = 30, title } = script;
+  const { cast = [], lines = [], props = [], set = "park", closeUps = true, width = 1280, height = 720, fps = 30, title } = script;
   if (!Array.isArray(cast) || cast.length < 1 || cast.length > 4) throw new Error("cast must list 1 to 4 characters");
   if (!Array.isArray(lines) || lines.length === 0) throw new Error("lines must be a non-empty list");
+  const size = (c) => c.size ?? Math.round(height * 0.1);
   const characters = cast.map((c, i) => {
-    const x = Math.round((width * (i + 1)) / (cast.length + 1));
-    return { id: c.id, spec: c.spec, x, size: c.size ?? Math.round(height * 0.1), yaw: Math.round(((width / 2 - x) / width) * 60), actions: [] };
+    const slot = Math.round((width * (i + 1)) / (cast.length + 1));
+    const x = c.enter === "left" ? -size(c) * 2 : c.enter === "right" ? width + size(c) * 2 : c.x ?? slot;
+    return { id: c.id, spec: c.spec, x, size: size(c), yaw: c.enter ? 0 : Math.round(((width / 2 - x) / width) * 60), actions: [] };
   });
-  const camera = [];
+  const places = { left: width * 0.2, center: width * 0.5, right: width * 0.8 };
+  const camera = [], subtitles = [], beats = [], sitting = new Map();
   let t = title ? 2 : 0.6;
+  const wide = () => ({ x: width / 2, y: height / 2, zoom: 1 });
+  const move = (to, at) => camera.push({ at, duration: 0.6, ...to });
+  const stand = (who, at) => { const sit = sitting.get(who); if (sit) sit.duration = at - sit.at; sitting.delete(who); };
+  let zoomed = false, free = 0;
+  const lookAt = (framing) => { const at = Math.max(free, t - 0.3); move(framing, at); free = at + 0.6; zoomed = framing.zoom > 1; };
+
   for (const [index, line] of lines.entries()) {
+    const where = `line ${index + 1}`;
+    if (line.wait !== undefined && line.who === undefined) { t += line.wait; continue; }
     const who = characters.find((c) => c.id === line.who);
-    if (!who) throw new Error(`line ${index + 1}: "who" must be one of: ${characters.map((c) => c.id).join(", ")}`);
-    if (typeof line.text !== "string" || !line.text) throw new Error(`line ${index + 1}: needs "text"`);
+    if (!who) throw new Error(`${where}: "who" must be one of: ${characters.map((c) => c.id).join(", ")}`);
+    if (!["text", "walk", "sit", "stand", "hold", "face", "pose"].some((k) => line[k] !== undefined)) throw new Error(`${where}: needs text, walk, sit, stand, hold, face or pose`);
+    if (line.walk !== undefined || line.sit !== undefined) {
+      const to = line.sit !== undefined ? props.find((p) => p.id === line.sit)?.x : places[line.walk] ?? line.walk;
+      if (typeof to !== "number") throw new Error(`${where}: ${line.sit !== undefined ? '"sit" must name a chair that has x' : '"walk" must be left, center, right or a number'}`);
+      stand(who, t);
+      if (zoomed) lookAt(wide()); // show the whole stage while someone moves
+      const from = stateAt(who, t).x, seconds = Math.max(1, Math.abs(to - from) / (who.size * 3.5));
+      if (Math.abs(to - from) > 1) { who.actions.push({ type: "walk", at: t, duration: seconds, to }); beats.push(t + seconds / 2); t += seconds + 0.2; }
+      if (line.sit !== undefined) { const sit = { type: "sit", at: t, duration: 1, on: line.sit }; who.actions.push(sit); sitting.set(who, sit); t += 0.6; }
+    }
+    if (line.stand) stand(who, t);
+    if (line.text === undefined && !["face", "pose", "hold"].some((k) => line[k] !== undefined)) continue;
     let duration = line.duration;
-    if (duration === undefined && line.audio) duration = (await loadEnvelope(await resolveAudio(line.audio, audioDir))).seconds;
-    duration ??= Math.min(7, 0.9 + [...line.text].length * 0.07);
-    who.actions.push({ type: "say", at: t, duration, text: line.text, ...(line.audio ? { audio: line.audio } : {}) });
-    for (const kind of ["face", "pose"]) if (line[kind]) who.actions.push({ type: kind, at: t, duration, [kind]: line[kind] });
-    if (closeUps && characters.length > 1) camera.push({ at: Math.max(0, t - 0.3), duration: 0.7, x: who.x, y: height * 0.64, zoom: 1.5 });
+    if (line.text !== undefined) {
+      if (typeof line.text !== "string" || !line.text) throw new Error(`${where}: "text" must be words`);
+      if (duration === undefined && line.audio) duration = (await loadEnvelope(await resolveAudio(line.audio, audioDir))).seconds;
+      duration ??= lineSeconds(line.text);
+      who.actions.push({ type: "say", at: t, duration, text: line.text, ...(line.audio ? { audio: line.audio } : {}) });
+      subtitles.push({ from: t, to: t + duration, text: line.text });
+      if (closeUps && characters.length > 1) {
+        const x = stateAt(who, t).x, xs = characters.map((c) => stateAt(c, t).x).filter((v) => v > 0 && v < width);
+        lookAt(frameShot(x, [...xs, x], who.size, width, height));
+      }
+    }
+    duration ??= 1.5;
+    for (const [kind, key] of [["face", "face"], ["pose", "pose"], ["hold", "prop"]]) if (line[kind] !== undefined) who.actions.push({ type: kind, at: t, duration, [key]: line[kind] });
+    beats.push(t + duration / 2);
     t += duration + 0.5;
   }
-  if (camera.length) {
-    camera.push({ at: t - 0.3, duration: 0.8, x: width / 2, y: height / 2, zoom: 1 });
-    t += 0.6;
+  if (zoomed) lookAt(wide());
+  const duration = Math.round((t + 1) * 100) / 100;
+  for (const who of characters) stand(who, duration);
+  const scene = { width, height, fps, set, camera, characters, props, duration };
+  createScene(scene); // report bad faces, poses, props or specs now
+  return { ...scene, ...(title ? { title } : {}), subtitles, beats };
+}
+
+const stamp = (s) => { const ms = Math.round(s * 1000), p = (v, w = 2) => String(v).padStart(w, "0"); return `${p(Math.floor(ms / 3600000))}:${p(Math.floor(ms / 60000) % 60)}:${p(Math.floor(ms / 1000) % 60)},${p(ms % 1000, 3)}`; };
+/** SRT text for a film made of scripted shots, using each shot's start time. */
+export function toSrt(shots) {
+  let start = 0, index = 1, out = "";
+  for (const shot of shots) {
+    for (const s of shot.subtitles ?? []) out += `${index++}\n${stamp(start + s.from)} --> ${stamp(start + s.to)}\n${s.text}\n\n`;
+    start += Math.round(shot.duration * (shot.fps ?? 30)) / (shot.fps ?? 30);
   }
-  const scene = { width, height, fps, set, camera, characters, duration: Math.round((t + 0.6) * 100) / 100 };
-  createScene(scene); // report bad faces, poses or specs now
-  return title ? { ...scene, title } : scene;
+  return out;
 }

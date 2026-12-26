@@ -6,6 +6,7 @@
 import { characterGroup, svgDocument, createCharacter } from "./index.js";
 import { expression, blend } from "./expression.js";
 import { poseAngles } from "./body.js";
+import { FONT_STACK } from "./raster.js";
 import { backdrop, SETS } from "./backdrop.js";
 import { drawProp, PROPS, HOLDABLE, TOP } from "./props.js";
 import { LIMITS, n, path, INK } from "./draw.js";
@@ -169,11 +170,11 @@ function wrap(text, max = 28) {
   return lines;
 }
 function bubble(text, x, bottom, width) {
-  const lines = wrap(text), w = Math.min(width - 20, Math.max(...lines.map((l) => [...l].length)) * 14 + 44), h = lines.length * 32 + 24;
+  const lines = wrap(text), w = Math.min(width - 20, Math.max(...lines.map((l) => [...l].length)) * 16 + 44), h = lines.length * 38 + 24;
   const cx = clamp(x, w / 2 + 10, width - w / 2 - 10), top = Math.max(10, bottom - h);
   return path(`M ${n(cx - 14)} ${n(top + h - 2)} L ${n(x)} ${n(top + h + 22)} L ${n(cx + 14)} ${n(top + h - 2)} Z`, "#ffffff", INK, 3) +
     `<rect x="${n(cx - w / 2)}" y="${n(top)}" width="${n(w)}" height="${n(h)}" rx="20" fill="#ffffff" stroke="${INK}" stroke-width="3"/>` +
-    lines.map((l, i) => `<text x="${n(cx)}" y="${n(top + 36 + i * 32)}" font-family="sans-serif" font-size="24" text-anchor="middle" fill="${INK}">${escape(l)}</text>`).join("");
+    lines.map((l, i) => `<text x="${n(cx)}" y="${n(top + 40 + i * 38)}" font-family="${FONT_STACK}" font-size="28" text-anchor="middle" fill="${INK}">${escape(l)}</text>`).join("");
 }
 /** Camera centre and zoom at time t. Each move starts where the last one ended. */
 export function cameraAt(scene, t) {

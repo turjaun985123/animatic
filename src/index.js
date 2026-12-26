@@ -44,3 +44,5 @@ export { PROPS } from "./props.js";
 export { scriptToScene } from "./script.js";
 export { createFilm, renderShot } from "./film.js";
 export { exportFilm, soundArgs } from "./export.js";
+export { lineSeconds, frameShot, toSrt } from "./script.js";
+export { storyboard } from "./storyboard.js";

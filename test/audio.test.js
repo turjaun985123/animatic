@@ -20,7 +20,7 @@ test("only audio inside the chosen folder is readable", async () => {
   await assert.rejects(resolveAudio("notes.txt", dir), /audio must be/);
   await assert.rejects(resolveAudio("a.wav", undefined), /audioDir/);
 });
-const can = await import("@resvg/resvg-js").then(() => { execFileSync("ffmpeg", ["-version"]); return true; }).catch(() => false);
+const can = await import("sharp").then(() => { execFileSync("ffmpeg", ["-version"]); return true; }).catch(() => false);
 test("export includes a sound track", { skip: !can }, async () => {
   const dir = mkdtempSync(join(tmpdir(), "b-")), out = join(dir, "o.mp4");
   execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "sine=frequency=300:duration=0.5", join(dir, "v.wav")]);
