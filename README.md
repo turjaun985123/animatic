@@ -1,4 +1,4 @@
-# Animatic 3.6 (alpha)
+# Animatic 3.9 (alpha)
 
 A 2.5D character engine for AI agents, rebuilt from scratch. Characters are JSON in, SVG out.
 
@@ -345,3 +345,49 @@ const scene = await scriptToScene({
 Run the V3.8 demonstration with `npm run demo:v38` (Sharp and FFmpeg required). It writes `out/animatic-v3.8-demo.mp4` and demonstrates obstacle avoidance, target approach, character contact and synchronized formation movement.
 
 **Scope:** V3.8 plans against static axis-aligned rectangular obstacles supplied in the scene. It is not a dynamic navmesh, crowd simulator, live moving-obstacle replanner, or general rigid-body solver. Moving targets are sampled at approach start; re-planning around moving obstacles or targets is a future capability. All compiled routes and sampled character states remain deterministic for arbitrary frame timestamps.
+
+
+## V3.9 agent-native intent planning and target tracking
+
+V3.9 adds a deterministic orchestration layer above the animation timeline. It is not an LLM and does not infer intent from prose: an agent supplies structured intent nodes, and Animatic validates dependencies, schedules shared resources, lowers each node into ordinary actions, and validates the resulting scene.
+
+### Dependency graph and resource-aware scheduling
+
+Use `planScene()` with a normal scene plus an `intents` array. Each intent has a unique `id`, an `actor`, a `kind`, optional `at`/`duration`, and optional `dependsOn` (or `after`) dependencies. Dependencies may be a string or an array. Cycles, unknown IDs, impossible actor references, and explicit starts before dependency completion are rejected.
+
+```js
+import { planScene, exportMp4 } from "animatic";
+
+const scene = planScene({
+  width: 640, height: 360, fps: 15,
+  characters: [{ id: "kael", x: 90 }, { id: "mina", x: 500 }],
+  intents: [
+    { id: "arrive", actor: "kael", kind: "move", x: 300, y: 300, duration: 2 },
+    { id: "line", actor: "kael", kind: "speak", text: "I'm here!", dependsOn: "arrive" },
+    { id: "wave", actor: "mina", kind: "gesture", gesture: "beckon" }
+  ]
+});
+
+console.log(scene.plan.order, scene.plan.nodes);
+```
+
+Independent resources can overlap: speech may run during locomotion, while conflicting movement commands for the same character are serialized. The plan result exposes the resolved order, timing, resource locks and emitted action types.
+
+### Supported intent kinds
+
+`move`/`navigate`, `approach`, `follow`, `interact`, `speak`, `gesture`, `emote`, `look-at`, `wait`, `pickup`, `hold`, `put`, `throw`, `catch`, and `carry` (two-person box carrying). Interactions and pickup can automatically add a path-planned approach before the contact or hold action. `emote` can lower to a face preset and a body reaction in parallel.
+
+### Dynamic follow
+
+A `follow` action tracks a moving character by sampling its state at the requested timestamp. The follower maintains a configurable distance, recomputes a route around the scene's static rectangular obstacles, and remains deterministic for random-access frame rendering:
+
+```json
+{
+  "type": "follow", "target": "mina", "at": 2,
+  "duration": 3, "distance": 82, "style": "walk"
+}
+```
+
+Cyclic follow dependencies are rejected. Target tracking uses timestamp-evaluated character positions; this is not a full crowd simulation or predictive multi-agent planner. The visibility graph still uses static obstacles supplied in the scene.
+
+Direct agent tools accept `intents` on scene inputs. `runAnimate` and direct scene shots in `runMakeVideo` compile the intent plan before export. Run the V3.9 demonstration with `npm run demo:v39` (Sharp and FFmpeg required); it writes `out/animatic-v3.9-demo.mp4`.
