@@ -19,7 +19,7 @@ export function poseAngles(pose) {
   return POSES[pose];
 }
 /** step is null when standing, or the walk cycle phase in radians. */
-export function drawBody(c, r, yaw, pose, step = null, { sit = 0, held = null, crouch = 0, reach = null, footPlant = null, footContact = null, footPlantLift = 0, handGestures = null } = {}) {
+export function drawBody(c, r, yaw, pose, step = null, { sit = 0, held = null, crouch = 0, reach = null, footPlant = null, footContact = null, footPlantLift = 0, handGestures = null, clothSway = 0 } = {}) {
   const angles = poseAngles(pose);
   const { torso, leg, top, hip, foot } = proportions(c, r);
   // sitting and crouching lower the upper body while the feet stay on the floor
@@ -57,13 +57,15 @@ export function drawBody(c, r, yaw, pose, step = null, { sit = 0, held = null, c
     return limb([root, ...(sit > 0 || crouch > 0 || footPlant ? [knee] : []), end], c.pants, r * 0.33) +
       ellipse(x * (1 + 0.5 * sit) + dx + turn * r * 0.18 + side * r * 0.04, foot - lift, r * 0.29, r * 0.16, c.shoes, `stroke="${INK}" stroke-width="${n(r * 0.04)}"`);
   }).join("");
-  const body = `M ${n(-sh * 0.55)} ${n(top)} C ${n(-sh)} ${n(top)} ${n(-sh)} ${n(top + r * 0.35)} ${n(-sh * 0.93)} ${n(hip)} Q 0 ${n(hip + r * 0.15)} ${n(sh * 0.93)} ${n(hip)} C ${n(sh)} ${n(top + r * 0.35)} ${n(sh)} ${n(top)} ${n(sh * 0.55)} ${n(top)} Z`;
+  const cloth = Math.max(-1.8, Math.min(1.8, clothSway));
+  const body = `M ${n(-sh * 0.55)} ${n(top)} C ${n(-sh)} ${n(top)} ${n(-sh)} ${n(top + r * 0.35)} ${n(-sh * 0.93)} ${n(hip)} Q ${n(cloth * r * 0.035)} ${n(hip + r * 0.15 + cloth * r * 0.075)} ${n(sh * 0.93)} ${n(hip)} C ${n(sh)} ${n(top + r * 0.35)} ${n(sh)} ${n(top)} ${n(sh * 0.55)} ${n(top)} Z`;
+  const folds = Math.abs(cloth) < 0.015 ? "" : path(`M ${n(-sh * 0.42)} ${n(hip - r * 0.2)} q ${n(sh * 0.18 + cloth * r * 0.08)} ${n(r * 0.12)} ${n(sh * 0.34)} ${n(r * 0.08)}`, "none", shade(c.shirt, 0.2), r * 0.025, `opacity="${n(Math.min(0.32, Math.abs(cloth) * 0.16))}"`);
   const neck = limb([[turn * r * 0.08, r * 0.7], [0, top + r * 0.08]], shade(c.skin, 0.12), r * 0.27);
   const collar = path(`M ${n(-r * 0.24 + turn * r * 0.1)} ${n(top)} Q ${n(turn * r * 0.15)} ${n(top + r * 0.3)} ${n(r * 0.24 + turn * r * 0.1)} ${n(top)}`, c.skin, INK, r * 0.04);
   // the arm on the far side of a turned body goes behind the torso
   const far = turn > 0.2 ? -1 : turn < -0.2 ? 1 : 0;
   const behind = far ? arm(far) : "", front = [-1, 1].filter((s) => s !== far).map(arm).join("");
-  const upper = behind + neck + path(body, c.shirt, INK, r * 0.04) + collar + front;
+  const upper = behind + neck + path(body, c.shirt, INK, r * 0.04) + folds + collar + front;
   // thighs come toward the viewer when seated, so legs are drawn over the torso
   const low = `<g transform="translate(0 ${n(drop)})">${upper}</g>`;
   return { svg: sit > 0.5 ? low + legs : legs + low, foot, drop };

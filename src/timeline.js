@@ -13,6 +13,7 @@ import { proportions } from "./rig.js";
 import { drawProp, PROPS, HOLDABLE, TOP } from "./props.js";
 import { LIMITS, n, path, INK } from "./draw.js";
 import { TRACK_CHANNELS, TRACK_EASINGS, sortKeys, sampleKeys, mixNumbers } from "./tracks.js";
+import { secondaryMotionAt, validateMotionConfig } from "./motion.js";
 
 export const ACTIONS = ["walk", "say", "face", "pose", "turn", "jump", "sit", "hold", "put", "reach", "react", "gesture", "crouch", "fall", "recover"];
 export const GAIT_STYLES = ["walk", "run", "sneak"];
@@ -163,6 +164,7 @@ export function createScene(input = {}) {
     ids.add(ch.id);
     if (!num(ch.x)) errors.push(`${ch.id}: x must be a number`);
     try { createCharacter(ch.spec ?? {}); } catch (e) { errors.push(`${ch.id}: ${e.message}`); }
+    errors.push(...validateMotionConfig(ch.motion, ch.id));
     validateCharacterTracks(ch, ch.id, errors);
     const busy = {};
     for (const a of actionsOf(ch)) {
@@ -531,8 +533,11 @@ export function stateAt(ch, t, voices) {
   }
   // Small idle motion so nobody stands frozen.
   if (step === null) for (const [key, sign] of [["armL", 1], ["armR", -1]]) arms[key][0] += breath * sign * 1.5;
-  const sway = Math.sin(t * 2.2 + (seed % 5)) * (step === null ? 0.25 : 0.72) + hairLag;
-  return { crouch, air, squash, side, sit, chair, holding, x, yOffset, yaw, headYaw: head.yaw, headTilt: head.tilt, bodyTilt, handGestures, lift, step, footPlant, footContact, gaitBounce, gaitStyle: walkMotion?.gaitStyle ?? null, gaitPhase: walkMotion?.phase ?? null, gaitCycles: walkMotion?.cycles ?? null, arms, face, speech, reachLeft, reachRight, tilt: root.tilt + breath * 0.8 + headLag + headMotion, breath, sway };
+  const secondary = secondaryMotionAt(ch, t, walkMotion?.phase ?? null, actions);
+  arms.armL[1] += secondary.arms;
+  arms.armR[1] -= secondary.arms;
+  const sway = Math.sin(t * 2.2 + (seed % 5)) * (step === null ? 0.25 : 0.72) + hairLag + secondary.hair;
+  return { crouch, air, squash, side, sit, chair, holding, x, yOffset, yaw, headYaw: head.yaw, headTilt: head.tilt + secondary.head, bodyTilt: bodyTilt + secondary.body, handGestures, lift, step, footPlant, footContact, gaitBounce, gaitStyle: walkMotion?.gaitStyle ?? null, gaitPhase: walkMotion?.phase ?? null, gaitCycles: walkMotion?.cycles ?? null, arms, face, speech, reachLeft, reachRight, tilt: root.tilt + breath * 0.8 + headLag + headMotion, breath, sway, clothSway: secondary.cloth, secondary };
 }
 
 const escape = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -676,7 +681,7 @@ export function renderScene(scene, t, voices) {
       const at = propAt(scene, target, a.type === "hold" ? a.at : moment);
       reach.right = { x: at.x - x, y: at.y - (target.size ?? size) * 0.25 - (y + s.yOffset - s.lift) + footHeight(ch.spec, size), weight: w };
     }
-    cast += characterGroup(ch.spec ?? {}, { reach, footPlant: s.footPlant, footContact: s.footContact, footPlantLift: s.gaitBounce, crouch: s.crouch, air: s.air, squash: s.squash, side: s.side, sit: s.sit, held: inHand, handGestures: s.handGestures, x, y: y + s.yOffset - s.lift, size, yaw: s.yaw, headYaw: s.headYaw, headTilt: s.headTilt, bodyTilt: s.bodyTilt, tilt: s.tilt, pose: s.arms, face: s.face, step: s.step, sway: s.sway, id: ch.id });
+    cast += characterGroup(ch.spec ?? {}, { reach, footPlant: s.footPlant, footContact: s.footContact, footPlantLift: s.gaitBounce, crouch: s.crouch, air: s.air, squash: s.squash, side: s.side, sit: s.sit, held: inHand, handGestures: s.handGestures, x, y: y + s.yOffset - s.lift, size, yaw: s.yaw, headYaw: s.headYaw, headTilt: s.headTilt, bodyTilt: s.bodyTilt, tilt: s.tilt, pose: s.arms, face: s.face, step: s.step, sway: s.sway, clothSway: s.clothSway, id: ch.id });
     const tall = (ch.spec?.build === "tall" ? 5.6 : 4.3) * size;
     // bubbles stay in screen space so their text is always readable
     if (s.speech !== null) bubbles += bubble(s.speech, x * main.zoom + main.tx, (y + s.yOffset - s.lift - tall - size * 0.6) * main.zoom + main.ty, W, H, placed);

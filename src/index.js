@@ -16,8 +16,8 @@ let serial = 0;
 /** A character as an SVG group with its feet at (x, y). Angles are in degrees. */
 export function characterGroup(spec, opts = {}) {
   const c = createCharacter(spec);
-  const { x = 0, y = 0, size = 60, yaw = 0, headYaw = 0, headTilt = 0, bodyTilt = 0, pitch = 0, tilt = 0, pose = "stand", face = "neutral", bodyOnly = false, sway = 0, step = null, sit = 0, held = null, side = 0, squash = 1, crouch = 0, reach = null, footPlant = null, footContact = null, footPlantLift = 0, handGestures = null, air = 0, id = `ch${serial++}` } = opts;
-  for (const [key, v] of Object.entries({ x, y, size, yaw, headYaw, headTilt, bodyTilt, pitch, tilt, sway })) if (!Number.isFinite(v)) throw new Error(`${key} must be a number`);
+  const { x = 0, y = 0, size = 60, yaw = 0, headYaw = 0, headTilt = 0, bodyTilt = 0, pitch = 0, tilt = 0, pose = "stand", face = "neutral", bodyOnly = false, sway = 0, step = null, sit = 0, held = null, side = 0, squash = 1, crouch = 0, reach = null, footPlant = null, footContact = null, footPlantLift = 0, handGestures = null, air = 0, clothSway = 0, id = `ch${serial++}` } = opts;
+  for (const [key, v] of Object.entries({ x, y, size, yaw, headYaw, headTilt, bodyTilt, pitch, tilt, sway, clothSway })) if (!Number.isFinite(v)) throw new Error(`${key} must be a number`);
   const clamp = (v, m) => (Math.min(m, Math.max(-m, v)) * Math.PI) / 180;
   const a = clamp(yaw, LIMITS.yaw), b = clamp(pitch, LIMITS.pitch), r = size;
   const ex = typeof face === "string" ? expression(face) : { ...expression(), ...face };
@@ -32,11 +32,11 @@ export function characterGroup(spec, opts = {}) {
       right: reach.right && { ...reach.right, x: reach.right.x * Math.sign(side) },
     } : reach && { ...reach, x: reach.x * Math.sign(side) };
     const sideFace = { ...ex, lookX: Math.max(-1, Math.min(1, ex.lookX + headYaw / 45)) };
-    const view = drawSide(c, sideFace, r, step ?? 0, sway, { pose, sit, held, reach: mirroredReach, footPlant, footContact, footPlantLift, handGestures, headTilt: headTilt + tilt });
+    const view = drawSide(c, sideFace, r, step ?? 0, sway, { pose, sit, held, reach: mirroredReach, footPlant, footContact, footPlantLift, handGestures, headTilt: headTilt + tilt, clothSway });
     const tipped = bodyTilt === 0 ? view.svg : `<g transform="rotate(${n(Math.max(-85, Math.min(85, bodyTilt)))} 0 ${n(view.foot)})">${view.svg}</g>`;
     return `<g transform="translate(${n(x)} ${n(y - view.foot)})">${shadow(view.foot)}<g transform="scale(${n((side < 0 ? -1 : 1) * squash)} 1)">${tipped}</g></g>`;
   }
-  const body = drawBody(c, r, a, pose, step, { sit, held, crouch, reach, footPlant, footContact, footPlantLift, handGestures });
+  const body = drawBody(c, r, a, pose, step, { sit, held, crouch, reach, footPlant, footContact, footPlantLift, handGestures, clothSway });
   const roll = `rotate(${n(Math.min(LIMITS.tilt, Math.max(-LIMITS.tilt, tilt + headTilt)))} 0 ${n(r * 0.9)})`;
   const lower = `translate(0 ${n(body.drop)})`;
   const head = bodyOnly ? "" : `<g transform="${lower} ${roll}">${drawFace(c, ex, p, r, id, headA)}${hairFront(c, p, r, headA)}</g>`;
@@ -53,6 +53,7 @@ export { registerProp, registerSet } from "./plugins.js";
 export { espeakProvider, speak } from "./tts.js";
 export { createScene, compileScene, evaluateFrame, renderFrame, renderScene, stateAt, statesAt, voicedProgress, cameraAt, propAt, ACTIONS, GAIT_STYLES, REACTION_KINDS, GESTURE_KINDS } from "./timeline.js";
 export { TRACK_CHANNELS, TRACK_EASINGS } from "./tracks.js";
+export { MOTION_PRESETS, MOTION_COMPONENTS, springDisplacement, secondaryMotionAt, validateMotionConfig } from "./motion.js";
 export { SETS } from "./backdrop.js";
 export { exportMp4 } from "./export.js";
 export { PROPS } from "./props.js";
