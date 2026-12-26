@@ -12,9 +12,10 @@ import { backdrop, SETS } from "./backdrop.js";
 import { proportions } from "./rig.js";
 import { drawProp, PROPS, HOLDABLE, TOP } from "./props.js";
 import { LIMITS, n, path, INK } from "./draw.js";
+import { TRACK_CHANNELS, TRACK_EASINGS, sortKeys, sampleKeys, mixNumbers } from "./tracks.js";
 
-export const ACTIONS = ["walk", "say", "face", "pose", "turn", "jump", "sit", "hold", "put"];
-const FIELDS = { walk: ["to"], say: ["text"], face: ["face"], pose: ["pose"], turn: ["yaw"], jump: [], sit: ["on"], hold: ["prop"], put: [] };
+export const ACTIONS = ["walk", "say", "face", "pose", "turn", "jump", "sit", "hold", "put", "reach"];
+const FIELDS = { walk: ["to"], say: ["text"], face: ["face"], pose: ["pose"], turn: ["yaw"], jump: [], sit: ["on"], hold: ["prop"], put: [], reach: ["hand", "x", "y"] };
 const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
 const smooth = (u) => { const k = clamp(u); return k * k * (3 - 2 * k); };
 const num = (v) => typeof v === "number" && Number.isFinite(v);
@@ -25,10 +26,12 @@ const compiledScenes = new WeakSet();
 const compiledActions = new WeakMap();
 const compiledCamera = new WeakMap();
 const compiledPropMoves = new WeakMap();
+const compiledTracks = new WeakMap();
 const voicedPrefixes = new WeakMap();
 const actionsOf = (ch) => compiledActions.get(ch) ?? [...(ch.actions ?? [])].sort((a, b) => a.at - b.at);
 const cameraMovesOf = (scene) => compiledCamera.get(scene) ?? [...(scene.camera ?? [])].sort((a, b) => a.at - b.at);
 const propMovesOf = (prop) => compiledPropMoves.get(prop) ?? [...(prop.moves ?? [])].sort((a, b) => a.at - b.at);
+const tracksOf = (ch) => compiledTracks.get(ch) ?? Object.fromEntries(TRACK_CHANNELS.map((name) => [name, sortKeys(ch.tracks?.[name] ?? [])]));
 function deepFreeze(value) {
   if (!value || typeof value !== "object" || Object.isFrozen(value)) return value;
   Object.freeze(value);
@@ -41,7 +44,10 @@ export function compileScene(input = {}) {
   if (input && compiledScenes.has(input)) return input;
   const validated = createScene(input);
   const scene = structuredClone(validated);
-  for (const ch of scene.characters) compiledActions.set(ch, Object.freeze([...ch.actions].sort((a, b) => a.at - b.at)));
+  for (const ch of scene.characters) {
+    compiledActions.set(ch, Object.freeze([...(ch.actions ?? [])].sort((a, b) => a.at - b.at)));
+    compiledTracks.set(ch, Object.freeze(Object.fromEntries(TRACK_CHANNELS.map((name) => [name, sortKeys(ch.tracks?.[name] ?? [])]))));
+  }
   compiledCamera.set(scene, Object.freeze([...scene.camera].sort((a, b) => a.at - b.at)));
   for (const prop of scene.props) compiledPropMoves.set(prop, Object.freeze([...(prop.moves ?? [])].sort((a, b) => a.at - b.at)));
   deepFreeze(scene);
@@ -61,6 +67,43 @@ export function renderFrame(scene, time, voices) {
   if (!num(time) || time < 0) throw new Error("time must be a non-negative number");
   const compiled = compiledScenes.has(scene) ? scene : compileScene(scene);
   return renderScene(compiled, time, voices);
+}
+
+function validateCharacterTracks(ch, id, errors) {
+  if (ch.tracks === undefined) return;
+  if (!ch.tracks || typeof ch.tracks !== "object" || Array.isArray(ch.tracks)) {
+    errors.push(`${id}: tracks must be an object`);
+    return;
+  }
+  for (const name of Object.keys(ch.tracks)) if (!TRACK_CHANNELS.includes(name)) errors.push(`${id}: unknown track channel "${name}"`);
+  for (const name of TRACK_CHANNELS) {
+    const keys = ch.tracks[name];
+    if (keys === undefined) continue;
+    if (!Array.isArray(keys) || keys.length === 0) { errors.push(`${id}: tracks.${name} must be a non-empty array`); continue; }
+    const ordered = [...keys].sort((a, b) => (a?.at ?? 0) - (b?.at ?? 0));
+    let last = -Infinity;
+    for (const key of ordered) {
+      const where = `${id} tracks.${name} key at ${key?.at}`;
+      if (!key || typeof key !== "object" || !num(key.at) || key.at < 0) { errors.push(`${id}: tracks.${name} keys need at >= 0`); continue; }
+      if (key.at <= last) errors.push(`${where}: key times must be unique`);
+      last = key.at;
+      if (key.ease !== undefined && !TRACK_EASINGS.includes(key.ease)) errors.push(`${where}: ease must be ${TRACK_EASINGS.join(", ")}`);
+      if (name === "root") {
+        const fields = ["x", "y", "yaw", "tilt"];
+        if (!fields.some((field) => key[field] !== undefined)) errors.push(`${where}: needs x, y, yaw or tilt`);
+        for (const field of fields) if (key[field] !== undefined && !num(key[field])) errors.push(`${where}: ${field} must be a number`);
+      } else if (name === "pose") {
+        if (typeof key.value !== "string") errors.push(`${where}: value must be a pose name`);
+        else try { poseAngles(key.value); } catch (error) { errors.push(`${where}: ${error.message}`); }
+      } else if (name === "face") {
+        if (typeof key.value !== "string") errors.push(`${where}: value must be an expression name`);
+        else try { expression(key.value); } catch (error) { errors.push(`${where}: ${error.message}`); }
+      } else if (name === "look") {
+        if (key.x === undefined && key.y === undefined) errors.push(`${where}: needs x or y`);
+        for (const field of ["x", "y"]) if (key[field] !== undefined && (!num(key[field]) || key[field] < -1 || key[field] > 1)) errors.push(`${where}: ${field} must be between -1 and 1`);
+      }
+    }
+  }
 }
 
 export function createScene(input = {}) {
@@ -108,6 +151,7 @@ export function createScene(input = {}) {
     ids.add(ch.id);
     if (!num(ch.x)) errors.push(`${ch.id}: x must be a number`);
     try { createCharacter(ch.spec ?? {}); } catch (e) { errors.push(`${ch.id}: ${e.message}`); }
+    validateCharacterTracks(ch, ch.id, errors);
     const busy = {};
     for (const a of actionsOf(ch)) {
       const where = `${ch.id} ${a.type} at ${a.at}`;
@@ -117,6 +161,11 @@ export function createScene(input = {}) {
       if (a.type === "walk" && a.to !== undefined && !num(a.to)) errors.push(`${where}: "to" must be a number`);
       if (a.type === "walk" && a.cadence !== undefined && !(num(a.cadence) && a.cadence > 0 && a.cadence <= 8)) errors.push(`${where}: "cadence" must be greater than 0 and at most 8 cycles/second`);
       if (a.type === "walk" && a.stride !== undefined && !(num(a.stride) && a.stride > 0)) errors.push(`${where}: "stride" must be a positive number`);
+      if (a.type === "reach") {
+        if (!["left", "right"].includes(a.hand)) errors.push(`${where}: hand must be left or right`);
+        if (!num(a.x) || !num(a.y)) errors.push(`${where}: reach needs numeric world-space x and y`);
+        if (a.bend !== undefined && ![-1, 1].includes(a.bend)) errors.push(`${where}: bend must be -1 or 1`);
+      }
       if (a.view !== undefined && !["side", "front"].includes(a.view)) errors.push(`${where}: "view" must be side or front`);
       if (a.type === "turn" && a.yaw !== undefined && !num(a.yaw)) errors.push(`${where}: "yaw" must be a number`);
       if (a.type === "say" && a.text !== undefined && typeof a.text !== "string") errors.push(`${where}: "text" must be a string`);
@@ -129,8 +178,9 @@ export function createScene(input = {}) {
         if (a.x !== undefined && !num(a.x)) errors.push(`${where}: "x" must be a number`);
         if (a.on !== undefined && !SURFACES().includes(byId.get(a.on)?.type)) errors.push(`${where}: "on" must name a table or box`);
       }
-      if (a.at < (busy[a.type] ?? 0) - 1e-9) errors.push(`${where}: overlaps another ${a.type}`);
-      busy[a.type] = a.at + a.duration;
+      const busyKey = a.type === "reach" ? `reach:${a.hand}` : a.type;
+      if (a.at < (busy[busyKey] ?? 0) - 1e-9) errors.push(`${where}: overlaps another ${a.type}${a.type === "reach" ? ` on the ${a.hand} hand` : ""}`);
+      busy[busyKey] = a.at + a.duration;
     }
   }
   // a seated character has to be next to the chair: walk there first
@@ -171,13 +221,38 @@ function blinkAt(t, seed) {
   const u = (t - i * period - r * 2.6) / 0.18;
   return u > 0 && u < 1 ? Math.sin(u * Math.PI) : 0;
 }
+function sampleRootTrack(ch, t) {
+  const initial = { x: ch.x, y: 0, yaw: ch.yaw ?? 0, tilt: 0 };
+  return sampleKeys(tracksOf(ch).root, t, initial,
+    (key, previous) => ({ ...previous, ...Object.fromEntries(["x", "y", "yaw", "tilt"].filter((field) => key[field] !== undefined).map((field) => [field, key[field]])) }),
+    mixNumbers);
+}
+function samplePoseTrack(ch, t, initial) {
+  return sampleKeys(tracksOf(ch).pose, t, initial,
+    (key) => poseAngles(key.value),
+    (a, b, k) => Object.fromEntries(["armL", "armR"].map((side) => [side, a[side].map((v, i) => v + (b[side][i] - v) * k)])));
+}
+function sampleFaceTrack(ch, t, initial) {
+  return sampleKeys(tracksOf(ch).face, t, initial,
+    (key) => expression(key.value),
+    (a, b, k) => blend(a, b, k));
+}
+function sampleLookTrack(ch, t, initial) {
+  return sampleKeys(tracksOf(ch).look, t, initial,
+    (key, previous) => ({ x: key.x ?? previous.x, y: key.y ?? previous.y }),
+    mixNumbers);
+}
+
 /** voices maps a say action to the envelope of its audio file. */
 export function stateAt(ch, t, voices) {
   const actions = actionsOf(ch);
   const seed = seedOf(ch.id);
   let side = 0, sit = 0, chair = null, holding = null, carry = null, crouch = 0, air = 0, x = ch.x, yaw = ch.yaw ?? 0, lift = 0, step = null, speech = null, mouth = 0, lips = null, squash = 1;
-  let face = expression(ch.face ?? "neutral");
-  const base = poseAngles(ch.pose ?? "stand");
+  let reachLeft = null, reachRight = null, yOffset = 0;
+  let face = sampleFaceTrack(ch, t, expression(ch.face ?? "neutral"));
+  const base = samplePoseTrack(ch, t, poseAngles(ch.pose ?? "stand"));
+  const look = sampleLookTrack(ch, t, { x: face.lookX, y: face.lookY });
+  face = { ...face, lookX: look.x, lookY: look.y };
   let arms = { armL: [...base.armL], armR: [...base.armR] };
   for (const a of actions) {
     if (t < a.at) continue;
@@ -200,6 +275,12 @@ export function stateAt(ch, t, voices) {
         arms.armL[0] += Math.sin(step) * 16 * w;
         arms.armR[0] -= Math.sin(step) * 16 * w;
         lift += Math.abs(Math.cos(step)) * (ch.size ?? 60) * 0.07 * w;
+      }
+    } else if (a.type === "reach") {
+      const w = weight(a, t);
+      if (w > 0) {
+        const value = { x: a.x, y: a.y, weight: w, bend: a.bend ?? 1 };
+        if (a.hand === "left") reachLeft = value; else reachRight = value;
       }
     } else if (a.type === "hold") {
       // once picked up, an item stays in the hand until it is put down
@@ -249,12 +330,18 @@ export function stateAt(ch, t, voices) {
     if (moved("armR") > 20 && moved("armL") < 18) arms.armL = arms.armL.map((v, i) => v + (arms.armR[i] - v) * k);
     arms.armR = arms.armR.map((v, i) => v + ([35, 75][i] - v) * k);
   }
+  // Declarative root tracks are an absolute transform layer over action-driven motion.
+  const rootKeys = tracksOf(ch).root;
+  const root = rootKeys.length ? sampleRootTrack(ch, t) : { x, y: 0, yaw, tilt: 0 };
+  if (rootKeys.some((key) => key.x !== undefined)) x = root.x;
+  if (rootKeys.some((key) => key.y !== undefined)) yOffset = root.y;
+  if (rootKeys.some((key) => key.yaw !== undefined)) yaw = root.yaw;
   const lids = blinkAt(t, seed);
   face = { ...face, wide: lips === null ? face.wide : face.wide * lips, open: face.open * (1 - lids), mouth: Math.max(speech === null ? face.mouth : face.mouth * 0.15, mouth) };
   const breath = Math.sin(t * Math.PI * 0.6 + (seed % 7));
   // small idle motion so nobody stands frozen
   if (step === null) for (const [key, sign] of [["armL", 1], ["armR", -1]]) arms[key][0] += breath * sign * 1.5;
-  return { crouch, air, squash, side, sit, chair, holding, x, yaw, lift, step, arms, face, speech, tilt: breath * 0.8, breath, sway: Math.sin(t * 2.2 + (seed % 5)) * (step === null ? 0.25 : 1) };
+  return { crouch, air, squash, side, sit, chair, holding, x, yOffset, yaw, lift, step, arms, face, speech, reachLeft, reachRight, tilt: root.tilt + breath * 0.8, breath, sway: Math.sin(t * 2.2 + (seed % 5)) * (step === null ? 0.25 : 1) };
 }
 
 const escape = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -344,7 +431,7 @@ export function statesAt(scene, t, voices) {
   if (speaker) {
     const from = states[scene.characters.indexOf(speaker)].x, k = smooth((t - started) / 0.3) * smooth((ends - t) / 0.3);
     scene.characters.forEach((ch, i) => {
-      const s = states[i], turns = (ch.actions ?? []).some((a) => a.type === "turn" && a.at <= t);
+      const s = states[i], turns = (ch.actions ?? []).some((a) => a.type === "turn" && a.at <= t) || tracksOf(ch).root.some((key) => key.yaw !== undefined && key.at <= t);
       if (ch === speaker || s.speech !== null || s.step !== null || s.face.lookX !== 0) return;
       const dir = Math.sign(from - s.x);
       s.face = { ...s.face, lookX: dir * 0.8 * k };
@@ -383,22 +470,25 @@ export function renderScene(scene, t, voices) {
     const item = props.find((p) => p.id === s.holding);
     const inHand = item ? (hx, hy) => `<g transform="translate(${n(hx + (item.size ?? size) * 0.12)} ${n(hy + (item.size ?? size) * 0.04)})">${drawProp(item.type, item.size ?? size, item.color)}</g>` : null;
     // the hand stretches to where an item is picked up or set down
-    let reach = null;
+    const reach = {
+      left: s.reachLeft ? { ...s.reachLeft, x: s.reachLeft.x - x, y: s.reachLeft.y - (y + s.yOffset - s.lift) + footHeight(ch.spec, size) } : null,
+      right: s.reachRight ? { ...s.reachRight, x: s.reachRight.x - x, y: s.reachRight.y - (y + s.yOffset - s.lift) + footHeight(ch.spec, size) } : null,
+    };
     for (const a of actionsOf(ch)) {
       if (a.type !== "hold" && a.type !== "put") continue;
       const moment = a.type === "hold" ? a.at + reachTime(a) : releaseTime(a), span = a.type === "hold" ? reachTime(a) : 0.3;
-      const weight = stretch(t, moment, span);
-      if (!(weight > 0)) continue;
+      const w = stretch(t, moment, span);
+      if (!(w > 0)) continue;
       const carried = a.type === "put" ? actionsOf(ch).filter((h) => h.type === "hold" && h.at < a.at).at(-1)?.prop : a.prop;
       const target = props.find((p) => p.id === carried);
       if (!target) continue;
       const at = propAt(scene, target, a.type === "hold" ? a.at : moment);
-      reach = { x: at.x - x, y: at.y - (target.size ?? size) * 0.25 - (y - s.lift) + footHeight(ch.spec, size), weight };
+      reach.right = { x: at.x - x, y: at.y - (target.size ?? size) * 0.25 - (y + s.yOffset - s.lift) + footHeight(ch.spec, size), weight: w };
     }
-    cast += characterGroup(ch.spec ?? {}, { reach, crouch: s.crouch, air: s.air, squash: s.squash, side: s.side, sit: s.sit, held: inHand, x, y: y - s.lift, size, yaw: s.yaw, tilt: s.tilt, pose: s.arms, face: s.face, step: s.step, sway: s.sway, id: ch.id });
+    cast += characterGroup(ch.spec ?? {}, { reach, crouch: s.crouch, air: s.air, squash: s.squash, side: s.side, sit: s.sit, held: inHand, x, y: y + s.yOffset - s.lift, size, yaw: s.yaw, tilt: s.tilt, pose: s.arms, face: s.face, step: s.step, sway: s.sway, id: ch.id });
     const tall = (ch.spec?.build === "tall" ? 5.6 : 4.3) * size;
     // bubbles stay in screen space so their text is always readable
-    if (s.speech !== null) bubbles += bubble(s.speech, x * main.zoom + main.tx, (y - tall - size * 0.6) * main.zoom + main.ty, W, H, placed);
+    if (s.speech !== null) bubbles += bubble(s.speech, x * main.zoom + main.tx, (y + s.yOffset - s.lift - tall - size * 0.6) * main.zoom + main.ty, W, H, placed);
   }
   cast += propLayer(true);
   return svgDocument(W, H, out + layer(1, cast) + bubbles, scene.background);

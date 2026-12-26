@@ -1,4 +1,4 @@
-# Animatic 3 (alpha)
+# Animatic 3.2 (alpha)
 
 A 2.5D character engine for AI agents, rebuilt from scratch. Characters are JSON in, SVG out.
 
@@ -48,3 +48,49 @@ Props: chair, table, ball, phone, box, cup; characters can `sit` and `hold`, and
 - Video export uses a bounded frame queue and accepts `{ workers, quality, signal, onProgress }`. Worker count defaults conservatively to at most two.
 
 Run the V3.1 demonstration with `npm run demo:v31` (requires Sharp and FFmpeg). It writes `out/animatic-v3.1-demo.mp4`.
+
+
+## V3.2 agent-native motion tracks
+
+Animatic remains a headless, JSON-first engine. Agents describe movement and timing directly; no visual editor is required.
+
+A character can define independent keyframe channels under `tracks`:
+
+```js
+{
+  id: "hero",
+  x: 180,
+  tracks: {
+    root: [
+      { at: 0, x: 180, ease: "ease-out" },
+      { at: 2, x: 320, y: -8, yaw: 12 }
+    ],
+    pose: [
+      { at: 0, value: "stand" },
+      { at: 1, value: "wave", ease: "smooth" },
+      { at: 2.5, value: "stand" }
+    ],
+    face: [
+      { at: 0, value: "neutral" },
+      { at: 1.2, value: "happy" }
+    ],
+    look: [
+      { at: 0, x: 0, y: 0 },
+      { at: 1.5, x: 0.8, y: -0.2 }
+    ]
+  },
+  actions: [
+    { type: "reach", hand: "right", at: 2, duration: 1, x: 360, y: 245 }
+  ]
+}
+```
+
+- `root` animates absolute world `x`, vertical `y` offset, `yaw` and `tilt`. Only fields present in the channel override action-driven values.
+- `pose` blends numeric arm angles between named pose presets.
+- `face` blends all numeric expression properties.
+- `look` animates gaze offsets from -1 to 1.
+- `ease` can be `linear`, `smooth`, `ease-in`, `ease-out` or `hold`; it controls the segment after that key.
+- `reach` targets a world-space point with either hand. Both hands can reach simultaneously, using two-bone IK; optional `bend` is -1 or 1.
+- Track keys are compiled, sorted, validated and frozen with the scene snapshot. Rendering remains deterministic and can sample any timestamp.
+
+Run the V3.2 feature demo with `npm run demo:v32` (Sharp and FFmpeg required). It writes `out/animatic-v3.2-demo.mp4`.

@@ -23,7 +23,7 @@ export function drawSide(c, ex, r, step, sway, { pose = "stand", sit = 0, held =
     const [da, db] = degrees(angles[key].map((v, i) => v - POSES.stand[key][i]));
     const a = Math.sin(phase) * (item ? 0.1 : 0.55) + da, len = torso * 0.45, s = [0, top + r * 0.27];
     let joints = chain(s, a, 0.35 + db, len, len);
-    if (target) joints = reachFor(joints, { ...target, y: target.y - drop }, len, len, 1);
+    if (target) joints = reachFor(joints, { ...target, y: target.y - drop }, len, len, target.bend ?? 1);
     const { mid: elbow, end: hand } = joints;
     const sleeve = [(s[0] + elbow[0] * 3) / 4, (s[1] + elbow[1] * 3) / 4];
     if (key === "armR") raised = hand[1] < top;
@@ -54,7 +54,7 @@ export function drawSide(c, ex, r, step, sway, { pose = "stand", sit = 0, held =
   const glasses = c.glasses ? ellipse(r * 0.62, eyeY, r * 0.22, r * 0.3, "none", `stroke="#4a3b52" stroke-width="${n(r * 0.045)}"`) + path(`M ${n(r * 0.4)} ${n(eyeY)} L ${n(-r * 0.15)} ${n(eyeY)}`, "none", "#4a3b52", r * 0.045) : "";
   const neck = limb([[0, r * 0.7], [0, top + r * 0.08]], shade(c.skin, 0.12), r * 0.26);
   const lower = (svg) => (drop ? `<g transform="translate(0 ${n(drop)})">${svg}</g>` : svg);
-  const far = oneArm(step, 0.2, "armL"), near = oneArm(step + Math.PI, 0, "armR", held, reach);
+  const far = oneArm(step, 0.2, "armL", null, reach?.left), near = oneArm(step + Math.PI, 0, "armR", held, reach?.right ?? (reach?.x !== undefined ? reach : null));
   const behind = lower(back) + lower(far), legs = oneLeg(step + Math.PI, 0.2) + oneLeg(step, 0);
   return { foot, svg: behind + legs + lower(neck + path(body, c.shirt, INK, lw) + (raised ? "" : near) + head + blush + eye + brow + mouth + ear + hair + glasses + (raised ? near : "")) };
 }

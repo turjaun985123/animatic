@@ -26,7 +26,11 @@ export function characterGroup(spec, opts = {}) {
   const grow = Math.max(0.5, 1 - air / (r * 4));
   const shadow = (foot) => ellipse(0, foot + r * 0.1 + air, r * 0.95 * grow, r * 0.17 * grow, "#2b1c3a", 'opacity="0.16"');
   if (side) { // 1 faces right, -1 faces left
-    const view = drawSide(c, ex, r, step ?? 0, sway, { pose, sit, held, reach: reach && { ...reach, x: reach.x * Math.sign(side) } });
+    const mirroredReach = reach && (reach.left || reach.right) ? {
+      left: reach.left && { ...reach.left, x: reach.left.x * Math.sign(side) },
+      right: reach.right && { ...reach.right, x: reach.right.x * Math.sign(side) },
+    } : reach && { ...reach, x: reach.x * Math.sign(side) };
+    const view = drawSide(c, ex, r, step ?? 0, sway, { pose, sit, held, reach: mirroredReach });
     return `<g transform="translate(${n(x)} ${n(y - view.foot)})">${shadow(view.foot)}<g transform="scale(${n((side < 0 ? -1 : 1) * squash)} 1)">${view.svg}</g></g>`;
   }
   const body = drawBody(c, r, a, pose, step, { sit, held, crouch, reach });
@@ -44,6 +48,7 @@ export { drawCharacterTool, runDrawCharacter, animateTool, runAnimate, videoTool
 export { registerProp, registerSet } from "./plugins.js";
 export { espeakProvider, speak } from "./tts.js";
 export { createScene, compileScene, evaluateFrame, renderFrame, renderScene, stateAt, statesAt, voicedProgress, cameraAt, propAt, ACTIONS } from "./timeline.js";
+export { TRACK_CHANNELS, TRACK_EASINGS } from "./tracks.js";
 export { SETS } from "./backdrop.js";
 export { exportMp4 } from "./export.js";
 export { PROPS } from "./props.js";
