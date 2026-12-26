@@ -2,8 +2,9 @@
 import { n, INK, shade, light, path, ellipse } from "./draw.js";
 import { proportions, chain, reachFor, degrees, solveIK } from "./rig.js";
 import { poseAngles, POSES } from "./body.js";
+import { drawHand } from "./hands.js";
 
-export function drawSide(c, ex, r, step, sway, { pose = "stand", sit = 0, held = null, reach = null, footPlant = null, footContact = null, footPlantLift = 0 } = {}) {
+export function drawSide(c, ex, r, step, sway, { pose = "stand", sit = 0, held = null, reach = null, footPlant = null, footContact = null, footPlantLift = 0, handGestures = null, headTilt = 0 } = {}) {
   const { torso, leg, top, hip, foot } = proportions(c, r);
   const lw = r * 0.04, drop = leg * 0.5 * sit, angles = poseAngles(pose);
   const stroke = `stroke="${INK}" stroke-width="${n(lw)}"`;
@@ -29,7 +30,9 @@ export function drawSide(c, ex, r, step, sway, { pose = "stand", sit = 0, held =
     const { mid: elbow, end: hand } = joints;
     const sleeve = [(s[0] + elbow[0] * 3) / 4, (s[1] + elbow[1] * 3) / 4];
     if (key === "armR") raised = hand[1] < top;
-    return limb([s, elbow, hand], shade(c.skin, tone), r * 0.19) + limb([s, sleeve], shade(c.shirt, tone), r * 0.3) + ellipse(hand[0], hand[1], r * 0.14, r * 0.14, shade(c.skin, tone), stroke) + (item ? item(hand[0], hand[1]) : "");
+    const gesture = handGestures?.[key === "armL" ? "left" : "right"];
+    const handSvg = gesture ? drawHand(hand[0], hand[1], r, shade(c.skin, tone), gesture.kind, gesture.weight ?? 0, 1) : ellipse(hand[0], hand[1], r * 0.14, r * 0.14, shade(c.skin, tone), stroke);
+    return limb([s, elbow, hand], shade(c.skin, tone), r * 0.19) + limb([s, sleeve], shade(c.shirt, tone), r * 0.3) + handSvg + (item ? item(hand[0], hand[1]) : "");
   };
   const body = `M ${n(-r * 0.22)} ${n(top)} C ${n(-r * 0.46)} ${n(top + r * 0.3)} ${n(-r * 0.36)} ${n(hip)} ${n(-r * 0.3)} ${n(hip)} Q 0 ${n(hip + r * 0.14)} ${n(r * 0.3)} ${n(hip)} C ${n(r * 0.42)} ${n(hip - r * 0.4)} ${n(r * 0.42)} ${n(top + r * 0.2)} ${n(r * 0.22)} ${n(top)} Z`;
   const head = path(`M ${n(-r)} ${n(-r * 0.1)} C ${n(-r)} ${n(-r * 1.4)} ${n(r)} ${n(-r * 1.4)} ${n(r * 0.95)} ${n(-r * 0.1)} Q ${n(r * 0.93)} ${n(r * 0.12)} ${n(r * 1.14)} ${n(r * 0.32)} Q ${n(r * 1.08)} ${n(r * 0.44)} ${n(r * 0.9)} ${n(r * 0.45)} C ${n(r * 0.9)} ${n(r * 1.1)} ${n(r * 0.2)} ${n(r * 1.12)} ${n(-r * 0.2)} ${n(r * 0.88)} C ${n(-r * 0.7)} ${n(r * 0.75)} ${n(-r)} ${n(r * 0.35)} ${n(-r)} ${n(-r * 0.1)} Z`, c.skin, INK, lw);
@@ -58,5 +61,7 @@ export function drawSide(c, ex, r, step, sway, { pose = "stand", sit = 0, held =
   const lower = (svg) => (drop ? `<g transform="translate(0 ${n(drop)})">${svg}</g>` : svg);
   const far = oneArm(step, 0.2, "armL", null, reach?.left), near = oneArm(step + Math.PI, 0, "armR", held, reach?.right ?? (reach?.x !== undefined ? reach : null));
   const behind = lower(back) + lower(far), legs = oneLeg(step + Math.PI, 0.2, footPlant?.left ?? null, footContact?.left ? footPlantLift : 0) + oneLeg(step, 0, footPlant?.right ?? null, footContact?.right ? footPlantLift : 0);
-  return { foot, svg: behind + legs + lower(neck + path(body, c.shirt, INK, lw) + (raised ? "" : near) + head + blush + eye + brow + mouth + ear + hair + glasses + (raised ? near : "")) };
+  const headContent = head + blush + eye + brow + mouth + ear + hair + glasses;
+  const headFace = headTilt === 0 ? headContent : `<g transform="rotate(${n(headTilt)} 0 0)">${headContent}</g>`;
+  return { foot, svg: behind + legs + lower(neck + path(body, c.shirt, INK, lw) + (raised ? "" : near) + headFace + (raised ? near : "")) };
 }

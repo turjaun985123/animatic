@@ -14,15 +14,16 @@ import { drawProp, PROPS, HOLDABLE, TOP } from "./props.js";
 import { LIMITS, n, path, INK } from "./draw.js";
 import { TRACK_CHANNELS, TRACK_EASINGS, sortKeys, sampleKeys, mixNumbers } from "./tracks.js";
 
-export const ACTIONS = ["walk", "say", "face", "pose", "turn", "jump", "sit", "hold", "put", "reach", "react"];
+export const ACTIONS = ["walk", "say", "face", "pose", "turn", "jump", "sit", "hold", "put", "reach", "react", "gesture", "crouch", "fall", "recover"];
 export const GAIT_STYLES = ["walk", "run", "sneak"];
 export const REACTION_KINDS = ["anticipate", "recoil", "nod", "shake", "settle"];
+export const GESTURE_KINDS = ["open", "point", "fist", "pinch", "thumbs-up", "beckon", "stop"];
 const GAITS = {
   walk: { stride: 1, cadence: 1, lift: 1 },
   run: { stride: 0.92, cadence: 1.3, lift: 1.65 },
   sneak: { stride: 1.12, cadence: 0.65, lift: 0.55 },
 };
-const FIELDS = { walk: ["to"], say: ["text"], face: ["face"], pose: ["pose"], turn: ["yaw"], jump: [], sit: ["on"], hold: ["prop"], put: [], reach: ["hand", "x", "y"], react: ["kind"] };
+const FIELDS = { walk: ["to"], say: ["text"], face: ["face"], pose: ["pose"], turn: ["yaw"], jump: [], sit: ["on"], hold: ["prop"], put: [], reach: ["hand", "x", "y"], react: ["kind"], gesture: ["hand", "gesture"], crouch: [], fall: [], recover: [] };
 const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
 const smooth = (u) => { const k = clamp(u); return k * k * (3 - 2 * k); };
 const num = (v) => typeof v === "number" && Number.isFinite(v);
@@ -108,6 +109,10 @@ function validateCharacterTracks(ch, id, errors) {
       } else if (name === "look") {
         if (key.x === undefined && key.y === undefined) errors.push(`${where}: needs x or y`);
         for (const field of ["x", "y"]) if (key[field] !== undefined && (!num(key[field]) || key[field] < -1 || key[field] > 1)) errors.push(`${where}: ${field} must be between -1 and 1`);
+      } else if (name === "head") {
+        if (key.yaw === undefined && key.tilt === undefined) errors.push(`${where}: needs yaw or tilt`);
+        if (key.yaw !== undefined && (!num(key.yaw) || key.yaw < -45 || key.yaw > 45)) errors.push(`${where}: yaw must be between -45 and 45 degrees`);
+        if (key.tilt !== undefined && (!num(key.tilt) || key.tilt < -25 || key.tilt > 25)) errors.push(`${where}: tilt must be between -25 and 25 degrees`);
       }
     }
   }
@@ -170,6 +175,12 @@ export function createScene(input = {}) {
       if (a.type === "walk" && a.stride !== undefined && !(num(a.stride) && a.stride > 0)) errors.push(`${where}: "stride" must be a positive number`);
       if (a.type === "walk" && a.style !== undefined && !GAIT_STYLES.includes(a.style)) errors.push(`${where}: "style" must be ${GAIT_STYLES.join(", ")}`);
       if (a.type === "react" && !REACTION_KINDS.includes(a.kind)) errors.push(`${where}: "kind" must be ${REACTION_KINDS.join(", ")}`);
+      if (a.type === "gesture") {
+        if (!["left", "right", "both"].includes(a.hand)) errors.push(`${where}: hand must be left, right or both`);
+        if (!GESTURE_KINDS.includes(a.gesture)) errors.push(`${where}: gesture must be ${GESTURE_KINDS.join(", ")}`);
+      }
+      if (a.type === "crouch" && a.amount !== undefined && !(num(a.amount) && a.amount >= 0 && a.amount <= 1)) errors.push(`${where}: amount must be between 0 and 1`);
+      if (a.type === "fall" && a.direction !== undefined && ![-1, 1].includes(a.direction)) errors.push(`${where}: direction must be -1 or 1`);
       if (a.type === "reach") {
         if (!["left", "right"].includes(a.hand)) errors.push(`${where}: hand must be left or right`);
         if (!num(a.x) || !num(a.y)) errors.push(`${where}: reach needs numeric world-space x and y`);
@@ -187,9 +198,13 @@ export function createScene(input = {}) {
         if (a.x !== undefined && !num(a.x)) errors.push(`${where}: "x" must be a number`);
         if (a.on !== undefined && !SURFACES().includes(byId.get(a.on)?.type)) errors.push(`${where}: "on" must name a table or box`);
       }
-      const busyKey = a.type === "reach" ? `reach:${a.hand}` : a.type;
-      if (a.at < (busy[busyKey] ?? 0) - 1e-9) errors.push(`${where}: overlaps another ${a.type}${a.type === "reach" ? ` on the ${a.hand} hand` : ""}`);
-      busy[busyKey] = a.at + a.duration;
+      const busyKeys = a.type === "reach" ? [`reach:${a.hand}`]
+        : a.type === "gesture" ? (a.hand === "both" ? ["gesture:left", "gesture:right"] : [`gesture:${a.hand}`])
+          : [a.type];
+      for (const busyKey of busyKeys) {
+        if (a.at < (busy[busyKey] ?? 0) - 1e-9) errors.push(`${where}: overlaps another ${a.type}${a.type === "reach" || a.type === "gesture" ? ` on the ${a.hand} hand` : ""}`);
+        busy[busyKey] = a.at + a.duration;
+      }
     }
   }
   // a seated character has to be next to the chair: walk there first
@@ -249,6 +264,11 @@ function sampleFaceTrack(ch, t, initial) {
 function sampleLookTrack(ch, t, initial) {
   return sampleKeys(tracksOf(ch).look, t, initial,
     (key, previous) => ({ x: key.x ?? previous.x, y: key.y ?? previous.y }),
+    mixNumbers);
+}
+function sampleHeadTrack(ch, t, initial) {
+  return sampleKeys(tracksOf(ch).head, t, initial,
+    (key, previous) => ({ yaw: key.yaw ?? previous.yaw, tilt: key.tilt ?? previous.tilt }),
     mixNumbers);
 }
 
@@ -334,11 +354,13 @@ export function stateAt(ch, t, voices) {
   const actions = actionsOf(ch);
   const walkSegments = walkSegmentsFor(ch, actions);
   const seed = seedOf(ch.id);
-  let side = 0, sit = 0, chair = null, holding = null, carry = null, crouch = 0, air = 0, x = ch.x, yaw = ch.yaw ?? 0, lift = 0, step = null, speech = null, mouth = 0, lips = null, squash = 1;
+  let side = 0, sit = 0, chair = null, holding = null, carry = null, crouch = 0, air = 0, x = ch.x, yaw = ch.yaw ?? 0, lift = 0, step = null, speech = null, mouth = 0, lips = null, squash = 1, bodyTilt = 0;
   let reachLeft = null, reachRight = null, yOffset = 0, footPlant = null, footContact = null, gaitBounce = 0, walkMotion = null, walkPhaseBase = 0, headMotion = 0, reactionYaw = 0;
+  const handGestures = { left: null, right: null };
   let face = sampleFaceTrack(ch, t, expression(ch.face ?? "neutral"));
   const base = samplePoseTrack(ch, t, poseAngles(ch.pose ?? "stand"));
   const look = sampleLookTrack(ch, t, { x: face.lookX, y: face.lookY });
+  const head = sampleHeadTrack(ch, t, { yaw: 0, tilt: 0 });
   face = { ...face, lookX: look.x, lookY: look.y };
   let arms = { armL: [...base.armL], armR: [...base.armR] };
   for (const a of actions) {
@@ -400,6 +422,32 @@ export function stateAt(ch, t, voices) {
         yOffset += (ch.size ?? 60) * 0.018 * damped;
         arms.armL[0] += 2.5 * damped; arms.armR[0] -= 2.5 * damped;
       }
+    } else if (a.type === "gesture") {
+      if (active) {
+        const gesture = { kind: a.gesture, weight: weight(a, t) };
+        if (a.hand === "left" || a.hand === "both") handGestures.left = gesture;
+        if (a.hand === "right" || a.hand === "both") handGestures.right = gesture;
+      }
+    } else if (a.type === "crouch") {
+      if (active) crouch = Math.max(crouch, clamp(a.amount ?? 0.82) * weight(a, t));
+    } else if (a.type === "fall") {
+      const progress = smooth(clamp(u)), direction = a.direction ?? 1;
+      bodyTilt = direction * 76 * progress;
+      if (active) {
+        const impact = Math.sin(Math.PI * clamp(u));
+        air += (ch.size ?? 60) * 0.055 * impact;
+        crouch = Math.max(crouch, 0.16 * (1 - progress));
+        handGestures.left = { kind: "open", weight: impact };
+        handGestures.right = { kind: "open", weight: impact };
+        arms.armL[0] += 12 * impact; arms.armR[0] += 12 * impact;
+      }
+    } else if (a.type === "recover") {
+      const progress = smooth(clamp(u));
+      bodyTilt *= 1 - progress;
+      if (active) {
+        crouch = Math.max(crouch, 0.2 * Math.sin(Math.PI * progress));
+        arms.armL[0] += 7 * (1 - progress); arms.armR[0] += 7 * (1 - progress);
+      }
     } else if (a.type === "hold") {
       // once picked up, an item stays in the hand until it is put down
       carry = a;
@@ -448,6 +496,11 @@ export function stateAt(ch, t, voices) {
     if (moved("armR") > 20 && moved("armL") < 18) arms.armL = arms.armL.map((v, i) => v + (arms.armR[i] - v) * k);
     arms.armR = arms.armR.map((v, i) => v + ([35, 75][i] - v) * k);
   }
+  // Props are carried in the right hand; authored gestures automatically use the free hand.
+  if (carry && handGestures.right) {
+    if (!handGestures.left) handGestures.left = handGestures.right;
+    handGestures.right = null;
+  }
   yaw += reactionYaw;
   // Declarative root tracks are an absolute transform layer over action-driven motion.
   const rootKeys = tracksOf(ch).root;
@@ -479,7 +532,7 @@ export function stateAt(ch, t, voices) {
   // Small idle motion so nobody stands frozen.
   if (step === null) for (const [key, sign] of [["armL", 1], ["armR", -1]]) arms[key][0] += breath * sign * 1.5;
   const sway = Math.sin(t * 2.2 + (seed % 5)) * (step === null ? 0.25 : 0.72) + hairLag;
-  return { crouch, air, squash, side, sit, chair, holding, x, yOffset, yaw, lift, step, footPlant, footContact, gaitBounce, gaitStyle: walkMotion?.gaitStyle ?? null, gaitPhase: walkMotion?.phase ?? null, gaitCycles: walkMotion?.cycles ?? null, arms, face, speech, reachLeft, reachRight, tilt: root.tilt + breath * 0.8 + headLag + headMotion, breath, sway };
+  return { crouch, air, squash, side, sit, chair, holding, x, yOffset, yaw, headYaw: head.yaw, headTilt: head.tilt, bodyTilt, handGestures, lift, step, footPlant, footContact, gaitBounce, gaitStyle: walkMotion?.gaitStyle ?? null, gaitPhase: walkMotion?.phase ?? null, gaitCycles: walkMotion?.cycles ?? null, arms, face, speech, reachLeft, reachRight, tilt: root.tilt + breath * 0.8 + headLag + headMotion, breath, sway };
 }
 
 const escape = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -623,7 +676,7 @@ export function renderScene(scene, t, voices) {
       const at = propAt(scene, target, a.type === "hold" ? a.at : moment);
       reach.right = { x: at.x - x, y: at.y - (target.size ?? size) * 0.25 - (y + s.yOffset - s.lift) + footHeight(ch.spec, size), weight: w };
     }
-    cast += characterGroup(ch.spec ?? {}, { reach, footPlant: s.footPlant, footContact: s.footContact, footPlantLift: s.gaitBounce, crouch: s.crouch, air: s.air, squash: s.squash, side: s.side, sit: s.sit, held: inHand, x, y: y + s.yOffset - s.lift, size, yaw: s.yaw, tilt: s.tilt, pose: s.arms, face: s.face, step: s.step, sway: s.sway, id: ch.id });
+    cast += characterGroup(ch.spec ?? {}, { reach, footPlant: s.footPlant, footContact: s.footContact, footPlantLift: s.gaitBounce, crouch: s.crouch, air: s.air, squash: s.squash, side: s.side, sit: s.sit, held: inHand, handGestures: s.handGestures, x, y: y + s.yOffset - s.lift, size, yaw: s.yaw, headYaw: s.headYaw, headTilt: s.headTilt, bodyTilt: s.bodyTilt, tilt: s.tilt, pose: s.arms, face: s.face, step: s.step, sway: s.sway, id: ch.id });
     const tall = (ch.spec?.build === "tall" ? 5.6 : 4.3) * size;
     // bubbles stay in screen space so their text is always readable
     if (s.speech !== null) bubbles += bubble(s.speech, x * main.zoom + main.tx, (y + s.yOffset - s.lift - tall - size * 0.6) * main.zoom + main.ty, W, H, placed);

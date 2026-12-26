@@ -1,6 +1,6 @@
 /** Agent-authored keyframe tracks. Keys are plain JSON and sampled deterministically. */
 export const TRACK_EASINGS = ["linear", "smooth", "ease-in", "ease-out", "hold"];
-export const TRACK_CHANNELS = ["root", "pose", "face", "look"];
+export const TRACK_CHANNELS = ["root", "pose", "face", "look", "head"];
 
 const clamp = (v) => Math.min(1, Math.max(0, v));
 
