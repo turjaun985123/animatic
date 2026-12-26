@@ -55,7 +55,7 @@ const actionSchema = object({
   type: { enum: ACTIONS }, at: number, duration: number, to: number, view: { enum: ["side", "front"] }, text, audio: text,
   face: { enum: Object.keys(EXPRESSIONS) }, pose: { enum: Object.keys(POSES) }, yaw: number, on: text, prop: text, x: number, y: number,
   hand: { enum: ["left", "right", "both"] }, gesture: { enum: GESTURE_KINDS }, bend: { enum: [-1, 1] }, cadence: number, stride: number, amount: number, direction: { enum: [-1, 1] }, target: text, strength: { type: "number", minimum: 0, maximum: 2.5 },
-  style: { enum: GAIT_STYLES }, kind: { enum: [...REACTION_KINDS, ...INTERACTION_KINDS] }, height: number, flightTime: number,
+  style: { enum: GAIT_STYLES }, kind: { enum: [...REACTION_KINDS, ...INTERACTION_KINDS] }, height: number, flightTime: number, distance: number, spacing: number,
 }, ["type", "at", "duration"]);
 const trackEase = { enum: TRACK_EASINGS };
 const motionSchema = object({
@@ -71,8 +71,10 @@ const trackSchema = object({
   head: list(object({ at: number, yaw: number, tilt: number, ease: trackEase }, ["at"])),
 });
 const propSchema = object({ id: text, type: { enum: PROPS }, x: number, y: number, size: number, color: text, on: text, front: { type: "boolean" }, mass: { type: "number", exclusiveMinimum: 0, maximum: 20 }, friction: { type: "number", minimum: 0, maximum: 1 }, restitution: { type: "number", minimum: 0, maximum: 1 }, moves: list(object({ at: number, duration: number, x: number, y: number, arc: number }, ["at", "duration", "x"])) }, ["id", "type"]);
+const obstacleSchema = object({ id: text, x: number, y: number, width: number, height: number, padding: number, visible: { type: "boolean" }, color: text }, ["id", "x", "y", "width", "height"]);
 const sceneProperties = {
   width: { type: "integer" }, height: { type: "integer" }, fps: { type: "integer" }, duration: number, background: text, ground: text, set: { enum: SETS },
+  obstacles: list(obstacleSchema),
   camera: list(object({ at: number, duration: number, x: number, y: number, zoom: number }, ["at", "duration"])),
   props: list(propSchema),
   characters: list(object({ id: text, x: number, y: number, size: number, yaw: number, face: { enum: Object.keys(EXPRESSIONS) }, pose: { enum: Object.keys(POSES) }, spec: characterSchema, actions: list(actionSchema), tracks: trackSchema, motion: motionSchema }, ["id", "x"])),
@@ -81,11 +83,14 @@ const lineSchema = object({
   who: text, text, audio: text, duration: number, wait: number, face: { enum: Object.keys(EXPRESSIONS) }, pose: { enum: Object.keys(POSES) },
   walk: { anyOf: [{ enum: ["left", "center", "right"] }, number] }, sit: text, stand: { type: "boolean" }, hold: text, put: { anyOf: [text, number, { type: "boolean" }] },
   interact: text, interaction: { enum: INTERACTION_KINDS },
+  navigate: object({ x: number, y: number, style: { enum: GAIT_STYLES } }, ["x", "y"]),
+  approach: text, approachDistance: number,
+  formation: object({ target: text, x: number, y: number, spacing: number }, ["target", "x", "y"]),
   throw: object({ prop: text, to: number, height: number, flightTime: number }, ["prop", "to"]), catch: text,
   teamCarry: object({ target: text, prop: text, to: number }, ["target", "prop", "to"]),
 });
 const scriptProperties = {
-  set: { enum: SETS }, title: text, width: { type: "integer" }, height: { type: "integer" }, fps: { type: "integer" }, closeUps: { type: "boolean" },
+  set: { enum: SETS }, title: text, width: { type: "integer" }, height: { type: "integer" }, fps: { type: "integer" }, closeUps: { type: "boolean" }, obstacles: list(obstacleSchema),
   cast: list(object({ id: text, spec: characterSchema, x: number, size: number, enter: { enum: ["left", "right"] }, voice: text, motion: motionSchema }, ["id"])),
   lines: list(lineSchema), props: list(propSchema),
 };
@@ -93,7 +98,7 @@ const filmProperties = { ...scriptProperties, shots: list({ anyOf: [object(scrip
 
 export const animateTool = {
   name: "animate_scene",
-  description: `Render an MP4 from an agent-authored scene. Each character has id, x (pixels), optional spec and size, actions: {type, at, duration} with type ${ACTIONS.join("/")}. walk needs to (x); say needs text; face/pose/turn set expression, pose and yaw; hold/put pick up and release props. throw needs prop and destination to (x), with optional height and flightTime; catch needs prop and is validated against a previous throw. team-carry needs target character, box prop and destination to (x), moving both carriers together. reach uses two-bone IK. walk supports walk/run/sneak with planted-foot contacts. react supports anticipation, recoil, nod, shake and settle; gesture supports open, point, fist, pinch, thumbs-up, beckon and stop. interact supports handshake/high-five/push/pull/bump between characters, and push/pull/kick on props. Props accept mass, friction and restitution overrides. The engine calculates center-of-mass support margin, load balance, deterministic throw arcs, ball roll-out and coordinated two-person carrying from timestamps. crouch, fall and recover are procedural body actions. Declarative root/pose/face/look/head tracks and deterministic spring secondary motion are supported. set picks a layered background; camera accepts timed x/y/zoom moves.`,
+  description: `Render an MP4 from an agent-authored scene. Each character has id, x (pixels), optional spec and size, actions: {type, at, duration} with type ${ACTIONS.join("/")}. walk needs to (x); say needs text; face/pose/turn set expression, pose and yaw; hold/put pick up and release props. throw needs prop and destination to (x), with optional height and flightTime; catch needs prop and is validated against a previous throw. team-carry needs target character, box prop and destination to (x), moving both carriers together. reach uses two-bone IK. walk supports walk/run/sneak with planted-foot contacts. react supports anticipation, recoil, nod, shake and settle; gesture supports open, point, fist, pinch, thumbs-up, beckon and stop. interact supports handshake/high-five/push/pull/bump between characters, and push/pull/kick on props. Props accept mass, friction and restitution overrides. The engine calculates center-of-mass support margin, load balance, deterministic throw arcs, ball roll-out and coordinated two-person carrying from timestamps. navigate plans obstacle-aware 2D routes; approach stops at a character or prop interaction distance; formation moves two characters together with synchronized routes. Scene obstacles are axis-aligned rectangles with optional clearance padding. crouch, fall and recover are procedural body actions. Declarative root/pose/face/look/head tracks and deterministic spring secondary motion are supported. set picks a layered background; camera accepts timed x/y/zoom moves.`,
   input_schema: object(sceneProperties, ["duration", "characters"]),
 };
 /** The host chooses the output file; the agent only describes the scene. */
@@ -107,7 +112,7 @@ export async function runAnimate(input, file, options) {
 
 export const videoTool = {
   name: "make_video",
-  description: `Make an MP4 from an agent-authored script or film. Script lines support dialogue, movement, expressions, holding/putting objects, throwing/catching props, and coordinated two-character box carrying. Direct scenes additionally support root/pose/face/gaze/head tracks, planted-foot locomotion, hand gestures, crouch/fall/recover, two-hand reach IK, deterministic secondary motion, character push/pull contacts, prop push/pull/kicks, object mass/friction/restitution, and balance estimation. set: ${SETS.join("/")}. For several parts use {shots: [...], music: {file, volume}}.`,
+  description: `Make an MP4 from an agent-authored script or film. Script lines support dialogue, movement, expressions, obstacle-aware navigation, target approach, formation movement, holding/putting objects, throwing/catching props, and coordinated two-character box carrying. Direct scenes additionally support root/pose/face/gaze/head tracks, planted-foot locomotion, hand gestures, crouch/fall/recover, two-hand reach IK, deterministic secondary motion, character push/pull contacts, prop push/pull/kicks, object mass/friction/restitution, balance estimation, static navigation obstacles and visibility-graph path planning. set: ${SETS.join("/")}. For several parts use {shots: [...], music: {file, volume}}.`,
   input_schema: object(filmProperties),
 };
 async function toFilm(input, options) {

@@ -14,8 +14,9 @@ import { drawProp, PROPS, HOLDABLE, TOP, propPhysics, DEFAULT_PROP_PHYSICS } fro
 import { LIMITS, n, path, INK } from "./draw.js";
 import { TRACK_CHANNELS, TRACK_EASINGS, sortKeys, sampleKeys, mixNumbers } from "./tracks.js";
 import { secondaryMotionAt, validateMotionConfig } from "./motion.js";
+import { planPath, pathDistance, samplePath } from "./pathfinding.js";
 
-export const ACTIONS = ["walk", "say", "face", "pose", "turn", "jump", "sit", "hold", "put", "throw", "catch", "team-carry", "reach", "react", "gesture", "interact", "crouch", "fall", "recover"];
+export const ACTIONS = ["walk", "navigate", "approach", "formation", "say", "face", "pose", "turn", "jump", "sit", "hold", "put", "throw", "catch", "team-carry", "reach", "react", "gesture", "interact", "crouch", "fall", "recover"];
 export const GAIT_STYLES = ["walk", "run", "sneak"];
 export const REACTION_KINDS = ["anticipate", "recoil", "nod", "shake", "settle"];
 export const GESTURE_KINDS = ["open", "point", "fist", "pinch", "thumbs-up", "beckon", "stop"];
@@ -25,7 +26,7 @@ const GAITS = {
   run: { stride: 0.92, cadence: 1.3, lift: 1.65 },
   sneak: { stride: 1.12, cadence: 0.65, lift: 0.55 },
 };
-const FIELDS = { walk: ["to"], say: ["text"], face: ["face"], pose: ["pose"], turn: ["yaw"], jump: [], sit: ["on"], hold: ["prop"], put: [], throw: ["prop", "to"], catch: ["prop"], "team-carry": ["target", "prop", "to"], reach: ["hand", "x", "y"], react: ["kind"], gesture: ["hand", "gesture"], interact: ["target", "kind"], crouch: [], fall: [], recover: [] };
+const FIELDS = { walk: ["to"], navigate: ["x", "y"], approach: ["target"], formation: ["target", "x", "y"], say: ["text"], face: ["face"], pose: ["pose"], turn: ["yaw"], jump: [], sit: ["on"], hold: ["prop"], put: [], throw: ["prop", "to"], catch: ["prop"], "team-carry": ["target", "prop", "to"], reach: ["hand", "x", "y"], react: ["kind"], gesture: ["hand", "gesture"], interact: ["target", "kind"], crouch: [], fall: [], recover: [] };
 const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
 const smooth = (u) => { const k = clamp(u); return k * k * (3 - 2 * k); };
 const num = (v) => typeof v === "number" && Number.isFinite(v);
@@ -121,7 +122,7 @@ function validateCharacterTracks(ch, id, errors) {
 }
 
 export function createScene(input = {}) {
-  const { width = 1280, height = 720, fps = 30, duration, background = "#cfe9ff", ground = "#9fd18b", set = "plain", camera = [], characters = [], props = [] } = input;
+  const { width = 1280, height = 720, fps = 30, duration, background = "#cfe9ff", ground = "#9fd18b", set = "plain", camera = [], characters = [], props = [], obstacles = [] } = input;
   const errors = [];
   for (const [k, v] of Object.entries({ width, height, fps, duration })) if (!num(v) || v <= 0) errors.push(`${k} must be a positive number`);
   if (width % 2 || height % 2) errors.push("width and height must be even (needed for MP4)");
@@ -138,6 +139,19 @@ export function createScene(input = {}) {
     if (m.zoom !== undefined && !(num(m.zoom) && m.zoom >= 1 && m.zoom <= 4)) errors.push(`${where}: zoom must be 1 to 4`);
     if (m.at < cameraBusy - 1e-9) errors.push(`${where}: overlaps another camera move`);
     cameraBusy = m.at + m.duration;
+  }
+  const obstacleIds = new Set();
+  if (!Array.isArray(obstacles)) errors.push("obstacles must be a list");
+  for (const obstacle of Array.isArray(obstacles) ? obstacles : []) {
+    const where = `obstacle ${obstacle?.id ?? "(unnamed)"}`;
+    if (typeof obstacle.id !== "string" || !/^[\w-]+$/.test(obstacle.id) || obstacleIds.has(obstacle.id)) errors.push(`${where}: needs a unique id`);
+    obstacleIds.add(obstacle.id);
+    for (const field of ["x", "y", "width", "height"]) if (!num(obstacle[field])) errors.push(`${where}: ${field} must be a finite number`);
+    if (num(obstacle.width) && obstacle.width <= 0) errors.push(`${where}: width must be positive`);
+    if (num(obstacle.height) && obstacle.height <= 0) errors.push(`${where}: height must be positive`);
+    if (obstacle.padding !== undefined && !(num(obstacle.padding) && obstacle.padding >= 0 && obstacle.padding <= 1000)) errors.push(`${where}: padding must be between 0 and 1000`);
+    if (obstacle.visible !== undefined && typeof obstacle.visible !== "boolean") errors.push(`${where}: visible must be boolean`);
+    if (obstacle.color !== undefined && !/^#[0-9a-f]{6}$/i.test(obstacle.color)) errors.push(`${where}: color must be #rrggbb`);
   }
   const ids = new Set(), byId = new Map();
   if (!Array.isArray(props)) errors.push("props must be a list");
@@ -180,6 +194,24 @@ export function createScene(input = {}) {
       if (a.type === "walk" && a.cadence !== undefined && !(num(a.cadence) && a.cadence > 0 && a.cadence <= 8)) errors.push(`${where}: "cadence" must be greater than 0 and at most 8 cycles/second`);
       if (a.type === "walk" && a.stride !== undefined && !(num(a.stride) && a.stride > 0)) errors.push(`${where}: "stride" must be a positive number`);
       if (a.type === "walk" && a.style !== undefined && !GAIT_STYLES.includes(a.style)) errors.push(`${where}: "style" must be ${GAIT_STYLES.join(", ")}`);
+      if (["navigate", "approach", "formation"].includes(a.type)) {
+        if (a.style !== undefined && !GAIT_STYLES.includes(a.style)) errors.push(`${where}: "style" must be ${GAIT_STYLES.join(", ")}`);
+        if (a.cadence !== undefined && !(num(a.cadence) && a.cadence > 0 && a.cadence <= 8)) errors.push(`${where}: "cadence" must be greater than 0 and at most 8 cycles/second`);
+        if (a.stride !== undefined && !(num(a.stride) && a.stride > 0)) errors.push(`${where}: "stride" must be a positive number`);
+      }
+      if (a.type === "navigate" && (!num(a.x) || !num(a.y))) errors.push(`${where}: navigate needs numeric destination x and y`);
+      if (a.type === "approach") {
+        const targetCharacter = (characters ?? []).some((target) => target.id === a.target);
+        if (!targetCharacter && !byId.has(a.target)) errors.push(`${where}: target must name a character or existing prop`);
+        if (targetCharacter && a.target === ch.id) errors.push(`${where}: a character cannot approach itself`);
+        if (a.distance !== undefined && !(num(a.distance) && a.distance > 0 && a.distance <= 1000)) errors.push(`${where}: distance must be greater than 0 and at most 1000`);
+      }
+      if (a.type === "formation") {
+        const target = (characters ?? []).find((candidate) => candidate.id === a.target);
+        if (!target || target.id === ch.id) errors.push(`${where}: target must name another character`);
+        if (!num(a.x) || !num(a.y)) errors.push(`${where}: formation needs numeric group destination x and y`);
+        if (a.spacing !== undefined && !(num(a.spacing) && a.spacing >= 20 && a.spacing <= 600)) errors.push(`${where}: spacing must be between 20 and 600`);
+      }
       if (a.type === "react" && !REACTION_KINDS.includes(a.kind)) errors.push(`${where}: "kind" must be ${REACTION_KINDS.join(", ")}`);
       if (a.type === "gesture") {
         if (!["left", "right", "both"].includes(a.hand)) errors.push(`${where}: hand must be left, right or both`);
@@ -240,9 +272,10 @@ export function createScene(input = {}) {
         if (!num(a.to)) errors.push(`${where}: "to" must be a numeric destination x coordinate`);
         if (a.target === ch.id) errors.push(`${where}: a character cannot team-carry with itself`);
       }
-      const busyKeys = a.type === "reach" ? [`reach:${a.hand}`]
-        : a.type === "gesture" ? (a.hand === "both" ? ["gesture:left", "gesture:right"] : [`gesture:${a.hand}`])
-          : a.type === "interact" ? ["interact"] : a.type === "team-carry" ? ["team-carry"] : [a.type];
+      const busyKeys = ["walk", "navigate", "approach", "formation"].includes(a.type) ? ["movement"]
+        : a.type === "reach" ? [`reach:${a.hand}`]
+          : a.type === "gesture" ? (a.hand === "both" ? ["gesture:left", "gesture:right"] : [`gesture:${a.hand}`])
+            : a.type === "interact" ? ["interact"] : a.type === "team-carry" ? ["team-carry"] : [a.type];
       for (const busyKey of busyKeys) {
         if (a.at < (busy[busyKey] ?? 0) - 1e-9) errors.push(`${where}: overlaps another ${a.type}${a.type === "reach" || a.type === "gesture" ? ` on the ${a.hand} hand` : ""}`);
         busy[busyKey] = a.at + a.duration;
@@ -251,16 +284,19 @@ export function createScene(input = {}) {
   }
   // a seated character has to be next to the chair: walk there first
   if (!errors.length) for (const ch of characters) for (const a of ch.actions ?? []) {
-    if (a.type === "sit" && Math.abs(stateAt(ch, a.at).x - byId.get(a.on).x) > (ch.size ?? 60) * 1.5) errors.push(`${ch.id} sit at ${a.at}: too far from "${a.on}", walk to x=${byId.get(a.on).x} first`);
+    if (a.type !== "sit") continue;
+    const hasPlannedArrival = (ch.actions ?? []).some((move) => ["navigate", "approach"].includes(move.type) && move.at < a.at);
+    if (!hasPlannedArrival && Math.abs(stateAt(ch, a.at).x - byId.get(a.on).x) > (ch.size ?? 60) * 1.5) errors.push(`${ch.id} sit at ${a.at}: too far from "${a.on}", walk to x=${byId.get(a.on).x} first`);
   }
   // Explicit character contacts need to be physically reachable at their authored time.
   if (!errors.length) for (const ch of characters) for (const a of ch.actions ?? []) {
     if (a.type !== "interact" || !["handshake", "high-five", "push", "pull", "bump"].includes(a.kind)) continue;
     const target = characters.find((candidate) => candidate.id === a.target);
     if (!target) continue;
+    const hasPlannedApproach = (ch.actions ?? []).some((move) => move.type === "approach" && move.target === a.target && move.at + move.duration <= a.at);
     const distance = Math.abs(stateAt(ch, a.at).x - stateAt(target, a.at).x);
     const limit = ((ch.size ?? 60) + (target.size ?? 60)) * (["push", "pull", "bump"].includes(a.kind) ? 1.15 : 1.35);
-    if (distance > limit) errors.push(`${ch.id} ${a.kind} at ${a.at}: target "${a.target}" is too far away; move closer first`);
+    if (!hasPlannedApproach && distance > limit) errors.push(`${ch.id} ${a.kind} at ${a.at}: target "${a.target}" is too far away; move closer first`);
   }
   if (!errors.length) {
     const sceneRef = { width, height, characters, props };
@@ -269,7 +305,8 @@ export function createScene(input = {}) {
       const target = byId.get(a.target);
       const actorX = stateAt(ch, a.at).x, targetX = propAt(sceneRef, target, a.at).x;
       const limit = (ch.size ?? 60) * 1.35 + (target.size ?? 60) * 0.55;
-      if (Math.abs(actorX - targetX) > limit) errors.push(`${ch.id} ${a.kind} at ${a.at}: prop "${target.id}" is too far away; walk closer first`);
+      const hasPlannedApproach = (ch.actions ?? []).some((move) => move.type === "approach" && move.target === target.id && move.at + move.duration <= a.at);
+      if (!hasPlannedApproach && Math.abs(actorX - targetX) > limit) errors.push(`${ch.id} ${a.kind} at ${a.at}: prop "${target.id}" is too far away; walk closer first`);
       for (const owner of characters) {
         let held = false;
         for (const ownerAction of actionsOf(owner)) {
@@ -334,7 +371,114 @@ export function createScene(input = {}) {
     }
   }
   if (errors.length) throw new Error(`Invalid scene: ${errors.join("; ")}`);
-  return { width, height, fps, duration, background, ground, set, camera, characters, props };
+
+  if (errors.length) throw new Error(`Invalid scene: ${errors.join("; ")}`);
+
+  // Normalize navigation into immutable, timestamp-addressable routes. A single
+  // formation command produces synchronized routes for both participants.
+  const normalizedCharacters = characters.map((ch) => ({ ...ch, actions: actionsOf(ch).map((action) => ({ ...action })) }));
+  const normalizedById = new Map(normalizedCharacters.map((ch) => [ch.id, ch]));
+  for (const actor of characters) for (const action of actor.actions ?? []) if (action.type === "formation") {
+    const partner = normalizedById.get(action.target);
+    if (!partner) continue;
+    const movementConflict = (partner.actions ?? []).some((candidate) =>
+      ["walk", "navigate", "approach", "formation", "team-carry"].includes(candidate.type)
+      && candidate.at < action.at + action.duration && action.at < candidate.at + candidate.duration);
+    if (movementConflict) errors.push(`${actor.id} formation at ${action.at}: partner "${action.target}" has a conflicting movement action`);
+  }
+  const baseY = (ch) => ch.y ?? height * 0.82 + (ch.size ?? 60) * 0.4;
+  const tasks = normalizedCharacters.flatMap((ch) => ch.actions
+    .filter((action) => ["navigate", "approach", "formation"].includes(action.type))
+    .map((action) => ({ actor: ch, action })))
+    .sort((a, b) => a.action.at - b.action.at || a.actor.id.localeCompare(b.actor.id));
+  const routeFor = (actor, action, destination) => {
+    const startState = stateAt(actor, action.at);
+    const start = { x: startState.x, y: baseY(actor) + startState.yOffset };
+    const route = planPath(start, destination, obstacles, { clearance: (actor.size ?? 60) * 0.28 });
+    action._route = route.points;
+    action._routeDistance = route.distance;
+    action._baseY = baseY(actor);
+    action._from = start;
+    return route;
+  };
+  for (const { actor, action } of tasks) {
+    if (action.type === "navigate") {
+      try { routeFor(actor, action, { x: action.x, y: action.y }); }
+      catch (error) { errors.push(`${actor.id} navigate at ${action.at}: ${error.message}`); }
+    } else if (action.type === "approach") {
+      try {
+        let target;
+        const targetCharacter = normalizedById.get(action.target);
+        if (targetCharacter) {
+          const state = stateAt(targetCharacter, action.at);
+          target = { x: state.x, y: baseY(targetCharacter) + state.yOffset };
+        } else {
+          const prop = byId.get(action.target), at = propAt({ width, height, characters: normalizedCharacters, props }, prop, action.at);
+          target = { x: at.x, y: at.y };
+        }
+        const state = stateAt(actor, action.at), start = { x: state.x, y: baseY(actor) + state.yOffset };
+        let dx = start.x - target.x, dy = start.y - target.y, length = Math.hypot(dx, dy);
+        if (length < 1e-6) { dx = -1; dy = 0; length = 1; }
+        const targetSize = normalizedById.get(action.target)?.size ?? byId.get(action.target)?.size ?? 30;
+        const stop = action.distance ?? ((actor.size ?? 60) * 0.75 + targetSize * 0.45 + 8);
+        const destination = { x: target.x + dx / length * stop, y: target.y + dy / length * stop };
+        const route = routeFor(actor, action, destination);
+        action._targetPoint = target;
+      } catch (error) { errors.push(`${actor.id} approach at ${action.at}: ${error.message}`); }
+    } else if (action.type === "formation") {
+      const partner = normalizedById.get(action.target);
+      if (!partner) continue;
+      const aState = stateAt(actor, action.at), bState = stateAt(partner, action.at);
+      const aStart = { x: aState.x, y: baseY(actor) + aState.yOffset };
+      const bStart = { x: bState.x, y: baseY(partner) + bState.yOffset };
+      let ax = bStart.x - aStart.x, ay = bStart.y - aStart.y, axisLength = Math.hypot(ax, ay);
+      if (axisLength < 1e-6) { ax = 0; ay = 1; axisLength = 1; }
+      ax /= axisLength; ay /= axisLength;
+      const spacing = action.spacing ?? Math.max(80, ((actor.size ?? 60) + (partner.size ?? 60)) * 0.9);
+      const aGoal = { x: action.x - ax * spacing / 2, y: action.y - ay * spacing / 2 };
+      const bGoal = { x: action.x + ax * spacing / 2, y: action.y + ay * spacing / 2 };
+      const aRouteAction = { type: "navigate", at: action.at, duration: action.duration, x: aGoal.x, y: aGoal.y,
+        style: action.style ?? "walk", cadence: action.cadence, stride: action.stride, _formation: action.target };
+      const bRouteAction = { ...aRouteAction, x: bGoal.x, y: bGoal.y, _formation: actor.id };
+      try {
+        routeFor(actor, aRouteAction, aGoal);
+        routeFor(partner, bRouteAction, bGoal);
+        actor.actions.push(aRouteAction);
+        partner.actions.push(bRouteAction);
+        actor.actions.sort((a, b) => a.at - b.at);
+        partner.actions.sort((a, b) => a.at - b.at);
+      } catch (error) { errors.push(`${actor.id} formation at ${action.at}: ${error.message}`); }
+    }
+  }
+  if (!errors.length) {
+    const routedScene = { width, height, characters: normalizedCharacters, props };
+    for (const ch of normalizedCharacters) for (const action of ch.actions ?? []) {
+      if (action.type === "sit") {
+        const chair = byId.get(action.on);
+        if (chair && Math.abs(stateAt(ch, action.at).x - chair.x) > (ch.size ?? 60) * 1.5) errors.push(`${ch.id} sit at ${action.at}: still too far from "${action.on}" after navigation`);
+      }
+      if (action.type === "interact" && ["handshake", "high-five", "push", "pull", "bump"].includes(action.kind)) {
+        const target = normalizedById.get(action.target);
+        if (target) {
+          const distance = Math.abs(stateAt(ch, action.at).x - stateAt(target, action.at).x);
+          const limit = ((ch.size ?? 60) + (target.size ?? 60)) * (["push", "pull", "bump"].includes(action.kind) ? 1.15 : 1.35);
+          if (distance > limit) errors.push(`${ch.id} ${action.kind} at ${action.at}: target "${target.id}" is still too far after navigation`);
+        } else if (byId.has(action.target)) {
+          const targetProp = byId.get(action.target), point = propAt(routedScene, targetProp, action.at);
+          if (Math.abs(stateAt(ch, action.at).x - point.x) > (ch.size ?? 60) * 1.35 + (targetProp.size ?? 60) * 0.55) errors.push(`${ch.id} ${action.kind} at ${action.at}: prop "${targetProp.id}" is still too far after navigation`);
+        }
+      }
+      if (action.type === "team-carry") {
+        const partner = normalizedById.get(action.target), prop = byId.get(action.prop);
+        if (partner && prop) {
+          const a = stateAt(ch, action.at), b = stateAt(partner, action.at);
+          if (Math.abs(a.x - b.x) > ((ch.size ?? 60) + (partner.size ?? 60)) * 2.1) errors.push(`${ch.id} team-carry at ${action.at}: partner "${partner.id}" is still too far after navigation`);
+        }
+      }
+    }
+  }
+  if (errors.length) throw new Error(`Invalid scene: ${errors.join("; ")}`);
+  return { width, height, fps, duration, background, ground, set, camera, characters: normalizedCharacters, props, obstacles };
 }
 
 const footHeight = (spec, size) => proportions(createCharacter(spec ?? {}), size).foot;
@@ -400,14 +544,16 @@ function walkSegmentsFor(ch, actions) {
   let x = ch.x, phase = 0;
   const segments = [];
   for (const action of actions) {
-    if (action.type !== "walk") continue;
-    const from = x, to = action.to, dir = Math.sign(to - from);
-    if (!dir) continue;
+    if (action.type !== "walk" && !(["navigate", "approach"].includes(action.type) && action._route?.length)) continue;
+    const from = action._route?.[0]?.x ?? x;
+    const to = action._route?.at(-1)?.x ?? action.to;
+    const dir = Math.sign(to - from) || 1;
     const gait = GAITS[action.style ?? "walk"];
     const stride = Math.max(1, (action.stride ?? (ch.size ?? 60) * 0.55) * gait.stride);
-    const cycles = Math.max(0.25, action.cadence ? action.cadence * action.duration : Math.abs(to - from) / stride * gait.cadence);
+    const distance = action._routeDistance ?? Math.abs(to - from);
+    const cycles = Math.max(0.25, action.cadence ? action.cadence * action.duration : distance / stride * gait.cadence);
     const totalPhase = cycles * Math.PI * 2;
-    segments.push({ action, from, to, phaseStart: phase, phaseEnd: phase + totalPhase, totalPhase });
+    segments.push({ action, from, to, phaseStart: phase, phaseEnd: phase + totalPhase, totalPhase, distance });
     phase += totalPhase;
     x = to;
   }
@@ -514,6 +660,33 @@ export function stateAt(ch, t, voices) {
           walkPhaseBase += totalPhase;
         }
       }
+    } else if (a.type === "navigate" || a.type === "approach") {
+      if (!a._route?.length) continue;
+      const route = a._route, from = route[0], to = route.at(-1), previousX = x;
+      const position = samplePath(route, smooth(u));
+      x = position.x;
+      yOffset = position.y - (a._baseY ?? (ch.y ?? 0));
+      const distance = a._routeDistance ?? pathDistance(route);
+      const dir = Math.sign(to.x - from.x) || 1, gaitStyle = a.style ?? "walk", gait = GAITS[gaitStyle];
+      const stride = Math.max(1, (a.stride ?? (ch.size ?? 60) * 0.55) * gait.stride);
+      const cycles = Math.max(0.25, a.cadence ? a.cadence * a.duration : distance / stride * gait.cadence);
+      const totalPhase = cycles * Math.PI * 2;
+      if (active && distance > 0.5) {
+        const w = weight(a, t), phase = walkPhaseBase + u * totalPhase;
+        side = a.view === "front" ? 0 : dir;
+        if (a.view !== "front" && a.duration > 0.6) squash = 1 - 0.35 * Math.max(0, 1 - Math.abs(w - 0.6) / 0.35);
+        yaw += (dir * LIMITS.yaw - yaw) * w;
+        step = phase % (Math.PI * 2);
+        walkMotion = { action: a, from: from.x, to: to.x, u, phase, phaseBase: walkPhaseBase, totalPhase, cycles, cycleDistance: distance / cycles, dir, gaitStyle, gait };
+        gaitBounce = Math.abs(Math.cos(step)) * (ch.size ?? 60) * 0.07 * gait.lift * w;
+        lift += gaitBounce;
+        arms.armL[0] += Math.sin(step) * 16 * w;
+        arms.armR[0] -= Math.sin(step) * 16 * w;
+        if (u >= 1) walkPhaseBase += totalPhase;
+      } else if (!active) {
+        walkPhaseBase += totalPhase;
+      }
+      if (Math.abs(x - previousX) > 0.5 && a.view !== "front") side = dir;
     } else if (a.type === "reach") {
       const w = weight(a, t);
       if (w > 0) {
@@ -1065,10 +1238,12 @@ export function renderScene(scene, t, voices) {
   const isFront = (p) => p.front ?? (p.type === "table" || props.find((b) => b.id === p.on)?.type === "table");
   const propLayer = (front) => props.filter((p) => !held.has(p.id) && Boolean(isFront(p)) === front)
     .map((p) => { const at = propAt(scene, p, t); return `<g transform="translate(${n(at.x)} ${n(at.y)})">${drawProp(p.type, p.size ?? 60, p.color)}</g>`; }).join("");
-  cast = propLayer(false);
-  // draw far characters first, so nearer ones (lower on screen) overlap them
-  const floorOf = (ch) => ch.y ?? groundY + (ch.size ?? 60) * 0.4;
-  const order = [...scene.characters.entries()].sort((a, b) => floorOf(a[1]) - floorOf(b[1]));
+  const obstacleSvg = (scene.obstacles ?? []).filter((obstacle) => obstacle.visible).map((obstacle) =>
+    `<g data-nav-obstacle="${escape(obstacle.id)}"><rect x="${n(obstacle.x)}" y="${n(obstacle.y)}" width="${n(obstacle.width)}" height="${n(obstacle.height)}" rx="${n(Math.min(12, obstacle.width * 0.08, obstacle.height * 0.08))}" fill="${obstacle.color ?? "#718096"}" stroke="#344054" stroke-width="3" opacity="0.86"/></g>`).join("");
+  cast = obstacleSvg + propLayer(false);
+  // Sort by evaluated floor depth so 2D navigation can cross depth lanes.
+  const floorOf = (ch, index) => (ch.y ?? groundY + (ch.size ?? 60) * 0.4) + (states[index]?.yOffset ?? 0);
+  const order = [...scene.characters.entries()].sort((a, b) => floorOf(a[1], a[0]) - floorOf(b[1], b[0]));
   const placed = [];
   for (const [index, ch] of order) {
     const s = states[index], size = ch.size ?? 60, y = floorOf(ch);
