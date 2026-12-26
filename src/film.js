@@ -30,7 +30,7 @@ export function renderShot(film, index, t, voices) {
   let over = "";
   if (title && t < 2) {
     const alpha = Math.min(1, (2 - t) / 0.4);
-    over += `<g opacity="${n(alpha)}"><rect width="${film.width}" height="${film.height}" fill="${INK}" opacity="0.55"/><text x="${film.width / 2}" y="${film.height / 2}" font-family="${FONT_STACK}" font-weight="bold" font-size="${n(film.height * 0.09)}" text-anchor="middle" fill="#ffffff">${escape(title)}</text></g>`;
+    over += `<g opacity="${n(alpha)}"><rect width="${film.width}" height="${film.height}" fill="${INK}" opacity="0.55"/><text x="${film.width / 2}" y="${film.height / 2}" font-family="${FONT_STACK}" font-weight="bold" font-size="${n(Math.min(film.width, film.height) * 0.09)}" text-anchor="middle" fill="#ffffff">${escape(title)}</text></g>`;
   }
   // fade through black at the start and end of each shot
   const dark = film.fade ? Math.max(0, 1 - t / film.fade, 1 - (scene.duration - t) / film.fade) : 0;

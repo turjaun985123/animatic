@@ -9,11 +9,12 @@ import { poseAngles } from "./body.js";
 import { visemeAt } from "./visemes.js";
 import { FONT_STACK } from "./raster.js";
 import { backdrop, SETS } from "./backdrop.js";
+import { proportions } from "./rig.js";
 import { drawProp, PROPS, HOLDABLE, TOP } from "./props.js";
 import { LIMITS, n, path, INK } from "./draw.js";
 
-export const ACTIONS = ["walk", "say", "face", "pose", "turn", "jump", "sit", "hold"];
-const FIELDS = { walk: ["to"], say: ["text"], face: ["face"], pose: ["pose"], turn: ["yaw"], jump: [], sit: ["on"], hold: ["prop"] };
+export const ACTIONS = ["walk", "say", "face", "pose", "turn", "jump", "sit", "hold", "put"];
+const FIELDS = { walk: ["to"], say: ["text"], face: ["face"], pose: ["pose"], turn: ["yaw"], jump: [], sit: ["on"], hold: ["prop"], put: [] };
 const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
 const smooth = (u) => { const k = clamp(u); return k * k * (3 - 2 * k); };
 const num = (v) => typeof v === "number" && Number.isFinite(v);
@@ -56,7 +57,7 @@ export function createScene(input = {}) {
   }
   for (const p of byId.values()) if (p.on !== undefined) {
     const base = byId.get(p.on);
-    if (!base || !["table", "box"].includes(base.type) || base.on !== undefined) errors.push(`${p.id}: "on" must name a table or box that stands on the floor`);
+    if (!base || !SURFACES().includes(base.type) || base.on !== undefined) errors.push(`${p.id}: "on" must name a table or box that stands on the floor`);
   }
   for (const ch of Array.isArray(characters) ? characters : []) {
     if (typeof ch.id !== "string" || !/^[\w-]+$/.test(ch.id) || ids.has(ch.id)) errors.push("each character needs a unique id (letters, digits, - or _)");
@@ -77,6 +78,11 @@ export function createScene(input = {}) {
       try { if (a.type === "face" && a.face) expression(a.face); if (a.type === "pose" && a.pose) poseAngles(a.pose); } catch (e) { errors.push(`${where}: ${e.message}`); }
       if (a.type === "sit" && a.on !== undefined && byId.get(a.on)?.type !== "chair") errors.push(`${where}: "on" must name a chair`);
       if (a.type === "hold" && a.prop !== undefined && !HOLDABLE.includes(byId.get(a.prop)?.type)) errors.push(`${where}: "prop" must name a ${HOLDABLE.join(", ")}`);
+      if (a.type === "put") {
+        if (!(ch.actions ?? []).some((h) => h.type === "hold" && h.at < a.at)) errors.push(`${where}: nothing is held yet`);
+        if (a.x !== undefined && !num(a.x)) errors.push(`${where}: "x" must be a number`);
+        if (a.on !== undefined && !SURFACES().includes(byId.get(a.on)?.type)) errors.push(`${where}: "on" must name a table or box`);
+      }
       if (a.at < (busy[a.type] ?? 0) - 1e-9) errors.push(`${where}: overlaps another ${a.type}`);
       busy[a.type] = a.at + a.duration;
     }
@@ -87,6 +93,20 @@ export function createScene(input = {}) {
   }
   if (errors.length) throw new Error(`Invalid scene: ${errors.join("; ")}`);
   return { width, height, fps, duration, background, ground, set, camera, characters, props };
+}
+
+const footHeight = (spec, size) => proportions(createCharacter(spec ?? {}), size).foot;
+const SURFACES = () => Object.keys(TOP).filter((type) => type !== "chair");
+/** An item is grabbed, or set down, this long into its action. */
+const reachTime = (a) => Math.min(0.3, a.duration / 3);
+const releaseTime = (a) => a.at + a.duration / 2;
+/** How far the hand has stretched toward an item, 0..1, around the moment it is grabbed or released. */
+const stretch = (t, moment, span) => smooth(1 - Math.abs(t - moment) / span);
+/** Progress through the voiced part of a recording, so mouth shapes wait during pauses. */
+export function voicedProgress(voice, index) {
+  let total = 0, before = 0;
+  for (let i = 0; i < voice.length; i++) if (voice[i] > 0.04) { total++; if (i < index) before++; }
+  return total ? before / total : 1;
 }
 
 /** How strongly a held action applies: eases in and out. */
@@ -101,7 +121,7 @@ function blinkAt(t, seed) {
 export function stateAt(ch, t, voices) {
   const actions = [...(ch.actions ?? [])].sort((a, b) => a.at - b.at);
   const seed = seedOf(ch.id);
-  let side = 0, sit = 0, chair = null, holding = null, x = ch.x, yaw = ch.yaw ?? 0, lift = 0, step = null, speech = null, mouth = 0, lips = null, squash = 1;
+  let side = 0, sit = 0, chair = null, holding = null, carry = null, crouch = 0, air = 0, x = ch.x, yaw = ch.yaw ?? 0, lift = 0, step = null, speech = null, mouth = 0, lips = null, squash = 1;
   let face = expression(ch.face ?? "neutral");
   const base = poseAngles(ch.pose ?? "stand");
   let arms = { armL: [...base.armL], armR: [...base.armR] };
@@ -123,6 +143,12 @@ export function stateAt(ch, t, voices) {
         arms.armR[0] -= Math.sin(step) * 16 * w;
         lift += Math.abs(Math.cos(step)) * (ch.size ?? 60) * 0.07 * w;
       }
+    } else if (a.type === "hold") {
+      // once picked up, an item stays in the hand until it is put down
+      carry = a;
+      if (t >= a.at + reachTime(a)) holding = a.prop;
+    } else if (a.type === "put") {
+      if (t >= releaseTime(a)) { holding = null; carry = null; }
     } else if (a.type === "turn") {
       yaw += (a.yaw - yaw) * smooth(u); // a turn stays until the next one
     } else if (!active) {
@@ -135,27 +161,39 @@ export function stateAt(ch, t, voices) {
       if (a.pose === "wave") arms.armR[1] += Math.sin((t - a.at) * Math.PI * 4) * 22 * w;
       if (a.pose === "clap") for (const side of ["armL", "armR"]) arms[side][1] -= Math.abs(Math.sin((t - a.at) * Math.PI * 3)) * 28 * w;
     } else if (a.type === "jump") {
-      lift += Math.sin(clamp(u) * Math.PI) * (ch.size ?? 60) * 0.9;
+      // crouch, fly, land
+      const k = clamp((u - 0.18) / 0.64), rise = Math.sin(k * Math.PI) * (ch.size ?? 60) * 0.9;
+      lift += rise; air += rise;
+      crouch = u < 0.18 ? Math.sin(clamp(u / 0.18) * Math.PI) : u > 0.82 ? Math.sin(clamp((u - 0.82) / 0.18) * Math.PI) : 0;
     } else if (a.type === "sit") {
       sit = weight(a, t);
       chair = a.on;
-    } else if (a.type === "hold") {
-      holding = a.prop;
-      const w = weight({ ...a, duration: Math.max(a.duration, 0.01) }, t);
-      arms.armR = arms.armR.map((v, i) => v + ([35, 75][i] - v) * w);
     } else if (a.type === "say") {
       const voice = voices?.get(a);
       // a recording sets how loud the mouth is; the words set its shape
       const shape = visemeAt(a.text, (t - a.at) / a.duration);
-      mouth = voice ? (voice[Math.floor((t - a.at) * 100)] ?? 0) * (0.5 + shape.open * 0.7) : shape.open;
+      mouth = shape.open;
       lips = shape.wide;
+      if (voice) {
+        const i = Math.floor((t - a.at) * 100), timed = visemeAt(a.text, voicedProgress(voice, i));
+        mouth = (voice[i] ?? 0) * (0.5 + timed.open * 0.7);
+        lips = timed.wide;
+      }
       speech = a.text;
     }
+  }
+  if (carry) {
+    const w = smooth((t - carry.at) / 0.25);
+    const put = actions.find((a) => a.type === "put" && a.at >= carry.at);
+    const k = w * (put ? 1 - smooth((t - releaseTime(put)) / 0.25) : 1);
+    arms.armR = arms.armR.map((v, i) => v + ([35, 75][i] - v) * k);
   }
   const lids = blinkAt(t, seed);
   face = { ...face, wide: lips === null ? face.wide : face.wide * lips, open: face.open * (1 - lids), mouth: Math.max(speech === null ? face.mouth : face.mouth * 0.15, mouth) };
   const breath = Math.sin(t * Math.PI * 0.6 + (seed % 7));
-  return { squash, side, sit, chair, holding, x, yaw, lift, step, arms, face, speech, tilt: breath * 0.8, breath, sway: Math.sin(t * 2.2 + (seed % 5)) * (step === null ? 0.25 : 1) };
+  // small idle motion so nobody stands frozen
+  if (step === null) for (const [key, sign] of [["armL", 1], ["armR", -1]]) arms[key][0] += breath * sign * 1.5;
+  return { crouch, air, squash, side, sit, chair, holding, x, yaw, lift, step, arms, face, speech, tilt: breath * 0.8, breath, sway: Math.sin(t * 2.2 + (seed % 5)) * (step === null ? 0.25 : 1) };
 }
 
 const escape = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -168,12 +206,22 @@ function wrap(text, max = 28) {
   }
   return lines;
 }
-function bubble(text, x, bottom, width) {
-  const lines = wrap(text), w = Math.min(width - 20, Math.max(...lines.map((l) => [...l].length)) * 16 + 44), h = lines.length * 38 + 24;
-  const cx = clamp(x, w / 2 + 10, width - w / 2 - 10), top = Math.max(10, bottom - h);
-  return path(`M ${n(cx - 14)} ${n(top + h - 2)} L ${n(x)} ${n(top + h + 22)} L ${n(cx + 14)} ${n(top + h - 2)} Z`, "#ffffff", INK, 3) +
-    `<rect x="${n(cx - w / 2)}" y="${n(top)}" width="${n(w)}" height="${n(h)}" rx="20" fill="#ffffff" stroke="${INK}" stroke-width="3"/>` +
-    lines.map((l, i) => `<text x="${n(cx)}" y="${n(top + 40 + i * 38)}" font-family="${FONT_STACK}" font-size="28" text-anchor="middle" fill="${INK}">${escape(l)}</text>`).join("");
+function bubble(text, x, bottom, width, height, placed) {
+  const k = Math.min(width, height) / 720, lines = wrap(text);
+  const w = Math.min(width - 20 * k, Math.max(...lines.map((l) => [...l].length)) * 16 * k + 44 * k), h = (lines.length * 38 + 24) * k;
+  const cx = clamp(x, w / 2 + 10 * k, width - w / 2 - 10 * k);
+  let top = Math.max(10 * k, bottom - h);
+  // two people talking at once: stack the later bubble above, or below if there is no room
+  for (const box of placed) {
+    if (Math.abs(cx - box.cx) < (w + box.w) / 2 && top < box.top + box.h && top + h > box.top) {
+      const above = box.top - h - 12 * k;
+      top = above >= 10 * k ? above : box.top + box.h + 12 * k;
+    }
+  }
+  placed.push({ cx, w, h, top });
+  return path(`M ${n(cx - 14 * k)} ${n(top + h - 2)} L ${n(x)} ${n(top + h + 22 * k)} L ${n(cx + 14 * k)} ${n(top + h - 2)} Z`, "#ffffff", INK, 3 * k) +
+    `<rect x="${n(cx - w / 2)}" y="${n(top)}" width="${n(w)}" height="${n(h)}" rx="${n(20 * k)}" fill="#ffffff" stroke="${INK}" stroke-width="${n(3 * k)}"/>` +
+    lines.map((l, i) => `<text x="${n(cx)}" y="${n(top + (40 + i * 38) * k)}" font-family="${FONT_STACK}" font-size="${n(28 * k)}" text-anchor="middle" fill="${INK}">${escape(l)}</text>`).join("");
 }
 /** Camera centre and zoom at time t. Each move starts where the last one ended. */
 export function cameraAt(scene, t) {
@@ -190,13 +238,59 @@ export function propAt(scene, prop, t) {
   const floor = scene.height * 0.82 + (prop.size ?? 60) * 0.4;
   const base = prop.on === undefined ? null : scene.props.find((p) => p.id === prop.on);
   let x = prop.x ?? base.x, y = prop.y ?? (base ? propAt(scene, base, t).y - TOP[base.type] * (base.size ?? 60) : floor);
-  for (const m of [...(prop.moves ?? [])].sort((a, b) => a.at - b.at)) {
-    if (t < m.at) break;
+  const puts = [];
+  for (const ch of scene.characters ?? []) {
+    let item = null;
+    for (const a of [...(ch.actions ?? [])].sort((p, q) => p.at - q.at)) {
+      if (a.type === "hold") item = a.prop;
+      else if (a.type === "put" && item === prop.id) { puts.push({ a, ch }); item = null; }
+      else if (a.type === "put") item = null;
+    }
+  }
+  const events = [...(prop.moves ?? []).map((m) => ({ at: m.at, m })), ...puts.map(({ a, ch }) => ({ at: releaseTime(a), a, ch }))].sort((p, q) => p.at - q.at);
+  for (const { at, m, a, ch } of events) {
+    if (t < at) break;
+    if (a) {
+      const target = a.on === undefined ? null : scene.props.find((p) => p.id === a.on);
+      if (target) {
+        const to = propAt(scene, target, at);
+        x = a.x ?? to.x; y = to.y - TOP[target.type] * (target.size ?? 60);
+      } else {
+        x = a.x ?? stateAt(ch, at).x + (ch.size ?? 60);
+        y = floor;
+      }
+      continue;
+    }
     const u = clamp((t - m.at) / m.duration);
     x += (m.x - x) * u;
     y += ((m.y ?? y) - y) * u - (u < 1 ? Math.sin(u * Math.PI) * (m.arc ?? 0) : 0);
   }
   return { x, y };
+}
+/** Every character's state, with what depends on the others: who holds an item, and where listeners look. */
+export function statesAt(scene, t, voices) {
+  const states = scene.characters.map((ch) => stateAt(ch, t, voices));
+  // an item taken by someone else leaves the first person's hand
+  const grabbed = (i) => Math.max(...(scene.characters[i].actions ?? []).filter((a) => a.type === "hold" && a.prop === states[i].holding && a.at <= t).map((a) => a.at));
+  states.forEach((s, i) => {
+    if (s.holding && states.some((o, j) => j !== i && o.holding === s.holding && (grabbed(j) > grabbed(i) || (grabbed(j) === grabbed(i) && j > i)))) s.holding = null;
+  });
+  // listeners turn their eyes and head toward whoever is speaking
+  let speaker = null, started = -Infinity, ends = 0;
+  scene.characters.forEach((ch) => {
+    for (const a of ch.actions ?? []) if (a.type === "say" && t >= a.at && t <= a.at + a.duration && a.at > started) { speaker = ch; started = a.at; ends = a.at + a.duration; }
+  });
+  if (speaker) {
+    const from = states[scene.characters.indexOf(speaker)].x, k = smooth((t - started) / 0.3) * smooth((ends - t) / 0.3);
+    scene.characters.forEach((ch, i) => {
+      const s = states[i], turns = (ch.actions ?? []).some((a) => a.type === "turn" && a.at <= t);
+      if (ch === speaker || s.speech !== null || s.step !== null || s.face.lookX !== 0) return;
+      const dir = Math.sign(from - s.x);
+      s.face = { ...s.face, lookX: dir * 0.8 * k };
+      if (!turns) s.yaw += (dir * 18 - s.yaw) * k * 0.6;
+    });
+  }
+  return states;
 }
 export function renderScene(scene, t, voices) {
   const groundY = scene.height * 0.82;
@@ -211,22 +305,39 @@ export function renderScene(scene, t, voices) {
   const layers = backdrop(scene.set, W, H, groundY) ?? [{ depth: 1, svg: `<rect x="${-W}" y="${n(groundY)}" width="${W * 3}" height="${H * 2}" fill="${scene.ground}"/>` }];
   let out = layers.map((l) => layer(l.depth, l.svg)).join(""), cast = "", bubbles = "";
   const main = view(1);
-  const props = scene.props ?? [], states = scene.characters.map((ch) => stateAt(ch, t, voices));
+  const props = scene.props ?? [], states = statesAt(scene, t, voices);
   const held = new Set(states.map((s) => s.holding));
   const isFront = (p) => p.front ?? (p.type === "table" || props.find((b) => b.id === p.on)?.type === "table");
   const propLayer = (front) => props.filter((p) => !held.has(p.id) && Boolean(isFront(p)) === front)
     .map((p) => { const at = propAt(scene, p, t); return `<g transform="translate(${n(at.x)} ${n(at.y)})">${drawProp(p.type, p.size ?? 60, p.color)}</g>`; }).join("");
   cast = propLayer(false);
-  for (const [index, ch] of scene.characters.entries()) {
-    const s = states[index], size = ch.size ?? 60, y = ch.y ?? groundY + size * 0.4;
+  // draw far characters first, so nearer ones (lower on screen) overlap them
+  const floorOf = (ch) => ch.y ?? groundY + (ch.size ?? 60) * 0.4;
+  const order = [...scene.characters.entries()].sort((a, b) => floorOf(a[1]) - floorOf(b[1]));
+  const placed = [];
+  for (const [index, ch] of order) {
+    const s = states[index], size = ch.size ?? 60, y = floorOf(ch);
     const seatX = s.chair ? props.find((p) => p.id === s.chair).x : s.x;
     const x = s.x + (seatX - s.x) * s.sit;
     const item = props.find((p) => p.id === s.holding);
     const inHand = item ? (hx, hy) => `<g transform="translate(${n(hx + (item.size ?? size) * 0.12)} ${n(hy + (item.size ?? size) * 0.04)})">${drawProp(item.type, item.size ?? size, item.color)}</g>` : null;
-    cast += characterGroup(ch.spec ?? {}, { squash: s.squash, side: s.side, sit: s.sit, held: inHand, x, y: y - s.lift, size, yaw: s.yaw, tilt: s.tilt, pose: s.arms, face: s.face, step: s.step, sway: s.sway, id: ch.id });
+    // the hand stretches to where an item is picked up or set down
+    let reach = null;
+    for (const a of ch.actions ?? []) {
+      if (a.type !== "hold" && a.type !== "put") continue;
+      const moment = a.type === "hold" ? a.at + reachTime(a) : releaseTime(a), span = a.type === "hold" ? reachTime(a) : 0.3;
+      const weight = stretch(t, moment, span);
+      if (!(weight > 0)) continue;
+      const carried = a.type === "put" ? [...ch.actions].filter((h) => h.type === "hold" && h.at < a.at).sort((p, q) => q.at - p.at)[0]?.prop : a.prop;
+      const target = props.find((p) => p.id === carried);
+      if (!target) continue;
+      const at = propAt(scene, target, a.type === "hold" ? a.at : moment);
+      reach = { x: at.x - x, y: at.y - (target.size ?? size) * 0.25 - (y - s.lift) + footHeight(ch.spec, size), weight };
+    }
+    cast += characterGroup(ch.spec ?? {}, { reach, crouch: s.crouch, air: s.air, squash: s.squash, side: s.side, sit: s.sit, held: inHand, x, y: y - s.lift, size, yaw: s.yaw, tilt: s.tilt, pose: s.arms, face: s.face, step: s.step, sway: s.sway, id: ch.id });
     const tall = (ch.spec?.build === "tall" ? 5.6 : 4.3) * size;
     // bubbles stay in screen space so their text is always readable
-    if (s.speech !== null) bubbles += bubble(s.speech, x * main.zoom + main.tx, (y - tall - size * 0.6) * main.zoom + main.ty, W);
+    if (s.speech !== null) bubbles += bubble(s.speech, x * main.zoom + main.tx, (y - tall - size * 0.6) * main.zoom + main.ty, W, H, placed);
   }
   cast += propLayer(true);
   return svgDocument(W, H, out + layer(1, cast) + bubbles, scene.background);

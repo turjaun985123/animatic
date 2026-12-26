@@ -4,12 +4,14 @@ import { createScene, renderScene, stateAt, propAt, PROPS } from "../src/index.j
 
 const base = { duration: 4, props: [{ id: "c", type: "chair", x: 300 }, { id: "t", type: "table", x: 600 }, { id: "m", type: "cup", on: "t" }],
   characters: [{ id: "a", x: 300, actions: [{ type: "sit", at: 0, duration: 2, on: "c" }, { type: "hold", at: 2, duration: 1, prop: "m" }] }] };
-test("sit and hold apply only for their duration", () => {
+test("sit ends with its action; a held item stays until put down", () => {
   const ch = base.characters[0];
   assert.equal(stateAt(ch, 1).sit, 1);
   assert.equal(stateAt(ch, 3.5).sit, 0);
   assert.equal(stateAt(ch, 2.5).holding, "m");
-  assert.equal(stateAt(ch, 3.5).holding, null);
+  assert.equal(stateAt(ch, 3.5).holding, "m");
+  const put = { ...ch, actions: [...ch.actions, { type: "put", at: 4, duration: 1 }] };
+  assert.equal(stateAt(put, 5).holding, null);
 });
 test("items rest on tables and move in arcs", () => {
   const s = createScene({ ...base, props: [...base.props, { id: "b", type: "ball", x: 0, moves: [{ at: 1, duration: 1, x: 100, arc: 50 }] }] });

@@ -22,7 +22,9 @@ export async function scriptToScene(script = {}, { audioDir } = {}) {
   const { cast = [], lines = [], props = [], set = "park", closeUps = true, width = 1280, height = 720, fps = 30, title } = script;
   if (!Array.isArray(cast) || cast.length < 1 || cast.length > 4) throw new Error("cast must list 1 to 4 characters");
   if (!Array.isArray(lines) || lines.length === 0) throw new Error("lines must be a non-empty list");
-  const size = (c) => c.size ?? Math.round(height * 0.1);
+  // narrow frames get smaller characters, so neighbours do not overlap
+  const fit = Math.min(Math.round(height * 0.1), Math.floor(width / ((cast.length + 1) * 2.8)));
+  const size = (c) => c.size ?? fit;
   const characters = cast.map((c, i) => {
     const slot = Math.round((width * (i + 1)) / (cast.length + 1));
     const x = c.enter === "left" ? -size(c) * 2 : c.enter === "right" ? width + size(c) * 2 : c.x ?? slot;
@@ -42,7 +44,7 @@ export async function scriptToScene(script = {}, { audioDir } = {}) {
     if (line.wait !== undefined && line.who === undefined) { t += line.wait; continue; }
     const who = characters.find((c) => c.id === line.who);
     if (!who) throw new Error(`${where}: "who" must be one of: ${characters.map((c) => c.id).join(", ")}`);
-    if (!["text", "walk", "sit", "stand", "hold", "face", "pose"].some((k) => line[k] !== undefined)) throw new Error(`${where}: needs text, walk, sit, stand, hold, face or pose`);
+    if (!["text", "walk", "sit", "stand", "hold", "put", "face", "pose"].some((k) => line[k] !== undefined)) throw new Error(`${where}: needs text, walk, sit, stand, hold, put, face or pose`);
     if (line.walk !== undefined || line.sit !== undefined) {
       const to = line.sit !== undefined ? props.find((p) => p.id === line.sit)?.x : places[line.walk] ?? line.walk;
       if (typeof to !== "number") throw new Error(`${where}: ${line.sit !== undefined ? '"sit" must name a chair that has x' : '"walk" must be left, center, right or a number'}`);
@@ -53,6 +55,25 @@ export async function scriptToScene(script = {}, { audioDir } = {}) {
       if (line.sit !== undefined) { const sit = { type: "sit", at: t, duration: 1, on: line.sit }; who.actions.push(sit); sitting.set(who, sit); t += 0.6; }
     }
     if (line.stand) stand(who, t);
+    // walk up to an item that is out of arm's reach
+    const item = line.hold !== undefined ? props.find((p) => p.id === line.hold) : null;
+    const itemX = item ? item.x ?? props.find((p) => p.id === item.on)?.x : undefined;
+    const moved = item && who.actions.some((a) => a.type === "put");
+    if (typeof itemX === "number" && !moved && !sitting.has(who)) {
+      const from = stateAt(who, t).x, gap = who.size * 1.3;
+      if (Math.abs(itemX - from) > gap * 1.5) {
+        const to = Math.round(itemX - Math.sign(itemX - from) * gap), seconds = Math.max(1, Math.abs(to - from) / (who.size * 3.5));
+        if (zoomed) lookAt(wide());
+        who.actions.push({ type: "walk", at: t, duration: seconds, to });
+        t += seconds + 0.2;
+      }
+    }
+    if (line.put !== undefined) {
+      if (!who.actions.some((a) => a.type === "hold")) throw new Error(`${where}: "put" needs an item picked up first`);
+      const target = typeof line.put === "string" ? { on: line.put } : typeof line.put === "number" ? { x: line.put } : {};
+      who.actions.push({ type: "put", at: t, duration: 0.8, ...target });
+      if (line.text === undefined) { beats.push(t + 0.6); t += 1; continue; }
+    }
     if (line.text === undefined && !["face", "pose", "hold"].some((k) => line[k] !== undefined)) continue;
     let duration = line.duration;
     if (line.text !== undefined) {
