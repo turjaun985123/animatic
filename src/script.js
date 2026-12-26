@@ -45,7 +45,7 @@ export async function scriptToScene(script = {}, { audioDir, tts } = {}) {
     if (line.wait !== undefined && line.who === undefined) { t += line.wait; continue; }
     const who = characters.find((c) => c.id === line.who);
     if (!who) throw new Error(`${where}: "who" must be one of: ${characters.map((c) => c.id).join(", ")}`);
-    if (!["text", "walk", "sit", "stand", "hold", "put", "face", "pose", "interact"].some((k) => line[k] !== undefined)) throw new Error(`${where}: needs text, walk, sit, stand, hold, put, face, pose or interact`);
+    if (!["text", "walk", "sit", "stand", "hold", "put", "face", "pose", "interact", "throw", "catch", "teamCarry"].some((k) => line[k] !== undefined)) throw new Error(`${where}: needs text, movement, dialogue, object handling or an interaction`);
     if (line.walk !== undefined || line.sit !== undefined) {
       const to = line.sit !== undefined ? props.find((p) => p.id === line.sit)?.x : places[line.walk] ?? line.walk;
       if (typeof to !== "number") throw new Error(`${where}: ${line.sit !== undefined ? '"sit" must name a chair that has x' : '"walk" must be left, center, right or a number'}`);
@@ -76,13 +76,26 @@ export async function scriptToScene(script = {}, { audioDir, tts } = {}) {
       const interactionDuration = line.duration ?? 0.9;
       who.actions.push({ type: "interact", at: t, duration: interactionDuration, target: line.interact, kind });
     }
+    if (line.throw !== undefined) {
+      if (!line.throw || typeof line.throw.prop !== "string" || !Number.isFinite(line.throw.to)) throw new Error(`${where}: "throw" needs {prop, to}`);
+      who.actions.push({ type: "throw", at: t, duration: line.duration ?? 0.9, ...line.throw });
+    }
+    if (line.catch !== undefined) {
+      if (typeof line.catch !== "string" || !line.catch) throw new Error(`${where}: "catch" must name a prop`);
+      who.actions.push({ type: "catch", at: t, duration: line.duration ?? 0.7, prop: line.catch });
+    }
+    if (line.teamCarry !== undefined) {
+      const carry = line.teamCarry;
+      if (!carry || typeof carry.target !== "string" || typeof carry.prop !== "string" || !Number.isFinite(carry.to)) throw new Error(`${where}: "teamCarry" needs {target, prop, to}`);
+      who.actions.push({ type: "team-carry", at: t, duration: line.duration ?? 1.5, ...carry });
+    }
     if (line.put !== undefined) {
-      if (!who.actions.some((a) => a.type === "hold")) throw new Error(`${where}: "put" needs an item picked up first`);
+      if (!who.actions.some((a) => ["hold", "catch"].includes(a.type))) throw new Error(`${where}: "put" needs an item picked up first`);
       const target = typeof line.put === "string" ? { on: line.put } : typeof line.put === "number" ? { x: line.put } : {};
       who.actions.push({ type: "put", at: t, duration: 0.8, ...target });
       if (line.text === undefined) { beats.push(t + 0.6); t += 1; continue; }
     }
-    if (line.text === undefined && !["face", "pose", "hold", "interact"].some((k) => line[k] !== undefined)) continue;
+    if (line.text === undefined && !["face", "pose", "hold", "interact", "throw", "catch", "teamCarry"].some((k) => line[k] !== undefined)) continue;
     let duration = line.duration;
     if (line.text !== undefined) {
       if (typeof line.text !== "string" || !line.text) throw new Error(`${where}: "text" must be words`);

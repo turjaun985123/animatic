@@ -3,6 +3,23 @@ import { n, INK, path, ellipse, shade, light } from "./draw.js";
 
 export const PROPS = ["chair", "table", "ball", "phone", "box", "cup"];
 export const HOLDABLE = ["ball", "phone", "box", "cup"];
+/** Lightweight default physical profiles; scene props may override any value. */
+export const DEFAULT_PROP_PHYSICS = {
+  chair: { mass: 4, friction: 0.82, restitution: 0.02 },
+  table: { mass: 8, friction: 0.9, restitution: 0.01 },
+  ball: { mass: 0.35, friction: 0.4, restitution: 0.72 },
+  phone: { mass: 0.45, friction: 0.4, restitution: 0.12 },
+  box: { mass: 1.8, friction: 0.4, restitution: 0.04 },
+  cup: { mass: 0.3, friction: 0.4, restitution: 0.08 },
+};
+export function propPhysics(prop) {
+  const defaults = DEFAULT_PROP_PHYSICS[prop.type] ?? DEFAULT_PROP_PHYSICS.box;
+  return {
+    mass: prop.mass ?? defaults.mass,
+    friction: prop.friction ?? defaults.friction,
+    restitution: prop.restitution ?? defaults.restitution,
+  };
+}
 const COLORS = { chair: "#c9784a", table: "#b98259", ball: "#ef5d60", phone: "#3d4466", box: "#d8a25e", cup: "#4c8fd6" };
 export const CUSTOM_PROPS = new Map();
 /** Height of the top surface, in units of size. */
