@@ -20,7 +20,7 @@ export function frameShot(speakerX, xs, size, width, height) {
 }
 
 export async function scriptToScene(script = {}, { audioDir, tts } = {}) {
-  const { cast = [], lines = [], props = [], set = "park", closeUps = true, width = 1280, height = 720, fps = 30, title } = script;
+  const { cast = [], lines = [], props = [], obstacles = [], set = "park", closeUps = true, width = 1280, height = 720, fps = 30, title } = script;
   if (!Array.isArray(cast) || cast.length < 1 || cast.length > 4) throw new Error("cast must list 1 to 4 characters");
   if (!Array.isArray(lines) || lines.length === 0) throw new Error("lines must be a non-empty list");
   // narrow frames get smaller characters, so neighbours do not overlap
@@ -45,7 +45,7 @@ export async function scriptToScene(script = {}, { audioDir, tts } = {}) {
     if (line.wait !== undefined && line.who === undefined) { t += line.wait; continue; }
     const who = characters.find((c) => c.id === line.who);
     if (!who) throw new Error(`${where}: "who" must be one of: ${characters.map((c) => c.id).join(", ")}`);
-    if (!["text", "walk", "sit", "stand", "hold", "put", "face", "pose", "interact", "throw", "catch", "teamCarry"].some((k) => line[k] !== undefined)) throw new Error(`${where}: needs text, movement, dialogue, object handling or an interaction`);
+    if (!["text", "walk", "navigate", "approach", "formation", "sit", "stand", "hold", "put", "face", "pose", "interact", "throw", "catch", "teamCarry"].some((k) => line[k] !== undefined)) throw new Error(`${where}: needs text, movement, dialogue, object handling or an interaction`);
     if (line.walk !== undefined || line.sit !== undefined) {
       const to = line.sit !== undefined ? props.find((p) => p.id === line.sit)?.x : places[line.walk] ?? line.walk;
       if (typeof to !== "number") throw new Error(`${where}: ${line.sit !== undefined ? '"sit" must name a chair that has x' : '"walk" must be left, center, right or a number'}`);
@@ -54,6 +54,32 @@ export async function scriptToScene(script = {}, { audioDir, tts } = {}) {
       const from = stateAt(who, t).x, seconds = Math.max(1, Math.abs(to - from) / (who.size * 3.5));
       if (Math.abs(to - from) > 1) { who.actions.push({ type: "walk", at: t, duration: seconds, to }); beats.push(t + seconds / 2); t += seconds + 0.2; }
       if (line.sit !== undefined) { const sit = { type: "sit", at: t, duration: 1, on: line.sit }; who.actions.push(sit); sitting.set(who, sit); t += 0.6; }
+    }
+    if (line.navigate !== undefined) {
+      const goal = line.navigate;
+      if (!goal || !Number.isFinite(goal.x) || !Number.isFinite(goal.y)) throw new Error(`${where}: "navigate" needs {x, y}`);
+      stand(who, t);
+      const from = stateAt(who, t), fromY = (who.y ?? height * 0.82 + size(who) * 0.4) + from.yOffset;
+      const seconds = line.duration ?? Math.max(0.8, Math.hypot(goal.x - from.x, goal.y - fromY) / (size(who) * 3.5));
+      who.actions.push({ type: "navigate", at: t, duration: seconds, x: goal.x, y: goal.y, ...(goal.style ? { style: goal.style } : {}) });
+      if (zoomed) lookAt(wide());
+      beats.push(t + seconds / 2); t += seconds + 0.2;
+    }
+    if (line.approach !== undefined) {
+      if (typeof line.approach !== "string" || !line.approach) throw new Error(`${where}: "approach" must name a character or prop`);
+      stand(who, t);
+      const seconds = line.duration ?? 1.6;
+      who.actions.push({ type: "approach", target: line.approach, at: t, duration: seconds,
+        ...(line.approachDistance !== undefined ? { distance: line.approachDistance } : {}) });
+      beats.push(t + seconds / 2); t += seconds + 0.2;
+    }
+    if (line.formation !== undefined) {
+      const formation = line.formation;
+      if (!formation || typeof formation.target !== "string" || !Number.isFinite(formation.x) || !Number.isFinite(formation.y)) throw new Error(`${where}: "formation" needs {target, x, y}`);
+      stand(who, t);
+      const seconds = line.duration ?? 1.8;
+      who.actions.push({ type: "formation", ...formation, at: t, duration: seconds });
+      beats.push(t + seconds / 2); t += seconds + 0.2;
     }
     if (line.stand) stand(who, t);
     // walk up to an item that is out of arm's reach
@@ -117,7 +143,7 @@ export async function scriptToScene(script = {}, { audioDir, tts } = {}) {
   if (zoomed) lookAt(wide());
   const duration = Math.round((t + 1) * 100) / 100;
   for (const who of characters) stand(who, duration);
-  const scene = { width, height, fps, set, camera, characters, props, duration };
+  const scene = { width, height, fps, set, camera, characters, props, obstacles, duration };
   createScene(scene); // report bad faces, poses, props or specs now
   return { ...scene, ...(title ? { title } : {}), subtitles, beats };
 }

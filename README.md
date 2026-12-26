@@ -266,3 +266,82 @@ Use one `team-carry` action to move two nearby characters together with a box pr
 Team-carry is limited to box props whose mass does not exceed 12; both characters and the prop must be within shared reach. The other character does not need a duplicate action.
 
 Run the V3.7 demonstration with `npm run demo:v37` (Sharp and FFmpeg required). It writes `out/animatic-v3.7-demo.mp4` and demonstrates a throw/catch, coordinated box carry, and prop interaction. All trajectories and balance estimates are evaluated from the requested timestamp for deterministic random-access rendering.
+
+## V3.8 agent-native intelligent motion planning
+
+V3.8 adds deterministic 2D route planning for characters. The planner runs when a scene is created or compiled; frames later sample the precomputed route from their timestamp. It does not depend on playback history, mutable physics state, or a visual editor.
+
+### Static navigation obstacles
+
+Add axis-aligned rectangles in scene/world coordinates. `x` and `y` are the top-left corner; `width` and `height` must be positive. `padding` expands the blocked region. Set `visible: true` to render the obstacle in the scene; an invisible obstacle still blocks routes.
+
+```json
+{
+  "obstacles": [
+    { "id": "bench", "x": 220, "y": 270, "width": 150, "height": 85, "padding": 6, "visible": true, "color": "#9b8d7a" }
+  ],
+  "characters": [
+    {
+      "id": "kael", "x": 90, "y": 300, "size": 50,
+      "actions": [
+        { "type": "navigate", "x": 520, "y": 300, "at": 0, "duration": 3, "style": "walk" }
+      ]
+    }
+  ]
+}
+```
+
+The visibility-graph planner inflates each obstacle by its padding plus a character clearance of 28% of the character size. It computes a shortest route around the supplied rectangles, simplifies unnecessary waypoints, and uses normalized-distance sampling with deterministic easing during animation. The exported `planPath(from, to, obstacles, {clearance})`, `samplePath(points, progress)` and `pathDistance(points)` functions are also available to orchestration agents and custom pipelines.
+
+### Navigation and target approach
+
+Use `navigate` when an agent knows the destination. Use `approach` when the destination should be calculated from a character or prop target. The latter stops at a default interaction distance, or at an explicit `distance`:
+
+```json
+{
+  "id": "kael",
+  "actions": [
+    { "type": "navigate", "x": 350, "y": 300, "at": 0, "duration": 2.5, "style": "run" },
+    { "type": "approach", "target": "mina", "at": 2.7, "duration": 1.2, "distance": 74 },
+    { "type": "interact", "target": "mina", "kind": "high-five", "at": 4.0, "duration": 0.8 }
+  ]
+}
+```
+
+Movement actions on the same character may not overlap. The validator also checks that a subsequent interaction is reachable after its planned approach; it reports blocked endpoints and impossible routes instead of silently moving the character through an obstacle.
+
+### Synchronized formation movement
+
+One `formation` action authored by the leader plans routes for both characters and preserves their requested spacing at the shared destination. Do not add a duplicate movement action for the partner:
+
+```json
+{
+  "id": "mina",
+  "actions": [
+    { "type": "formation", "target": "tariq", "x": 470, "y": 300, "spacing": 112, "at": 4, "duration": 2, "style": "walk" }
+  ]
+}
+```
+
+The formation planner uses the characters' initial separation axis to calculate two goal points around the requested group center, then plans each participant's route independently around the same static obstacle set. Conflicting partner movement is rejected.
+
+### High-level script commands
+
+`scriptToScene()` accepts the same obstacle list and can create movement from compact agent-authored lines:
+
+```js
+const scene = await scriptToScene({
+  width: 640, height: 360,
+  obstacles: [{ id: "desk", x: 240, y: 230, width: 100, height: 80, visible: true }],
+  cast: [{ id: "kael", x: 90 }, { id: "mina", x: 470 }],
+  lines: [
+    { who: "kael", navigate: { x: 350, y: 290, style: "walk" }, duration: 2.5 },
+    { who: "kael", approach: "mina", duration: 1.2 },
+    { who: "kael", interact: "mina", interaction: "high-five", duration: 0.8 }
+  ]
+});
+```
+
+Run the V3.8 demonstration with `npm run demo:v38` (Sharp and FFmpeg required). It writes `out/animatic-v3.8-demo.mp4` and demonstrates obstacle avoidance, target approach, character contact and synchronized formation movement.
+
+**Scope:** V3.8 plans against static axis-aligned rectangular obstacles supplied in the scene. It is not a dynamic navmesh, crowd simulator, live moving-obstacle replanner, or general rigid-body solver. Moving targets are sampled at approach start; re-planning around moving obstacles or targets is a future capability. All compiled routes and sampled character states remain deterministic for arbitrary frame timestamps.

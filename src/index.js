@@ -63,3 +63,5 @@ export { createFilm, renderShot } from "./film.js";
 export { exportFilm, soundArgs } from "./export.js";
 export { lineSeconds, frameShot, toSrt } from "./script.js";
 export { storyboard } from "./storyboard.js";
+
+export { planPath, samplePath, pathDistance } from "./pathfinding.js";
