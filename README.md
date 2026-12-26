@@ -1,4 +1,4 @@
-# Animatic 3.5 (alpha)
+# Animatic 3.6 (alpha)
 
 A 2.5D character engine for AI agents, rebuilt from scratch. Characters are JSON in, SVG out.
 
@@ -177,3 +177,26 @@ V3.5 adds optional per-character spring-based follow-through for hair, clothing,
 Motion presets are `natural`, `soft`, `stiff`, `heavy` and `off`. `intensity` and each component multiplier range from 0 to 2.5. Omit `motion` to preserve V3.4 behavior, or use `{"preset":"off"}` to disable a configured profile. The exported `springDisplacement()` and `secondaryMotionAt()` functions can also be used by orchestration agents and custom render pipelines.
 
 Run the V3.5 demonstration with `npm run demo:v35` (Sharp and FFmpeg required). It writes `out/animatic-v3.5-demo.mp4`.
+
+## V3.6 agent-native interaction and contact
+
+V3.6 adds deterministic interactions between characters and movable props. Use an `interact` action with a target id and a kind:
+
+```json
+{
+  "id": "kael",
+  "x": 180,
+  "actions": [
+    { "type": "interact", "target": "mina", "kind": "high-five", "at": 1, "duration": 0.8 },
+    { "type": "interact", "target": "ball", "kind": "kick", "direction": 1, "strength": 1.2, "at": 3, "duration": 0.9 }
+  ]
+}
+```
+
+Supported character interactions are `handshake`, `high-five`, `push` and `bump`. Hand contact solves a shared world-space meeting point and animates the partner's response. Pushes and bumps produce a deterministic balance response. Characters that overlap in the same depth lane are softly separated during `statesAt()` evaluation; different depth lanes do not collide.
+
+Supported prop interactions are `push` (ball, box, cup or phone) and `kick` (ball only). The engine checks that the actor is close enough to the target. `strength` ranges from 0 to 2.5; `direction` is -1 or 1 and can be omitted to infer the direction from the actor and prop positions. Ball kicks produce a deterministic travel impulse and airborne arc. Existing `hold`/`put` actions remain the pickup and placement API.
+
+High-level script lines can also use `{ "who": "kael", "interact": "mina", "interaction": "high-five" }`. If the target is too far away, the scene validator asks the agent to move closer instead of silently stretching the character. All contact and prop trajectories are evaluated from the requested timestamp, so random-access frame rendering remains deterministic.
+
+Run the V3.6 demonstration with `npm run demo:v36` (Sharp and FFmpeg required). It writes `out/animatic-v3.6-demo.mp4`.
