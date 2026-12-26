@@ -1,6 +1,7 @@
 /** MP4 export. Needs sharp and an ffmpeg binary on PATH. */
 import { spawn } from "node:child_process";
 import { once } from "node:events";
+import { availableParallelism } from "node:os";
 import { createFilm, renderShot } from "./film.js";
 import { resolveAudio, loadEnvelope } from "./audio.js";
 import { toPng } from "./raster.js";
@@ -45,9 +46,19 @@ export async function exportFilm(input, file, { audioDir } = {}) {
   });
   done.catch(() => {});
   let frames = 0;
+  // draw several frames at once, but always write them in order
+  const lanes = Math.max(1, Math.min(8, availableParallelism()));
+  const jobs = film.shots.flatMap((shot, index) => Array.from({ length: shot.frames }, (_, i) => [index, i / film.fps]));
+  const queue = [];
+  const draw = ([index, t]) => {
+    const job = toPng(renderShot(film, index, t, voices));
+    job.catch(() => {}); // the error is raised when this frame's turn comes
+    return job;
+  };
   try {
-    for (const [index, shot] of film.shots.entries()) for (let i = 0; i < shot.frames && ffmpeg.exitCode === null; i++, frames++) {
-      const png = await toPng(renderShot(film, index, i / film.fps, voices));
+    for (let next = 0; frames < jobs.length && ffmpeg.exitCode === null; frames++) {
+      while (next < jobs.length && queue.length < lanes) queue.push(draw(jobs[next++]));
+      const png = await queue.shift();
       if (!ffmpeg.stdin.write(png)) await Promise.race([once(ffmpeg.stdin, "drain"), done]);
     }
   } catch (error) {

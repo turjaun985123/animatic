@@ -7,6 +7,9 @@ export const POSES = {
   cheer: { armL: [112, 30], armR: [112, 30] },
   shrug: { armL: [30, 75], armR: [30, 75] },
   hips: { armL: [48, -100], armR: [48, -100] },
+  point: { armL: [10, 4], armR: [92, 0] },
+  think: { armL: [10, 4], armR: [74, -192] },
+  clap: { armL: [35, -112], armR: [35, -112] },
 };
 export function poseAngles(pose) {
   if (typeof pose !== "string") return pose;
