@@ -33,7 +33,8 @@ export function drawBody(c, r, yaw, pose, step = null, { sit = 0, held = null, c
     const s0 = [side * sh * 0.88, top + r * 0.27], len = torso * 0.46;
     let joints = chain(s0, a, b, len, len, side);
     // reach is given in character space; the arm is drawn inside the lowered upper body
-    if (side > 0 && reach) joints = reachFor(joints, { ...reach, y: reach.y - drop }, len, len, 1);
+    const target = reach?.[side < 0 ? "left" : "right"] ?? (side > 0 && reach?.x !== undefined ? reach : null);
+    if (target) joints = reachFor(joints, { ...target, y: target.y - drop }, len, len, target.bend ?? 1);
     const { mid: elbow, end: hand } = joints;
     const sleeve = [s0[0] + (elbow[0] - s0[0]) * 0.75, s0[1] + (elbow[1] - s0[1]) * 0.75];
     return limb([s0, elbow, hand], c.skin, r * 0.19) + limb([s0, sleeve], c.shirt, r * 0.3) +

@@ -1,8 +1,8 @@
 {
   "name": "animatic",
-  "version": "3.1.0-alpha.1",
+  "version": "3.2.0-alpha.1",
   "type": "module",
-  "description": "2.5D character engine for AI agents",
+  "description": "Agent-native 2.5D character animation engine",
   "exports": "./src/index.js",
   "bin": {
     "animatic": "bin/animatic.js"
@@ -11,7 +11,8 @@
     "test": "node --test test/*.test.js",
     "sheet": "node examples/sheet.js",
     "demo": "node examples/demo.js",
-    "demo:v31": "node examples/v31-demo.js"
+    "demo:v31": "node examples/v31-demo.js",
+    "demo:v32": "node examples/v32-demo.js"
   },
   "engines": {
     "node": ">=20.9"
