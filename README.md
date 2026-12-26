@@ -36,3 +36,15 @@ Not yet: phoneme-accurate lip sync, ¾ and back views, custom outfits.
 After an intended art change, refresh the snapshots with `UPDATE_GOLDEN=1 npm test`.
 Walking uses a side view (add `view: "front"` to keep facing the camera).
 Props: chair, table, ball, phone, box, cup; characters can `sit` and `hold`, and items can move.
+
+
+## V3.1 engine improvements
+
+- `compileScene(scene)` validates and creates an immutable scene snapshot with sorted animation, camera and prop tracks prepared once.
+- `evaluateFrame(compiled, seconds)` evaluates character states at an arbitrary timestamp.
+- `renderFrame(compiled, seconds)` renders one deterministic SVG frame.
+- Walking supports optional `cadence` (cycles/second) and `stride` (world units) controls.
+- `voicedProgress()` caches a prefix count for repeated audio-envelope queries.
+- Video export uses a bounded frame queue and accepts `{ workers, quality, signal, onProgress }`. Worker count defaults conservatively to at most two.
+
+Run the V3.1 demonstration with `npm run demo:v31` (requires Sharp and FFmpeg). It writes `out/animatic-v3.1-demo.mp4`.
