@@ -27,6 +27,12 @@ Gestures: stand, wave, cheer, shrug, hips, point, think, clap. Mouth shapes foll
 Done: character design, expressions, 2.5D head turn (±28°), poses, timeline (walk, talk, jump, turn), blinking, MP4 export, agent tools.
 Also done: camera pan and zoom, parallax sets (park, city, night, room).
 Voice files: add `audio` to a `say` action and pass `{ audioDir }` to `exportMp4`; the mouth follows the loudness.
-Not yet: phoneme-accurate lip sync, text-to-speech, music.
+Music loops under voices. Text-to-speech: `--tts` (needs `espeak-ng`; English and Bangla), or pass your own `tts` provider to `scriptToScene`.
+Held items stay in the hand until `put` (`{ "who": "mina", "put": "table" }`).
+Agents can check a film with `previewTool` / `runPreview` before rendering.
+Add content with `registerProp(name, { draw, holdable, top })` and `registerSet(name, draw)`.
+Not yet: phoneme-accurate lip sync, ¾ and back views, custom outfits.
+
+After an intended art change, refresh the snapshots with `UPDATE_GOLDEN=1 npm test`.
 Walking uses a side view (add `view: "front"` to keep facing the camera).
 Props: chair, table, ball, phone, box, cup; characters can `sit` and `hold`, and items can move.

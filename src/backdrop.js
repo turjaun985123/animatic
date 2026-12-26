@@ -2,6 +2,7 @@
 import { n, path, ellipse } from "./draw.js";
 
 export const SETS = ["plain", "park", "city", "night", "room"];
+export const CUSTOM_SETS = new Map();
 const rect = (x, y, w, h, fill, r = 0) => `<rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(h)}" rx="${n(r)}" fill="${fill}"/>`;
 const rnd = (i) => { let h = Math.imul(i + 11, 2654435761) >>> 0; h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0; return ((h ^ (h >>> 13)) >>> 0) / 4294967296; };
 /** Items repeated well beyond the frame so camera moves never reveal an edge. */
@@ -9,6 +10,7 @@ const repeat = (W, gap, draw) => Array.from({ length: Math.ceil((W * 3) / gap) }
 const hills = (W, base, height, fill) => repeat(W, W * 0.32, (x) => ellipse(x, base, W * 0.26, height, fill));
 
 export function backdrop(set, W, H, ground) {
+  if (CUSTOM_SETS.has(set)) return CUSTOM_SETS.get(set)(W, H, ground);
   const floor = (fill) => rect(-W * 2, ground, W * 5, H * 3, fill);
   const sky = (top, bottom) => `<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${top}"/><stop offset="1" stop-color="${bottom}"/></linearGradient>` + rect(-W, -H, W * 3, H * 3, "url(#sky)");
   const clouds = repeat(W, W * 0.45, (x, i) => { const y = H * (0.1 + rnd(i + 5) * 0.18); return ellipse(x, y, 80, 28, "#ffffff") + ellipse(x + 45, y - 16, 52, 30, "#ffffff") + ellipse(x - 40, y - 6, 45, 22, "#ffffff"); });

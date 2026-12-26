@@ -4,10 +4,13 @@ import { n, INK, path, ellipse, shade, light } from "./draw.js";
 export const PROPS = ["chair", "table", "ball", "phone", "box", "cup"];
 export const HOLDABLE = ["ball", "phone", "box", "cup"];
 const COLORS = { chair: "#c9784a", table: "#b98259", ball: "#ef5d60", phone: "#3d4466", box: "#d8a25e", cup: "#4c8fd6" };
+export const CUSTOM_PROPS = new Map();
 /** Height of the top surface, in units of size. */
 export const TOP = { chair: 0.55, table: 1.15, box: 0.8 };
 
 export function drawProp(type, size, color = COLORS[type]) {
+  const custom = CUSTOM_PROPS.get(type);
+  if (custom) return custom.draw(size, color ?? custom.color);
   const s = size, lw = s * 0.045;
   const box = (x, y, w, h, fill, r = 0.08) => `<rect x="${n(x * s)}" y="${n(y * s)}" width="${n(w * s)}" height="${n(h * s)}" rx="${n(r * s)}" fill="${fill}" stroke="${INK}" stroke-width="${n(lw)}"/>`;
   if (type === "chair") return box(-0.75, -1.65, 1.5, 0.9, color, 0.2) + box(-0.62, -0.8, 0.14, 0.3, shade(color)) + box(0.48, -0.8, 0.14, 0.3, shade(color)) +
