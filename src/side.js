@@ -3,15 +3,17 @@ import { n, INK, shade, light, path, ellipse } from "./draw.js";
 import { proportions, chain, reachFor, degrees, solveIK } from "./rig.js";
 import { poseAngles, POSES } from "./body.js";
 
-export function drawSide(c, ex, r, step, sway, { pose = "stand", sit = 0, held = null, reach = null } = {}) {
+export function drawSide(c, ex, r, step, sway, { pose = "stand", sit = 0, held = null, reach = null, footPlant = null, footContact = null, footPlantLift = 0 } = {}) {
   const { torso, leg, top, hip, foot } = proportions(c, r);
   const lw = r * 0.04, drop = leg * 0.5 * sit, angles = poseAngles(pose);
   const stroke = `stroke="${INK}" stroke-width="${n(lw)}"`;
   const limb = (pts, color, w) => { const d = "M " + pts.map((q) => `${n(q[0])} ${n(q[1])}`).join(" L "); return path(d, "none", INK, w + r * 0.08) + path(d, "none", color, w); };
   // thigh swings from the hip; the knee bends only while the leg travels forward
-  const oneLeg = (phase, tone) => {
+  const oneLeg = (phase, tone, plant = null, contactLift = 0) => {
     const a = Math.sin(phase) * 0.5, bend = Math.max(0, Math.cos(phase)) * 0.9, l = (leg - r * 0.1) / 2;
     let joints = chain([0, hip], a, -bend, l, l);
+    // Planted feet use IK to keep the ankle fixed as the root travels past it.
+    if (plant !== null && sit === 0) joints = solveIK([0, hip], [joints.end[0] + plant, joints.end[1] + contactLift], l, l, -1);
     // seated: keep the foot on the floor and solve for the knee in front of the body
     if (sit > 0) joints = solveIK([0, hip + drop], [joints.end[0] + (l - joints.end[0]) * sit, joints.end[1] + (foot - r * 0.12 - joints.end[1]) * sit], l, l, -1);
     const { mid: knee, end: ankle } = joints;
@@ -55,6 +57,6 @@ export function drawSide(c, ex, r, step, sway, { pose = "stand", sit = 0, held =
   const neck = limb([[0, r * 0.7], [0, top + r * 0.08]], shade(c.skin, 0.12), r * 0.26);
   const lower = (svg) => (drop ? `<g transform="translate(0 ${n(drop)})">${svg}</g>` : svg);
   const far = oneArm(step, 0.2, "armL", null, reach?.left), near = oneArm(step + Math.PI, 0, "armR", held, reach?.right ?? (reach?.x !== undefined ? reach : null));
-  const behind = lower(back) + lower(far), legs = oneLeg(step + Math.PI, 0.2) + oneLeg(step, 0);
+  const behind = lower(back) + lower(far), legs = oneLeg(step + Math.PI, 0.2, footPlant?.left ?? null, footContact?.left ? footPlantLift : 0) + oneLeg(step, 0, footPlant?.right ?? null, footContact?.right ? footPlantLift : 0);
   return { foot, svg: behind + legs + lower(neck + path(body, c.shirt, INK, lw) + (raised ? "" : near) + head + blush + eye + brow + mouth + ear + hair + glasses + (raised ? near : "")) };
 }

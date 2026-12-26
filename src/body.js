@@ -18,7 +18,7 @@ export function poseAngles(pose) {
   return POSES[pose];
 }
 /** step is null when standing, or the walk cycle phase in radians. */
-export function drawBody(c, r, yaw, pose, step = null, { sit = 0, held = null, crouch = 0, reach = null } = {}) {
+export function drawBody(c, r, yaw, pose, step = null, { sit = 0, held = null, crouch = 0, reach = null, footPlant = null, footContact = null, footPlantLift = 0 } = {}) {
   const angles = poseAngles(pose);
   const { torso, leg, top, hip, foot } = proportions(c, r);
   // sitting and crouching lower the upper body while the feet stay on the floor
@@ -47,10 +47,13 @@ export function drawBody(c, r, yaw, pose, step = null, { sit = 0, held = null, c
     const swing = step === null ? 0 : Math.sin(step + (side > 0 ? Math.PI : 0));
     const lift = Math.max(0, swing) * r * 0.22, dx = swing * turn * r * 0.45;
     let knee = [x * (1 + 0.7 * sit) + dx * 0.5, (hip + drop + foot) / 2 - lift * 0.5 - sit * (foot - hip - drop) * 0.3];
-    const end = [x * (1 + 0.5 * sit) + dx, foot - r * 0.12 - lift];
+    const footKey = side < 0 ? "left" : "right";
+    const plant = footPlant?.[footKey] ?? 0;
+    const contactLift = footContact?.[footKey] ? footPlantLift : 0;
+    const end = [x * (1 + 0.5 * sit) + dx + (sit > 0 ? 0 : plant), foot - r * 0.12 - lift + contactLift];
     const root = [x, hip + drop - r * 0.1], bone = (leg - r * 0.02) / 2;
-    if (crouch > 0 && sit === 0) knee = solveIK(root, end, bone, bone, side).mid;
-    return limb([root, ...(sit > 0 || crouch > 0 ? [knee] : []), end], c.pants, r * 0.33) +
+    if ((crouch > 0 || footPlant) && sit === 0) knee = solveIK(root, end, bone, bone, side).mid;
+    return limb([root, ...(sit > 0 || crouch > 0 || footPlant ? [knee] : []), end], c.pants, r * 0.33) +
       ellipse(x * (1 + 0.5 * sit) + dx + turn * r * 0.18 + side * r * 0.04, foot - lift, r * 0.29, r * 0.16, c.shoes, `stroke="${INK}" stroke-width="${n(r * 0.04)}"`);
   }).join("");
   const body = `M ${n(-sh * 0.55)} ${n(top)} C ${n(-sh)} ${n(top)} ${n(-sh)} ${n(top + r * 0.35)} ${n(-sh * 0.93)} ${n(hip)} Q 0 ${n(hip + r * 0.15)} ${n(sh * 0.93)} ${n(hip)} C ${n(sh)} ${n(top + r * 0.35)} ${n(sh)} ${n(top)} ${n(sh * 0.55)} ${n(top)} Z`;
