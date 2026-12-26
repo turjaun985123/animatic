@@ -6,6 +6,7 @@
 import { characterGroup, svgDocument, createCharacter } from "./index.js";
 import { expression, blend } from "./expression.js";
 import { poseAngles } from "./body.js";
+import { visemeAt } from "./visemes.js";
 import { FONT_STACK } from "./raster.js";
 import { backdrop, SETS } from "./backdrop.js";
 import { drawProp, PROPS, HOLDABLE, TOP } from "./props.js";
@@ -96,19 +97,11 @@ function blinkAt(t, seed) {
   const u = (t - i * period - r * 2.6) / 0.18;
   return u > 0 && u < 1 ? Math.sin(u * Math.PI) : 0;
 }
-/** Mouth openness from the text: opens on each letter, closes on spaces and punctuation. */
-function talk(a, t) {
-  const chars = [...a.text], pos = ((t - a.at) / a.duration) * chars.length, i = Math.floor(pos);
-  if (i < 0 || i >= chars.length || !/[\p{L}\p{N}\p{M}]/u.test(chars[i])) return 0;
-  const vowel = /[aeiouঅ-ঔা-ৌ]/iu.test(chars[i]);
-  return (vowel ? 0.6 : 0.25) * (0.6 + 0.4 * Math.abs(Math.sin(pos * Math.PI)));
-}
-
 /** voices maps a say action to the envelope of its audio file. */
 export function stateAt(ch, t, voices) {
   const actions = [...(ch.actions ?? [])].sort((a, b) => a.at - b.at);
   const seed = seedOf(ch.id);
-  let side = 0, sit = 0, chair = null, holding = null, x = ch.x, yaw = ch.yaw ?? 0, lift = 0, step = null, speech = null, mouth = 0;
+  let side = 0, sit = 0, chair = null, holding = null, x = ch.x, yaw = ch.yaw ?? 0, lift = 0, step = null, speech = null, mouth = 0, lips = null, squash = 1;
   let face = expression(ch.face ?? "neutral");
   const base = poseAngles(ch.pose ?? "stand");
   let arms = { armL: [...base.armL], armR: [...base.armR] };
@@ -122,6 +115,8 @@ export function stateAt(ch, t, voices) {
         const w = weight(a, t);
         // the head turns first, then the body swaps to profile, and back again at the end
         if (a.view !== "front" && w > 0.6) side = Math.sign(a.to - from);
+        // narrow for a moment around the swap so it reads as a turn, not a jump cut
+        if (a.view !== "front" && a.duration > 0.6) squash = 1 - 0.35 * Math.max(0, 1 - Math.abs(w - 0.6) / 0.35);
         yaw += (Math.sign(a.to - from) * LIMITS.yaw - yaw) * w;
         step = Math.abs(x - from) / ((ch.size ?? 60) * 0.55) * Math.PI;
         arms.armL[0] += Math.sin(step) * 16 * w;
@@ -138,6 +133,7 @@ export function stateAt(ch, t, voices) {
       const to = poseAngles(a.pose), w = weight(a, t);
       for (const side of ["armL", "armR"]) arms[side] = arms[side].map((v, i) => v + (to[side][i] - v) * w);
       if (a.pose === "wave") arms.armR[1] += Math.sin((t - a.at) * Math.PI * 4) * 22 * w;
+      if (a.pose === "clap") for (const side of ["armL", "armR"]) arms[side][1] -= Math.abs(Math.sin((t - a.at) * Math.PI * 3)) * 28 * w;
     } else if (a.type === "jump") {
       lift += Math.sin(clamp(u) * Math.PI) * (ch.size ?? 60) * 0.9;
     } else if (a.type === "sit") {
@@ -149,14 +145,17 @@ export function stateAt(ch, t, voices) {
       arms.armR = arms.armR.map((v, i) => v + ([35, 75][i] - v) * w);
     } else if (a.type === "say") {
       const voice = voices?.get(a);
-      mouth = voice ? voice[Math.floor((t - a.at) * 100)] ?? 0 : talk(a, t);
+      // a recording sets how loud the mouth is; the words set its shape
+      const shape = visemeAt(a.text, (t - a.at) / a.duration);
+      mouth = voice ? (voice[Math.floor((t - a.at) * 100)] ?? 0) * (0.5 + shape.open * 0.7) : shape.open;
+      lips = shape.wide;
       speech = a.text;
     }
   }
   const lids = blinkAt(t, seed);
-  face = { ...face, open: face.open * (1 - lids), mouth: Math.max(speech === null ? face.mouth : face.mouth * 0.15, mouth) };
+  face = { ...face, wide: lips === null ? face.wide : face.wide * lips, open: face.open * (1 - lids), mouth: Math.max(speech === null ? face.mouth : face.mouth * 0.15, mouth) };
   const breath = Math.sin(t * Math.PI * 0.6 + (seed % 7));
-  return { side, sit, chair, holding, x, yaw, lift, step, arms, face, speech, tilt: breath * 0.8, breath, sway: Math.sin(t * 2.2 + (seed % 5)) * (step === null ? 0.25 : 1) };
+  return { squash, side, sit, chair, holding, x, yaw, lift, step, arms, face, speech, tilt: breath * 0.8, breath, sway: Math.sin(t * 2.2 + (seed % 5)) * (step === null ? 0.25 : 1) };
 }
 
 const escape = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -224,7 +223,7 @@ export function renderScene(scene, t, voices) {
     const x = s.x + (seatX - s.x) * s.sit;
     const item = props.find((p) => p.id === s.holding);
     const inHand = item ? (hx, hy) => `<g transform="translate(${n(hx + (item.size ?? size) * 0.12)} ${n(hy + (item.size ?? size) * 0.04)})">${drawProp(item.type, item.size ?? size, item.color)}</g>` : null;
-    cast += characterGroup(ch.spec ?? {}, { side: s.side, sit: s.sit, held: inHand, x, y: y - s.lift, size, yaw: s.yaw, tilt: s.tilt, pose: s.arms, face: s.face, step: s.step, sway: s.sway, id: ch.id });
+    cast += characterGroup(ch.spec ?? {}, { squash: s.squash, side: s.side, sit: s.sit, held: inHand, x, y: y - s.lift, size, yaw: s.yaw, tilt: s.tilt, pose: s.arms, face: s.face, step: s.step, sway: s.sway, id: ch.id });
     const tall = (ch.spec?.build === "tall" ? 5.6 : 4.3) * size;
     // bubbles stay in screen space so their text is always readable
     if (s.speech !== null) bubbles += bubble(s.speech, x * main.zoom + main.tx, (y - tall - size * 0.6) * main.zoom + main.ty, W);

@@ -16,7 +16,7 @@ let serial = 0;
 /** A character as an SVG group with its feet at (x, y). Angles are in degrees. */
 export function characterGroup(spec, opts = {}) {
   const c = createCharacter(spec);
-  const { x = 0, y = 0, size = 60, yaw = 0, pitch = 0, tilt = 0, pose = "stand", face = "neutral", bodyOnly = false, sway = 0, step = null, sit = 0, held = null, side = 0, id = `ch${serial++}` } = opts;
+  const { x = 0, y = 0, size = 60, yaw = 0, pitch = 0, tilt = 0, pose = "stand", face = "neutral", bodyOnly = false, sway = 0, step = null, sit = 0, held = null, side = 0, squash = 1, id = `ch${serial++}` } = opts;
   for (const [key, v] of Object.entries({ x, y, size, yaw, pitch, tilt, sway })) if (!Number.isFinite(v)) throw new Error(`${key} must be a number`);
   const clamp = (v, m) => (Math.min(m, Math.max(-m, v)) * Math.PI) / 180;
   const a = clamp(yaw, LIMITS.yaw), b = clamp(pitch, LIMITS.pitch), r = size;
@@ -24,14 +24,15 @@ export function characterGroup(spec, opts = {}) {
   const p = projector(a, b, r);
   if (side) { // 1 faces right, -1 faces left
     const view = drawSide(c, ex, r, step ?? 0, sway);
-    return `<g transform="translate(${n(x)} ${n(y - view.foot)})">${ellipse(0, view.foot + r * 0.1, r * 0.95, r * 0.17, "#2b1c3a", 'opacity="0.16"')}<g transform="scale(${side < 0 ? -1 : 1} 1)">${view.svg}</g></g>`;
+    return `<g transform="translate(${n(x)} ${n(y - view.foot)})">${ellipse(0, view.foot + r * 0.1, r * 0.95, r * 0.17, "#2b1c3a", 'opacity="0.16"')}<g transform="scale(${n((side < 0 ? -1 : 1) * squash)} 1)">${view.svg}</g></g>`;
   }
   const body = drawBody(c, r, a, pose, step, { sit, held });
   const roll = `rotate(${n(Math.min(LIMITS.tilt, Math.max(-LIMITS.tilt, tilt)))} 0 ${n(r * 0.9)})`;
   const lower = `translate(0 ${n(body.drop)})`;
   const head = bodyOnly ? "" : `<g transform="${lower} ${roll}">${drawFace(c, ex, p, r, id, a)}${hairFront(c, p, r, a)}</g>`;
   const behind = `<g transform="${lower} ${roll}">${hairBack(c, r, a, sway)}</g>`;
-  return `<g transform="translate(${n(x)} ${n(y - body.foot)})">${ellipse(0, body.foot + r * 0.1, r * 0.95, r * 0.17, "#2b1c3a", 'opacity="0.16"')}${behind}${body.svg}${head}</g>`;
+  const figure = squash === 1 ? behind + body.svg + head : `<g transform="scale(${n(squash)} 1)">${behind}${body.svg}${head}</g>`;
+  return `<g transform="translate(${n(x)} ${n(y - body.foot)})">${ellipse(0, body.foot + r * 0.1, r * 0.95, r * 0.17, "#2b1c3a", 'opacity="0.16"')}${figure}</g>`;
 }
 export function svgDocument(width, height, content, background = "#fdf3ea") {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="100%" height="100%" fill="${background}"/>${content}</svg>`;
