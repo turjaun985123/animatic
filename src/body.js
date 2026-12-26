@@ -1,6 +1,7 @@
 /** Body with outlined limbs. Arm angles are degrees away from hanging straight down. */
 import { n, INK, shade, path, ellipse } from "./draw.js";
 import { proportions, chain, reachFor, degrees, solveIK } from "./rig.js";
+import { drawHand } from "./hands.js";
 
 export const POSES = {
   stand: { armL: [10, 4], armR: [10, 4] },
@@ -18,7 +19,7 @@ export function poseAngles(pose) {
   return POSES[pose];
 }
 /** step is null when standing, or the walk cycle phase in radians. */
-export function drawBody(c, r, yaw, pose, step = null, { sit = 0, held = null, crouch = 0, reach = null, footPlant = null, footContact = null, footPlantLift = 0 } = {}) {
+export function drawBody(c, r, yaw, pose, step = null, { sit = 0, held = null, crouch = 0, reach = null, footPlant = null, footContact = null, footPlantLift = 0, handGestures = null } = {}) {
   const angles = poseAngles(pose);
   const { torso, leg, top, hip, foot } = proportions(c, r);
   // sitting and crouching lower the upper body while the feet stay on the floor
@@ -38,7 +39,7 @@ export function drawBody(c, r, yaw, pose, step = null, { sit = 0, held = null, c
     const { mid: elbow, end: hand } = joints;
     const sleeve = [s0[0] + (elbow[0] - s0[0]) * 0.75, s0[1] + (elbow[1] - s0[1]) * 0.75];
     return limb([s0, elbow, hand], c.skin, r * 0.19) + limb([s0, sleeve], c.shirt, r * 0.3) +
-      ellipse(hand[0], hand[1], r * 0.15, r * 0.15, c.skin, `stroke="${INK}" stroke-width="${n(r * 0.04)}"`) +
+      drawHand(hand[0], hand[1], r, c.skin, handGestures?.[side < 0 ? "left" : "right"]?.kind, handGestures?.[side < 0 ? "left" : "right"]?.weight ?? 0, side) +
       (side > 0 && held ? held(hand[0], hand[1]) : "");
   };
   const legs = [-1, 1].map((side) => {

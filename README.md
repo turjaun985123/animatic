@@ -114,3 +114,35 @@ Timed acting beats use a `react` action:
 `anticipate` compresses and prepares the body, `recoil` produces a brief hit response, `nod` and `shake` animate the head, and `settle` damps residual motion. These actions are plain data and are exposed through the agent tool schema.
 
 Run the V3.3 motion demo with `npm run demo:v33` (Sharp and FFmpeg required). It writes `out/animatic-v3.3-demo.mp4`.
+
+## V3.4 agent-native character performance
+
+V3.4 adds procedural hand gestures, independent head acting, more emotional face presets, and controlled crouch/fall/recovery actions. These remain plain JSON inputs; the engine renders them directly without a visual editor.
+
+### Hand gestures
+
+Use `gesture` actions with `hand: "left" | "right" | "both"` and `gesture: "open" | "point" | "fist" | "pinch" | "thumbs-up" | "beckon" | "stop"`. Gesture actions blend in and out over their duration. A `both` gesture reserves both hands during validation.
+
+### Independent head track
+
+The `head` track separates head yaw and tilt from the body root. Keys are sampled and interpolated deterministically:
+
+```json
+{
+  "tracks": {
+    "head": [
+      { "at": 0, "yaw": -18, "tilt": 3 },
+      { "at": 1.2, "yaw": 22, "tilt": -4, "ease": "smooth" },
+      { "at": 2.4, "yaw": 0, "tilt": 0, "ease": "ease-out" }
+    ]
+  }
+}
+```
+
+### Performance actions
+
+`crouch` accepts an optional `amount` from 0 to 1. `fall` accepts optional `direction` (-1 or 1) and animates a full-body tip. `recover` restores the character upright. These can be combined with face tracks, gaze tracks, gestures and dialogue.
+
+New face presets: `concerned`, `determined`, `confused`, `disgusted` and `fearful`.
+
+Run the V3.4 demonstration with `npm run demo:v34` (Sharp and FFmpeg required). It writes `out/animatic-v3.4-demo.mp4`.
