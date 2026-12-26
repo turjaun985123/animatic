@@ -1,0 +1,14 @@
+{
+  "shots": [
+    { "title": "The Little Seed", "set": "park",
+      "cast": [ { "id": "mina", "spec": { "hairStyle": "ponytail", "hair": "chestnut" } }, { "id": "rafi", "spec": { "skin": "tan", "hairStyle": "spiky", "shirt": "#4c8fd6" } } ],
+      "lines": [
+        { "who": "mina", "text": "Rafi, I planted a seed!", "face": "happy", "pose": "wave" },
+        { "who": "rafi", "text": "Really? Where is the tree?", "face": "surprised" },
+        { "who": "mina", "text": "Trees need time, silly.", "face": "laugh" }
+      ] },
+    { "title": "That night", "set": "night", "closeUps": false,
+      "cast": [ { "id": "rafi", "spec": { "skin": "tan", "hairStyle": "spiky", "shirt": "#4c8fd6" } } ],
+      "lines": [ { "who": "rafi", "text": "Grow fast, little seed.", "face": "shy" } ] }
+  ]
+}
