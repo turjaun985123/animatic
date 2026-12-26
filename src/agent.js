@@ -4,7 +4,7 @@ import { LIMITS } from "./draw.js";
 import { HAIR_STYLES, PALETTE } from "./spec.js";
 import { EXPRESSIONS } from "./expression.js";
 import { POSES } from "./body.js";
-import { ACTIONS, GAIT_STYLES, REACTION_KINDS, GESTURE_KINDS } from "./timeline.js";
+import { ACTIONS, GAIT_STYLES, REACTION_KINDS, GESTURE_KINDS, INTERACTION_KINDS } from "./timeline.js";
 import { TRACK_EASINGS } from "./tracks.js";
 import { MOTION_PRESETS } from "./motion.js";
 import { exportMp4, exportFilm } from "./export.js";
@@ -54,8 +54,8 @@ const characterSchema = drawCharacterTool.input_schema.properties.character;
 const actionSchema = object({
   type: { enum: ACTIONS }, at: number, duration: number, to: number, view: { enum: ["side", "front"] }, text, audio: text,
   face: { enum: Object.keys(EXPRESSIONS) }, pose: { enum: Object.keys(POSES) }, yaw: number, on: text, prop: text, x: number, y: number,
-  hand: { enum: ["left", "right", "both"] }, gesture: { enum: GESTURE_KINDS }, bend: { enum: [-1, 1] }, cadence: number, stride: number, amount: number, direction: { enum: [-1, 1] },
-  style: { enum: GAIT_STYLES }, kind: { enum: REACTION_KINDS },
+  hand: { enum: ["left", "right", "both"] }, gesture: { enum: GESTURE_KINDS }, bend: { enum: [-1, 1] }, cadence: number, stride: number, amount: number, direction: { enum: [-1, 1] }, target: text, strength: { type: "number", minimum: 0, maximum: 2.5 },
+  style: { enum: GAIT_STYLES }, kind: { enum: [...REACTION_KINDS, ...INTERACTION_KINDS] },
 }, ["type", "at", "duration"]);
 const trackEase = { enum: TRACK_EASINGS };
 const motionSchema = object({
@@ -80,6 +80,7 @@ const sceneProperties = {
 const lineSchema = object({
   who: text, text, audio: text, duration: number, wait: number, face: { enum: Object.keys(EXPRESSIONS) }, pose: { enum: Object.keys(POSES) },
   walk: { anyOf: [{ enum: ["left", "center", "right"] }, number] }, sit: text, stand: { type: "boolean" }, hold: text, put: { anyOf: [text, number, { type: "boolean" }] },
+  interact: text, interaction: { enum: INTERACTION_KINDS },
 });
 const scriptProperties = {
   set: { enum: SETS }, title: text, width: { type: "integer" }, height: { type: "integer" }, fps: { type: "integer" }, closeUps: { type: "boolean" },
@@ -90,7 +91,7 @@ const filmProperties = { ...scriptProperties, shots: list({ anyOf: [object(scrip
 
 export const animateTool = {
   name: "animate_scene",
-  description: `Render an MP4 from a scene. Each character has id, x (pixels), optional spec and size, actions: {type, at, duration} with type ${ACTIONS.join("/")}. walk needs "to" (x) and shows a side view unless "view" is "front", say needs "text" and may take "audio", face needs "face" (${Object.keys(EXPRESSIONS).join("/")}), pose needs "pose" (${Object.keys(POSES).join("/")}), turn needs "yaw", sit needs "on", hold needs "prop", put takes optional x or on. reach needs hand (left/right) and world-space x,y; it solves two-bone IK. walk accepts style walk/run/sneak and uses planted-foot IK during stance with smooth swing recovery. react supports anticipate/recoil/nod/shake/settle for authored acting beats. gesture supports open/point/fist/pinch/thumbs-up/beckon/stop on left/right/both hands. crouch, fall and recover are procedural body actions. Declarative tracks are optional keyframes: root [{at,x,y,yaw,tilt,ease}], pose/face [{at,value,ease}], look [{at,x,y,ease}], and head [{at,yaw,tilt,ease}] for independent head direction and tilt. Supported easing: ${TRACK_EASINGS.join("/")}. Tracks can animate different channels simultaneously and are sampled deterministically. Optional character motion config {preset: natural/soft/stiff/heavy/off, intensity: 0-2.5, hair/cloth/head/body/arms: 0-2.5} adds deterministic damped-spring follow-through to impacts, starts/stops, jumps, falls and recovery; omit it to preserve legacy motion. props: list of {id, type: chair/table/ball/phone/box/cup, x, size, color, on (table or box id), moves: [{at, duration, x, y, arc}]}. set picks a layered background. camera: list of {at, duration, x, y, zoom 1-4}; x,y is the point to centre on.`,
+  description: `Render an MP4 from a scene. Each character has id, x (pixels), optional spec and size, actions: {type, at, duration} with type ${ACTIONS.join("/")}. walk needs "to" (x) and shows a side view unless "view" is "front", say needs "text" and may take "audio", face needs "face" (${Object.keys(EXPRESSIONS).join("/")}), pose needs "pose" (${Object.keys(POSES).join("/")}), turn needs "yaw", sit needs "on", hold needs "prop", put takes optional x or on. reach needs hand (left/right) and world-space x,y; it solves two-bone IK. walk accepts style walk/run/sneak and uses planted-foot IK during stance with smooth swing recovery. react supports anticipate/recoil/nod/shake/settle; gesture supports open/point/fist/pinch/thumbs-up/beckon/stop. interact uses {target, kind} for character handshake/high-five/push/bump or prop push/kick; the engine validates targets, resolves character spacing and produces deterministic contact impulses. crouch, fall and recover are procedural body actions. Declarative tracks are optional keyframes: root [{at,x,y,yaw,tilt,ease}], pose/face [{at,value,ease}], look [{at,x,y,ease}], and head [{at,yaw,tilt,ease}]. Tracks and interaction responses are sampled deterministically. Optional character motion config {preset: natural/soft/stiff/heavy/off, intensity: 0-2.5, hair/cloth/head/body/arms: 0-2.5} adds deterministic damped-spring follow-through; omit it to preserve legacy motion. props: list of {id, type: chair/table/ball/phone/box/cup, x, size, color, on (table or box id), moves: [{at, duration, x, y, arc}]}. set picks a layered background. camera: list of {at, duration, x, y, zoom 1-4}; x,y is the point to centre on.`,
   input_schema: object(sceneProperties, ["duration", "characters"]),
 };
 /** The host chooses the output file; the agent only describes the scene. */
@@ -104,7 +105,7 @@ export async function runAnimate(input, file, options) {
 
 export const videoTool = {
   name: "make_video",
-  description: `Make an MP4 from an agent-authored script or film. Simplest form: {set, title, cast: [{id, spec}], lines: [{who, text, face, pose, audio}]}; timing and camera are automatic. For direct scene shots, characters can use root/pose/face/gaze/head tracks, planted-foot walk/run/sneak locomotion, timed reactions, hand gestures, crouch/fall/recover actions, two-hand reach IK and optional deterministic spring-based secondary motion profiles. set: ${SETS.join("/")}. For several parts use {shots: [...], music: {file, volume}}.`,
+  description: `Make an MP4 from an agent-authored script or film. Simplest form: {set, title, cast: [{id, spec}], lines: [{who, text, face, pose, audio}]}; timing and camera are automatic. For direct scene shots, characters can use root/pose/face/gaze/head tracks, planted-foot locomotion, timed reactions, hand gestures, crouch/fall/recover, two-hand reach IK, deterministic secondary motion and interaction actions for handshakes, high-fives, pushes, bumps and prop kicks. set: ${SETS.join("/")}. For several parts use {shots: [...], music: {file, volume}}.`,
   input_schema: object(filmProperties),
 };
 async function toFilm(input, options) {

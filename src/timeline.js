@@ -15,16 +15,17 @@ import { LIMITS, n, path, INK } from "./draw.js";
 import { TRACK_CHANNELS, TRACK_EASINGS, sortKeys, sampleKeys, mixNumbers } from "./tracks.js";
 import { secondaryMotionAt, validateMotionConfig } from "./motion.js";
 
-export const ACTIONS = ["walk", "say", "face", "pose", "turn", "jump", "sit", "hold", "put", "reach", "react", "gesture", "crouch", "fall", "recover"];
+export const ACTIONS = ["walk", "say", "face", "pose", "turn", "jump", "sit", "hold", "put", "reach", "react", "gesture", "interact", "crouch", "fall", "recover"];
 export const GAIT_STYLES = ["walk", "run", "sneak"];
 export const REACTION_KINDS = ["anticipate", "recoil", "nod", "shake", "settle"];
 export const GESTURE_KINDS = ["open", "point", "fist", "pinch", "thumbs-up", "beckon", "stop"];
+export const INTERACTION_KINDS = ["handshake", "high-five", "push", "bump", "kick"];
 const GAITS = {
   walk: { stride: 1, cadence: 1, lift: 1 },
   run: { stride: 0.92, cadence: 1.3, lift: 1.65 },
   sneak: { stride: 1.12, cadence: 0.65, lift: 0.55 },
 };
-const FIELDS = { walk: ["to"], say: ["text"], face: ["face"], pose: ["pose"], turn: ["yaw"], jump: [], sit: ["on"], hold: ["prop"], put: [], reach: ["hand", "x", "y"], react: ["kind"], gesture: ["hand", "gesture"], crouch: [], fall: [], recover: [] };
+const FIELDS = { walk: ["to"], say: ["text"], face: ["face"], pose: ["pose"], turn: ["yaw"], jump: [], sit: ["on"], hold: ["prop"], put: [], reach: ["hand", "x", "y"], react: ["kind"], gesture: ["hand", "gesture"], interact: ["target", "kind"], crouch: [], fall: [], recover: [] };
 const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
 const smooth = (u) => { const k = clamp(u); return k * k * (3 - 2 * k); };
 const num = (v) => typeof v === "number" && Number.isFinite(v);
@@ -181,6 +182,21 @@ export function createScene(input = {}) {
         if (!["left", "right", "both"].includes(a.hand)) errors.push(`${where}: hand must be left, right or both`);
         if (!GESTURE_KINDS.includes(a.gesture)) errors.push(`${where}: gesture must be ${GESTURE_KINDS.join(", ")}`);
       }
+      if (a.type === "interact") {
+        if (!INTERACTION_KINDS.includes(a.kind)) errors.push(`${where}: kind must be ${INTERACTION_KINDS.join(", ")}`);
+        const characterTarget = (characters ?? []).some((target) => target.id === a.target);
+        const propTarget = byId.has(a.target);
+        if (!characterTarget && !propTarget) errors.push(`${where}: target must name another character or an existing prop`);
+        if (characterTarget && propTarget) errors.push(`${where}: target id is ambiguous; character and prop ids must not collide`);
+        if (characterTarget && a.target === ch.id) errors.push(`${where}: a character cannot interact with itself`);
+        if (characterTarget && !["handshake", "high-five", "push", "bump"].includes(a.kind)) errors.push(`${where}: character targets support handshake, high-five, push or bump`);
+        if (propTarget && !["push", "kick"].includes(a.kind)) errors.push(`${where}: prop targets support push or kick`);
+        if (propTarget && a.kind === "kick" && byId.get(a.target)?.type !== "ball") errors.push(`${where}: kick requires a ball target`);
+        if (propTarget && a.kind === "push" && !["ball", "box", "cup", "phone"].includes(byId.get(a.target)?.type)) errors.push(`${where}: push requires a movable prop (ball, box, cup or phone)`);
+        if (a.hand !== undefined && !["left", "right"].includes(a.hand)) errors.push(`${where}: hand must be left or right`);
+        if (a.strength !== undefined && !(num(a.strength) && a.strength >= 0 && a.strength <= 2.5)) errors.push(`${where}: strength must be between 0 and 2.5`);
+        if (a.direction !== undefined && ![-1, 1].includes(a.direction)) errors.push(`${where}: direction must be -1 or 1`);
+      }
       if (a.type === "crouch" && a.amount !== undefined && !(num(a.amount) && a.amount >= 0 && a.amount <= 1)) errors.push(`${where}: amount must be between 0 and 1`);
       if (a.type === "fall" && a.direction !== undefined && ![-1, 1].includes(a.direction)) errors.push(`${where}: direction must be -1 or 1`);
       if (a.type === "reach") {
@@ -202,7 +218,7 @@ export function createScene(input = {}) {
       }
       const busyKeys = a.type === "reach" ? [`reach:${a.hand}`]
         : a.type === "gesture" ? (a.hand === "both" ? ["gesture:left", "gesture:right"] : [`gesture:${a.hand}`])
-          : [a.type];
+          : a.type === "interact" ? ["interact"] : [a.type];
       for (const busyKey of busyKeys) {
         if (a.at < (busy[busyKey] ?? 0) - 1e-9) errors.push(`${where}: overlaps another ${a.type}${a.type === "reach" || a.type === "gesture" ? ` on the ${a.hand} hand` : ""}`);
         busy[busyKey] = a.at + a.duration;
@@ -212,6 +228,34 @@ export function createScene(input = {}) {
   // a seated character has to be next to the chair: walk there first
   if (!errors.length) for (const ch of characters) for (const a of ch.actions ?? []) {
     if (a.type === "sit" && Math.abs(stateAt(ch, a.at).x - byId.get(a.on).x) > (ch.size ?? 60) * 1.5) errors.push(`${ch.id} sit at ${a.at}: too far from "${a.on}", walk to x=${byId.get(a.on).x} first`);
+  }
+  // Explicit character contacts need to be physically reachable at their authored time.
+  if (!errors.length) for (const ch of characters) for (const a of ch.actions ?? []) {
+    if (a.type !== "interact" || !["handshake", "high-five", "push", "bump"].includes(a.kind)) continue;
+    const target = characters.find((candidate) => candidate.id === a.target);
+    if (!target) continue;
+    const distance = Math.abs(stateAt(ch, a.at).x - stateAt(target, a.at).x);
+    const limit = ((ch.size ?? 60) + (target.size ?? 60)) * (a.kind === "push" || a.kind === "bump" ? 1.15 : 1.35);
+    if (distance > limit) errors.push(`${ch.id} ${a.kind} at ${a.at}: target "${a.target}" is too far away; move closer first`);
+  }
+  if (!errors.length) {
+    const sceneRef = { width, height, characters, props };
+    for (const ch of characters) for (const a of ch.actions ?? []) {
+      if (a.type !== "interact" || !byId.has(a.target)) continue;
+      const target = byId.get(a.target);
+      const actorX = stateAt(ch, a.at).x, targetX = propAt(sceneRef, target, a.at).x;
+      const limit = (ch.size ?? 60) * 1.35 + (target.size ?? 60) * 0.55;
+      if (Math.abs(actorX - targetX) > limit) errors.push(`${ch.id} ${a.kind} at ${a.at}: prop "${target.id}" is too far away; walk closer first`);
+      for (const owner of characters) {
+        let held = false;
+        for (const ownerAction of actionsOf(owner)) {
+          if (ownerAction.at > a.at) break;
+          if (ownerAction.type === "hold" && ownerAction.prop === target.id) held = true;
+          if (ownerAction.type === "put" && held && releaseTime(ownerAction) <= a.at) held = false;
+        }
+        if (held) errors.push(`${ch.id} ${a.kind} at ${a.at}: prop "${target.id}" is currently held; put it down first`);
+      }
+    }
   }
   if (errors.length) throw new Error(`Invalid scene: ${errors.join("; ")}`);
   return { width, height, fps, duration, background, ground, set, camera, characters, props };
@@ -430,6 +474,18 @@ export function stateAt(ch, t, voices) {
         if (a.hand === "left" || a.hand === "both") handGestures.left = gesture;
         if (a.hand === "right" || a.hand === "both") handGestures.right = gesture;
       }
+    } else if (a.type === "interact") {
+      if (!active) continue;
+      const v = clamp(u), envelope = smooth(v / 0.18) * smooth((1 - v) / 0.34);
+      if (a.kind === "push" && (a.target !== undefined)) {
+        // A forward lean and open palms make prop-pushing legible before contact.
+        bodyTilt -= 5.5 * envelope;
+        arms.armL[0] += 8 * envelope; arms.armR[0] += 8 * envelope;
+      } else if (a.kind === "kick") {
+        bodyTilt += 8 * envelope;
+        arms.armL[0] -= 4 * envelope; arms.armR[0] -= 4 * envelope;
+        crouch = Math.max(crouch, 0.12 * envelope);
+      }
     } else if (a.type === "crouch") {
       if (active) crouch = Math.max(crouch, clamp(a.amount ?? 0.82) * weight(a, t));
     } else if (a.type === "fall") {
@@ -609,9 +665,125 @@ export function propAt(scene, prop, t) {
     x += (m.x - x) * u;
     y += ((m.y ?? y) - y) * u - (u < 1 ? Math.sin(u * Math.PI) * (m.arc ?? 0) : 0);
   }
+  // Contact impulses are evaluated analytically so prop trajectories are seek-safe.
+  for (const ch of scene.characters ?? []) for (const action of actionsOf(ch)) {
+    if (action.type !== "interact" || action.target !== prop.id || !["push", "kick"].includes(action.kind)) continue;
+    const impactAt = action.at + action.duration * 0.22;
+    if (t < impactAt) continue;
+    const elapsed = t - impactAt;
+    if (elapsed > 3.5) continue;
+    const actorX = stateAt(ch, impactAt).x;
+    const direction = action.direction ?? (Math.sign((prop.x ?? x) - actorX) || 1);
+    const impulse = action.strength ?? (action.kind === "kick" ? 1.25 : 0.65);
+    const tau = action.kind === "kick" ? 0.62 : 0.82;
+    const z = elapsed / tau;
+    const distance = (prop.size ?? 60) * (action.kind === "kick" ? 2.8 : 1.15) * impulse;
+    x += direction * distance * (1 - Math.exp(-z));
+    if (prop.type === "ball" && action.kind === "kick" && elapsed < 1.25) {
+      y -= (prop.size ?? 60) * 0.72 * Math.sin(Math.PI * clamp(elapsed / 1.25)) * impulse;
+    }
+  }
   return { x, y };
 }
-/** Every character's state, with what depends on the others: who holds an item, and where listeners look. */
+/** A smooth contact envelope with a short anticipation and release. */
+function contactWeight(action, time) {
+  const u = (time - action.at) / action.duration;
+  return smooth(clamp(u / 0.22)) * smooth(clamp((1 - u) / 0.28));
+}
+
+/** Deterministic soft-body separation for characters sharing the same depth lane. */
+function resolveCharacterContacts(scene, states) {
+  const contacts = states.map(() => []);
+  for (let pass = 0; pass < 6; pass++) {
+    for (let i = 0; i < states.length; i++) for (let j = i + 1; j < states.length; j++) {
+      const a = states[i], b = states[j], ca = scene.characters[i], cb = scene.characters[j];
+      const sizeA = ca.size ?? 60, sizeB = cb.size ?? 60;
+      const depthA = ca.y ?? scene.height * 0.82 + sizeA * 0.4;
+      const depthB = cb.y ?? scene.height * 0.82 + sizeB * 0.4;
+      if (Math.abs(depthA - depthB) > (sizeA + sizeB) * 0.48 || a.air > sizeA * 0.25 || b.air > sizeB * 0.25) continue;
+      const minimum = (sizeA + sizeB) * 1.0;
+      const delta = b.x - a.x, distance = Math.abs(delta);
+      if (distance >= minimum) continue;
+      const direction = delta === 0 ? (i < j ? 1 : -1) : Math.sign(delta);
+      const overlap = minimum - distance;
+      const correction = overlap * 0.5;
+      a.x -= direction * correction;
+      b.x += direction * correction;
+      contacts[i].push({ other: cb.id, direction, amount: overlap / Math.max(1, sizeA) });
+      contacts[j].push({ other: ca.id, direction: -direction, amount: overlap / Math.max(1, sizeB) });
+    }
+  }
+  states.forEach((state, index) => {
+    if (!contacts[index].length) return;
+    const strongest = contacts[index].reduce((best, item) => item.amount > best.amount ? item : best, contacts[index][0]);
+    const amount = clamp(strongest.amount, 0, 0.5);
+    state.contact = { other: strongest.other, amount, direction: strongest.direction };
+    state.bodyTilt += -strongest.direction * amount * 5;
+    state.squash = Math.min(state.squash, 1 - amount * 0.035);
+  });
+}
+
+/** Apply declarative character/prop interactions after individual character evaluation. */
+function resolveInteractions(scene, states, time) {
+  const indexOf = new Map(scene.characters.map((ch, i) => [ch.id, i]));
+  scene.characters.forEach((ch, i) => {
+    for (const action of actionsOf(ch)) {
+      if (action.type !== "interact" || time < action.at || time > action.at + action.duration) continue;
+      const w = contactWeight(action, time);
+      if (w <= 0) continue;
+      const actor = states[i], targetIndex = indexOf.get(action.target);
+      if (targetIndex !== undefined) {
+        const target = states[targetIndex], targetChar = scene.characters[targetIndex];
+        const direction = Math.sign(target.x - actor.x) || 1;
+        if (action.kind === "handshake" || action.kind === "high-five") {
+          const actorHand = action.hand ?? (direction > 0 ? "right" : "left");
+          const targetHand = direction > 0 ? "left" : "right";
+          const heightFactor = action.kind === "high-five" ? 3.05 : 2.25;
+          const midpointX = (actor.x + target.x) / 2;
+          const floorY = ((scene.characters[i].y ?? scene.height * 0.82 + (ch.size ?? 60) * 0.4) + (targetChar.y ?? scene.height * 0.82 + (targetChar.size ?? 60) * 0.4)) / 2;
+          const midpointY = floorY - ((ch.size ?? 60) + (targetChar.size ?? 60)) * heightFactor / 2;
+          const targetPoint = { x: midpointX, y: midpointY, weight: w, bend: 1 };
+          actor[actorHand === "left" ? "reachLeft" : "reachRight"] = targetPoint;
+          target[targetHand === "left" ? "reachLeft" : "reachRight"] = targetPoint;
+          const gesture = { kind: action.kind === "high-five" ? "open" : "fist", weight: w };
+          actor.handGestures[actorHand] = gesture;
+          target.handGestures[targetHand] = gesture;
+          actor.interaction = { kind: action.kind, target: targetChar.id, weight: w };
+          target.interaction = { kind: action.kind, target: ch.id, weight: w };
+        } else if (action.kind === "push" || action.kind === "bump") {
+          const strength = action.strength ?? (action.kind === "bump" ? 0.45 : 0.8);
+          const impulse = (targetChar.size ?? 60) * strength * 0.22 * w;
+          target.x += direction * impulse;
+          actor.x -= direction * impulse * 0.16;
+          target.bodyTilt += -direction * strength * 12 * w;
+          target.squash = Math.min(target.squash, 1 - 0.08 * w * strength);
+          target.handGestures.left = { kind: "open", weight: w };
+          target.handGestures.right = { kind: "open", weight: w };
+          target.interaction = { kind: action.kind, target: ch.id, weight: w, impulse };
+          actor.interaction = { kind: action.kind, target: targetChar.id, weight: w };
+        }
+      } else {
+        const prop = scene.props.find((item) => item.id === action.target);
+        if (!prop) continue;
+        const propState = propAt(scene, prop, time);
+        const direction = action.direction ?? (Math.sign(propState.x - actor.x) || 1);
+        const size = ch.size ?? 60;
+        if (action.kind === "push") {
+          const hand = action.hand ?? (direction > 0 ? "right" : "left");
+          const point = { x: propState.x, y: propState.y - (prop.size ?? size) * 0.45, weight: w, bend: 1 };
+          actor[hand === "left" ? "reachLeft" : "reachRight"] = point;
+          actor.handGestures[hand] = { kind: "open", weight: w };
+        } else if (action.kind === "kick") {
+          actor.bodyTilt += direction * 7 * w;
+          actor.crouch = Math.max(actor.crouch, 0.13 * w);
+        }
+        actor.interaction = { kind: action.kind, target: prop.id, weight: w };
+      }
+    }
+  });
+}
+
+/** Every character's state, with what depends on the others: ownership, contact and interactions. */
 export function statesAt(scene, t, voices) {
   const states = scene.characters.map((ch) => stateAt(ch, t, voices));
   // an item taken by someone else leaves the first person's hand
@@ -619,6 +791,8 @@ export function statesAt(scene, t, voices) {
   states.forEach((s, i) => {
     if (s.holding && states.some((o, j) => j !== i && o.holding === s.holding && (grabbed(j) > grabbed(i) || (grabbed(j) === grabbed(i) && j > i)))) s.holding = null;
   });
+  resolveInteractions(scene, states, t);
+  resolveCharacterContacts(scene, states);
   // listeners turn their eyes and head toward whoever is speaking
   let speaker = null, started = -Infinity, ends = 0;
   scene.characters.forEach((ch) => {

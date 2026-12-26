@@ -45,7 +45,7 @@ export async function scriptToScene(script = {}, { audioDir, tts } = {}) {
     if (line.wait !== undefined && line.who === undefined) { t += line.wait; continue; }
     const who = characters.find((c) => c.id === line.who);
     if (!who) throw new Error(`${where}: "who" must be one of: ${characters.map((c) => c.id).join(", ")}`);
-    if (!["text", "walk", "sit", "stand", "hold", "put", "face", "pose"].some((k) => line[k] !== undefined)) throw new Error(`${where}: needs text, walk, sit, stand, hold, put, face or pose`);
+    if (!["text", "walk", "sit", "stand", "hold", "put", "face", "pose", "interact"].some((k) => line[k] !== undefined)) throw new Error(`${where}: needs text, walk, sit, stand, hold, put, face, pose or interact`);
     if (line.walk !== undefined || line.sit !== undefined) {
       const to = line.sit !== undefined ? props.find((p) => p.id === line.sit)?.x : places[line.walk] ?? line.walk;
       if (typeof to !== "number") throw new Error(`${where}: ${line.sit !== undefined ? '"sit" must name a chair that has x' : '"walk" must be left, center, right or a number'}`);
@@ -69,13 +69,20 @@ export async function scriptToScene(script = {}, { audioDir, tts } = {}) {
         t += seconds + 0.2;
       }
     }
+    if (line.interaction !== undefined && line.interact === undefined) throw new Error(`${where}: "interaction" needs an "interact" target`);
+    if (line.interact !== undefined) {
+      if (typeof line.interact !== "string" || !line.interact) throw new Error(`${where}: "interact" must name a character or prop`);
+      const kind = line.interaction ?? "handshake";
+      const interactionDuration = line.duration ?? 0.9;
+      who.actions.push({ type: "interact", at: t, duration: interactionDuration, target: line.interact, kind });
+    }
     if (line.put !== undefined) {
       if (!who.actions.some((a) => a.type === "hold")) throw new Error(`${where}: "put" needs an item picked up first`);
       const target = typeof line.put === "string" ? { on: line.put } : typeof line.put === "number" ? { x: line.put } : {};
       who.actions.push({ type: "put", at: t, duration: 0.8, ...target });
       if (line.text === undefined) { beats.push(t + 0.6); t += 1; continue; }
     }
-    if (line.text === undefined && !["face", "pose", "hold"].some((k) => line[k] !== undefined)) continue;
+    if (line.text === undefined && !["face", "pose", "hold", "interact"].some((k) => line[k] !== undefined)) continue;
     let duration = line.duration;
     if (line.text !== undefined) {
       if (typeof line.text !== "string" || !line.text) throw new Error(`${where}: "text" must be words`);

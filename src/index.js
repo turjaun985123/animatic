@@ -51,7 +51,7 @@ export function svgDocument(width, height, content, background = "#fdf3ea") {
 export { drawCharacterTool, runDrawCharacter, animateTool, runAnimate, videoTool, runMakeVideo, previewTool, runPreview } from "./agent.js";
 export { registerProp, registerSet } from "./plugins.js";
 export { espeakProvider, speak } from "./tts.js";
-export { createScene, compileScene, evaluateFrame, renderFrame, renderScene, stateAt, statesAt, voicedProgress, cameraAt, propAt, ACTIONS, GAIT_STYLES, REACTION_KINDS, GESTURE_KINDS } from "./timeline.js";
+export { createScene, compileScene, evaluateFrame, renderFrame, renderScene, stateAt, statesAt, voicedProgress, cameraAt, propAt, ACTIONS, GAIT_STYLES, REACTION_KINDS, GESTURE_KINDS, INTERACTION_KINDS } from "./timeline.js";
 export { TRACK_CHANNELS, TRACK_EASINGS } from "./tracks.js";
 export { MOTION_PRESETS, MOTION_COMPONENTS, springDisplacement, secondaryMotionAt, validateMotionConfig } from "./motion.js";
 export { SETS } from "./backdrop.js";
