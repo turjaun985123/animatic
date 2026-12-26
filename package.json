@@ -1,6 +1,6 @@
 {
   "name": "animatic",
-  "version": "3.4.0-alpha.1",
+  "version": "3.5.0-alpha.1",
   "type": "module",
   "description": "Agent-native 2.5D character animation engine",
   "exports": "./src/index.js",
@@ -14,7 +14,8 @@
     "demo:v31": "node examples/v31-demo.js",
     "demo:v32": "node examples/v32-demo.js",
     "demo:v33": "node examples/v33-demo.js",
-    "demo:v34": "node examples/v34-demo.js"
+    "demo:v34": "node examples/v34-demo.js",
+    "demo:v35": "node examples/v35-demo.js"
   },
   "engines": {
     "node": ">=20.9"

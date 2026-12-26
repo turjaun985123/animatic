@@ -29,7 +29,7 @@ export async function scriptToScene(script = {}, { audioDir, tts } = {}) {
   const characters = cast.map((c, i) => {
     const slot = Math.round((width * (i + 1)) / (cast.length + 1));
     const x = c.enter === "left" ? -size(c) * 2 : c.enter === "right" ? width + size(c) * 2 : c.x ?? slot;
-    return { id: c.id, spec: c.spec, x, size: size(c), yaw: c.enter ? 0 : Math.round(((width / 2 - x) / width) * 60), actions: [] };
+    return { id: c.id, spec: c.spec, motion: c.motion, x, size: size(c), yaw: c.enter ? 0 : Math.round(((width / 2 - x) / width) * 60), actions: [] };
   });
   const places = { left: width * 0.2, center: width * 0.5, right: width * 0.8 };
   const camera = [], subtitles = [], beats = [], sitting = new Map();

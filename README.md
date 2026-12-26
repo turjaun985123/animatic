@@ -1,4 +1,4 @@
-# Animatic 3.2 (alpha)
+# Animatic 3.5 (alpha)
 
 A 2.5D character engine for AI agents, rebuilt from scratch. Characters are JSON in, SVG out.
 
@@ -146,3 +146,34 @@ The `head` track separates head yaw and tilt from the body root. Keys are sample
 New face presets: `concerned`, `determined`, `confused`, `disgusted` and `fearful`.
 
 Run the V3.4 demonstration with `npm run demo:v34` (Sharp and FFmpeg required). It writes `out/animatic-v3.4-demo.mp4`.
+
+
+## V3.5 deterministic secondary motion
+
+V3.5 adds optional per-character spring-based follow-through for hair, clothing, head, torso and arms. It is evaluated directly from the character JSON, action list and requested timestamp; it does not rely on mutable playback state, so random-access rendering and parallel frame workers stay deterministic. Characters without a `motion` object keep the V3.4 look.
+
+```json
+{
+  "id": "hero",
+  "x": 180,
+  "motion": {
+    "preset": "natural",
+    "intensity": 1.1,
+    "hair": 1.2,
+    "cloth": 0.9,
+    "head": 1,
+    "body": 1,
+    "arms": 0.8
+  },
+  "actions": [
+    { "type": "walk", "at": 0, "duration": 2, "to": 320, "style": "run" },
+    { "type": "jump", "at": 2.4, "duration": 0.9 },
+    { "type": "fall", "at": 4, "duration": 0.8 },
+    { "type": "recover", "at": 5, "duration": 1 }
+  ]
+}
+```
+
+Motion presets are `natural`, `soft`, `stiff`, `heavy` and `off`. `intensity` and each component multiplier range from 0 to 2.5. Omit `motion` to preserve V3.4 behavior, or use `{"preset":"off"}` to disable a configured profile. The exported `springDisplacement()` and `secondaryMotionAt()` functions can also be used by orchestration agents and custom render pipelines.
+
+Run the V3.5 demonstration with `npm run demo:v35` (Sharp and FFmpeg required). It writes `out/animatic-v3.5-demo.mp4`.
