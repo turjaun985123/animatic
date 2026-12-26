@@ -204,3 +204,48 @@ export function planScene(input = {}) {
   const validated = createScene({ ...sceneInput, duration, characters, props });
   return { ...validated, plan: { order: nodes.map((node) => node.id), nodes } };
 }
+
+/**
+ * Apply narrowly-scoped deterministic repairs to an intent plan.
+ * Only dependency start times and an undersized scene duration are repaired;
+ * missing actors, targets, props and impossible routes remain hard errors.
+ */
+export function recoverScenePlan(input = {}, options = {}) {
+  const { shiftDependencies = true, extendDuration = true, maxAttempts = 12 } = options;
+  if (!Number.isInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > 32) {
+    throw new Error("maxAttempts must be an integer from 1 to 32");
+  }
+  const working = structuredClone(input);
+  const diagnostics = [];
+  const intents = working.intents ?? [];
+  const sceneObject = working.scene ?? working;
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    try {
+      const scene = planScene(working);
+      return { ok: true, scene, diagnostics, recovered: diagnostics.length > 0 };
+    } catch (error) {
+      const message = error?.message ?? String(error);
+      const dependency = message.match(/(?:Invalid intent plan: )?([\w-]+): explicit at precedes dependency completion/);
+      if (dependency && shiftDependencies) {
+        const intent = intents.find((candidate) => candidate.id === dependency[1]);
+        if (intent && intent.at !== undefined) {
+          const previous = intent.at;
+          delete intent.at;
+          diagnostics.push({ code: "dependency-time-shift", intent: intent.id, from: previous,
+            message: `Moved ${intent.id} to its dependency/resource-available time.` });
+          continue;
+        }
+      }
+      if (/planned or existing actions end at .* beyond scene duration/.test(message) && extendDuration && sceneObject.duration !== undefined) {
+        const previous = sceneObject.duration;
+        delete sceneObject.duration;
+        diagnostics.push({ code: "scene-duration-extended", from: previous,
+          message: "Extended the scene to contain all planned and existing actions." });
+        continue;
+      }
+      return { ok: false, diagnostics, recovered: diagnostics.length > 0, error: message };
+    }
+  }
+  return { ok: false, diagnostics, recovered: diagnostics.length > 0,
+    error: `Recovery stopped after ${maxAttempts} attempts.` };
+}

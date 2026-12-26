@@ -64,6 +64,7 @@ export { exportFilm, soundArgs } from "./export.js";
 export { lineSeconds, frameShot, toSrt } from "./script.js";
 export { storyboard } from "./storyboard.js";
 
-export { planPath, samplePath, pathDistance } from "./pathfinding.js";
+export { planPath, samplePath, pathDistance, obstacleAt, obstaclesAt } from "./pathfinding.js";
 
-export { planScene } from "./planner.js";
+export { planScene, recoverScenePlan } from "./planner.js";
+export { orchestrateFilm, validateFilmContinuity, repairFilmContinuity } from "./orchestrator.js";

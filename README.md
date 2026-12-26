@@ -1,4 +1,4 @@
-# Animatic 3.9 (alpha)
+# Animatic 4.0 (alpha)
 
 A 2.5D character engine for AI agents, rebuilt from scratch. Characters are JSON in, SVG out.
 
@@ -391,3 +391,32 @@ A `follow` action tracks a moving character by sampling its state at the request
 Cyclic follow dependencies are rejected. Target tracking uses timestamp-evaluated character positions; this is not a full crowd simulation or predictive multi-agent planner. The visibility graph still uses static obstacles supplied in the scene.
 
 Direct agent tools accept `intents` on scene inputs. `runAnimate` and direct scene shots in `runMakeVideo` compile the intent plan before export. Run the V3.9 demonstration with `npm run demo:v39` (Sharp and FFmpeg required); it writes `out/animatic-v3.9-demo.mp4`.
+
+
+## V4.0 autonomous scene orchestration
+
+V4.0 adds a deterministic film-level orchestration layer while keeping the engine headless and agent-native. The external agent still chooses story intent; Animatic validates per-shot intent plans, reports continuity breaks across shot boundaries, and can optionally repair safe character/prop handoffs before rendering.
+
+```js
+import { orchestrateFilm } from "animatic";
+
+const result = orchestrateFilm({
+  continuity: "repair", // report | strict | repair | off
+  shots: [shotOne, shotTwo]
+}, {
+  repair: { maxRepairDistance: 320 }
+});
+
+console.log(result.orchestration);
+console.log(result.diagnostics);
+// Pass result.shots to exportFilm() or the normal video pipeline.
+```
+
+- `orchestrateFilm()` plans shot-level intent DAGs, compiles the film, and returns `{ film, shots, diagnostics, orchestration }`.
+- `validateFilmContinuity()` reports character position/depth/facing jumps, cast changes and held-prop continuity breaks without modifying the shot inputs.
+- `repairFilmContinuity()` returns a copied orchestration result with safe starting-pose, prop-position and held-prop handoffs repaired. Large jumps are left untouched and remain diagnostics.
+- `continuity: "strict"` rejects unresolved continuity warnings. Mark an intentional discontinuity with `transition: "cut"` or `allowDiscontinuity: true` on the incoming shot.
+- `recoverScenePlan()` can optionally move an intent to its dependency/resource-available time and extend an undersized scene. It does not conceal unknown actors/targets or impossible routes.
+- Obstacles can define timestamped `moves: [{ at, duration, x?, y? }]`. `obstacleAt()` and `obstaclesAt()` evaluate them deterministically; navigation and follow routes re-plan against their current positions at the requested timestamp.
+
+`npm run demo:v40` renders the two-shot orchestration showcase (Sharp and FFmpeg required). It includes a moving obstacle, planned character greeting, and repaired character/prop continuity between shots.

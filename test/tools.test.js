@@ -23,4 +23,7 @@ test("speech is generated once per line and voice", async () => {
 test("tool schemas describe nested fields", () => {
   assert.ok(videoTool.input_schema.properties.lines.items.properties.put);
   assert.deepEqual(animateTool.input_schema.properties.characters.items.properties.actions.items.properties.type.enum, ACTIONS);
+  assert.deepEqual(videoTool.input_schema.properties.continuity.enum, ["report", "strict", "repair", "off"]);
+  assert.ok(videoTool.input_schema.properties.recover);
+  assert.ok(animateTool.input_schema.properties.obstacles.items.properties.moves);
 });

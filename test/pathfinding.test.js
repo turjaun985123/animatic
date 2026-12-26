@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  ACTIONS, animateTool, createScene, evaluateFrame, planPath, pathDistance,
+  ACTIONS, animateTool, createScene, evaluateFrame, planPath, pathDistance, obstacleAt, obstaclesAt,
   renderFrame, samplePath, scriptToScene, stateAt, statesAt,
 } from "../src/index.js";
 
@@ -116,4 +116,35 @@ test("script compiler and agent schema expose obstacle-aware navigation", async 
   const schema = animateTool.input_schema.properties;
   assert.ok(schema.obstacles);
   assert.ok(schema.characters.items.properties.actions.items.properties.distance);
+});
+
+
+test("moving obstacles are evaluated deterministically from absolute scene time", () => {
+  const obstacle = { id: "cart", x: 50, y: 100, width: 40, height: 30,
+    moves: [{ at: 1, duration: 2, x: 250, y: 140 }] };
+  assert.deepEqual(obstacleAt(obstacle, 0), { id: "cart", x: 50, y: 100, width: 40, height: 30 });
+  assert.deepEqual(obstacleAt(obstacle, 3), { id: "cart", x: 250, y: 140, width: 40, height: 30 });
+  assert.deepEqual(obstaclesAt([obstacle], 3), [obstacleAt(obstacle, 3)]);
+  assert.deepEqual(obstacleAt(obstacle, 2), obstacleAt(obstacle, 2));
+});
+
+test("navigation replans against moving obstacles at requested timestamps", () => {
+  const scene = createScene(base([
+    { id: "walker", x: 70, y: 300, size: 30, actions: [{ type: "navigate", x: 560, y: 300, at: 0, duration: 3.5 }] },
+  ], { obstacles: [{ id: "cart", x: 590, y: 245, width: 30, height: 100,
+    moves: [{ at: 0.6, duration: 0.8, x: 270, y: 245 }], visible: true }] }));
+  const before = statesAt(scene, 0.5)[0];
+  const after = statesAt(scene, 2.0)[0];
+  assert.equal(before.yOffset, 0);
+  assert.notEqual(after.yOffset, 0);
+  assert.match(renderFrame(scene, 2), /<rect x="270" y="245"/);
+  assert.deepEqual(statesAt(scene, 2)[0], statesAt(scene, 2)[0]);
+});
+
+test("moving obstacle tracks reject overlapping or malformed keyframes", () => {
+  const character = [{ id: "walker", x: 80, y: 300, size: 30 }];
+  assert.throws(() => createScene(base(character, { obstacles: [{ id: "cart", x: 200, y: 200, width: 40, height: 40,
+    moves: [{ at: 0, duration: 2, x: 250 }, { at: 1, duration: 2, y: 220 }] }] })), /obstacle moves overlap/);
+  assert.throws(() => createScene(base(character, { obstacles: [{ id: "cart", x: 200, y: 200, width: 40, height: 40,
+    moves: [{ at: 0, duration: 1 }] }] })), /obstacle move needs x and\/or y/);
 });

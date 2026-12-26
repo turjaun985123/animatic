@@ -2,6 +2,31 @@
 const finite = (v) => typeof v === "number" && Number.isFinite(v);
 const EPS = 1e-7;
 
+const smooth = (value) => {
+  const u = Math.max(0, Math.min(1, value));
+  return u * u * (3 - 2 * u);
+};
+
+/** Evaluate a moving rectangular obstacle at an absolute scene timestamp. */
+export function obstacleAt(obstacle, time = 0) {
+  if (!finite(time) || time < 0) throw new Error("obstacle time must be a non-negative finite number");
+  let x = obstacle.x, y = obstacle.y;
+  for (const move of [...(obstacle.moves ?? [])].sort((a, b) => a.at - b.at)) {
+    if (time < move.at) break;
+    const u = smooth((time - move.at) / move.duration);
+    x += ((move.x ?? x) - x) * u;
+    y += ((move.y ?? y) - y) * u;
+  }
+  const { moves, ...rest } = obstacle;
+  return { ...rest, x, y };
+}
+
+/** Evaluate all moving obstacles at one timestamp for deterministic route replanning. */
+export function obstaclesAt(obstacles = [], time = 0) {
+  if (!Array.isArray(obstacles)) throw new Error("obstacles must be a list");
+  return obstacles.map((obstacle) => obstacleAt(obstacle, time));
+}
+
 function point(value, label) {
   if (!value || !finite(value.x) || !finite(value.y)) throw new Error(`${label} must contain finite x and y coordinates`);
   return { x: value.x, y: value.y };

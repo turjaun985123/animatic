@@ -14,7 +14,7 @@ import { drawProp, PROPS, HOLDABLE, TOP, propPhysics, DEFAULT_PROP_PHYSICS } fro
 import { LIMITS, n, path, INK } from "./draw.js";
 import { TRACK_CHANNELS, TRACK_EASINGS, sortKeys, sampleKeys, mixNumbers } from "./tracks.js";
 import { secondaryMotionAt, validateMotionConfig } from "./motion.js";
-import { planPath, pathDistance, samplePath } from "./pathfinding.js";
+import { planPath, pathDistance, samplePath, obstaclesAt } from "./pathfinding.js";
 
 export const ACTIONS = ["walk", "navigate", "approach", "follow", "formation", "say", "face", "pose", "turn", "jump", "sit", "hold", "put", "throw", "catch", "team-carry", "reach", "react", "gesture", "interact", "crouch", "fall", "recover"];
 export const GAIT_STYLES = ["walk", "run", "sneak"];
@@ -152,6 +152,16 @@ export function createScene(input = {}) {
     if (obstacle.padding !== undefined && !(num(obstacle.padding) && obstacle.padding >= 0 && obstacle.padding <= 1000)) errors.push(`${where}: padding must be between 0 and 1000`);
     if (obstacle.visible !== undefined && typeof obstacle.visible !== "boolean") errors.push(`${where}: visible must be boolean`);
     if (obstacle.color !== undefined && !/^#[0-9a-f]{6}$/i.test(obstacle.color)) errors.push(`${where}: color must be #rrggbb`);
+    if (obstacle.moves !== undefined && !Array.isArray(obstacle.moves)) errors.push(`${where}: moves must be a list`);
+    let moveBusy = 0;
+    for (const move of Array.isArray(obstacle.moves) ? [...obstacle.moves].sort((a, b) => (a?.at ?? 0) - (b?.at ?? 0)) : []) {
+      if (!move || typeof move !== "object" || Array.isArray(move)) { errors.push(`${where}: each obstacle move must be an object`); continue; }
+      if (!num(move.at) || move.at < 0 || !num(move.duration) || move.duration <= 0) errors.push(`${where}: obstacle moves need at >= 0 and duration > 0`);
+      for (const field of ["x", "y"]) if (move[field] !== undefined && !num(move[field])) errors.push(`${where}: obstacle move ${field} must be finite`);
+      if (move.x === undefined && move.y === undefined) errors.push(`${where}: obstacle move needs x and/or y`);
+      if (move.at < moveBusy - 1e-9) errors.push(`${where}: obstacle moves overlap`);
+      moveBusy = move.at + move.duration;
+    }
   }
   const ids = new Set(), byId = new Map();
   if (!Array.isArray(props)) errors.push("props must be a list");
@@ -427,11 +437,12 @@ export function createScene(input = {}) {
   const routeFor = (actor, action, destination) => {
     const startState = stateAt(actor, action.at);
     const start = { x: startState.x, y: baseY(actor) + startState.yOffset };
-    const route = planPath(start, destination, obstacles, { clearance: (actor.size ?? 60) * 0.28 });
+    const route = planPath(start, destination, obstaclesAt(obstacles, action.at), { clearance: (actor.size ?? 60) * 0.28 });
     action._route = route.points;
     action._routeDistance = route.distance;
     action._baseY = baseY(actor);
     action._from = start;
+    action._destination = { ...destination };
     return route;
   };
   for (const { actor, action } of tasks) {
@@ -674,7 +685,7 @@ function plantedFeet(motion, currentX, side, segments, rootTrackAt = null) {
 }
 
 /** voices maps a say action to the envelope of its audio file. */
-export function stateAt(ch, t, voices) {
+export function stateAt(ch, t, voices, environment) {
   const actions = actionsOf(ch);
   const walkSegments = walkSegmentsFor(ch, actions);
   const seed = seedOf(ch.id);
@@ -717,7 +728,16 @@ export function stateAt(ch, t, voices) {
       }
     } else if (a.type === "navigate" || a.type === "approach") {
       if (!a._route?.length) continue;
-      const route = a._route, from = route[0], to = route.at(-1), previousX = x;
+      let route = a._route;
+      if (environment?.obstacles?.some((obstacle) => obstacle.moves?.length) && a._from && a._destination) {
+        try {
+          route = planPath(a._from, a._destination, obstaclesAt(environment.obstacles, Math.max(0, t)), { clearance: (ch.size ?? 60) * 0.28 }).points;
+        } catch {
+          // A temporary blockage preserves the last valid compiled route rather than producing NaN.
+          route = a._route;
+        }
+      }
+      const from = route[0], to = route.at(-1), previousX = x;
       const position = samplePath(route, smooth(u));
       x = position.x;
       yOffset = position.y - (a._baseY ?? (ch.y ?? 0));
@@ -1260,7 +1280,7 @@ export function statesAt(scene, t, voices) {
   // requested timestamp (clamped to its follow window), not at playback time.
   const followStateAt = (index, time, visiting = new Set()) => {
     const ch = scene.characters[index];
-    const state = stateAt(ch, time, voices);
+    const state = stateAt(ch, time, voices, scene);
     const follow = actionsOf(ch).filter((action) => action.type === "follow" && time >= action.at).at(-1);
     if (!follow || visiting.has(index)) return state;
     const targetIndex = scene.characters.findIndex((candidate) => candidate.id === follow.target);
@@ -1278,7 +1298,7 @@ export function statesAt(scene, t, voices) {
     const progress = smooth(clamp((time - follow.at) / follow.duration));
     let position;
     try {
-      const route = planPath(start, destination, scene.obstacles ?? [], { clearance: (ch.size ?? 60) * 0.28 });
+      const route = planPath(start, destination, obstaclesAt(scene.obstacles ?? [], time), { clearance: (ch.size ?? 60) * 0.28 });
       position = samplePath(route.points, progress);
     } catch {
       position = { x: start.x + (destination.x - start.x) * progress, y: start.y + (destination.y - start.y) * progress };
@@ -1344,7 +1364,7 @@ export function renderScene(scene, t, voices) {
   const isFront = (p) => p.front ?? (p.type === "table" || props.find((b) => b.id === p.on)?.type === "table");
   const propLayer = (front) => props.filter((p) => !held.has(p.id) && Boolean(isFront(p)) === front)
     .map((p) => { const at = propAt(scene, p, t); return `<g transform="translate(${n(at.x)} ${n(at.y)})">${drawProp(p.type, p.size ?? 60, p.color)}</g>`; }).join("");
-  const obstacleSvg = (scene.obstacles ?? []).filter((obstacle) => obstacle.visible).map((obstacle) =>
+  const obstacleSvg = obstaclesAt(scene.obstacles ?? [], t).filter((obstacle) => obstacle.visible).map((obstacle) =>
     `<g data-nav-obstacle="${escape(obstacle.id)}"><rect x="${n(obstacle.x)}" y="${n(obstacle.y)}" width="${n(obstacle.width)}" height="${n(obstacle.height)}" rx="${n(Math.min(12, obstacle.width * 0.08, obstacle.height * 0.08))}" fill="${obstacle.color ?? "#718096"}" stroke="#344054" stroke-width="3" opacity="0.86"/></g>`).join("");
   cast = obstacleSvg + propLayer(false);
   // Sort by evaluated floor depth so 2D navigation can cross depth lanes.
