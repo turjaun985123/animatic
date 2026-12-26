@@ -10,22 +10,22 @@ import { visemeAt } from "./visemes.js";
 import { FONT_STACK } from "./raster.js";
 import { backdrop, SETS } from "./backdrop.js";
 import { proportions } from "./rig.js";
-import { drawProp, PROPS, HOLDABLE, TOP } from "./props.js";
+import { drawProp, PROPS, HOLDABLE, TOP, propPhysics, DEFAULT_PROP_PHYSICS } from "./props.js";
 import { LIMITS, n, path, INK } from "./draw.js";
 import { TRACK_CHANNELS, TRACK_EASINGS, sortKeys, sampleKeys, mixNumbers } from "./tracks.js";
 import { secondaryMotionAt, validateMotionConfig } from "./motion.js";
 
-export const ACTIONS = ["walk", "say", "face", "pose", "turn", "jump", "sit", "hold", "put", "reach", "react", "gesture", "interact", "crouch", "fall", "recover"];
+export const ACTIONS = ["walk", "say", "face", "pose", "turn", "jump", "sit", "hold", "put", "throw", "catch", "team-carry", "reach", "react", "gesture", "interact", "crouch", "fall", "recover"];
 export const GAIT_STYLES = ["walk", "run", "sneak"];
 export const REACTION_KINDS = ["anticipate", "recoil", "nod", "shake", "settle"];
 export const GESTURE_KINDS = ["open", "point", "fist", "pinch", "thumbs-up", "beckon", "stop"];
-export const INTERACTION_KINDS = ["handshake", "high-five", "push", "bump", "kick"];
+export const INTERACTION_KINDS = ["handshake", "high-five", "push", "pull", "bump", "kick"];
 const GAITS = {
   walk: { stride: 1, cadence: 1, lift: 1 },
   run: { stride: 0.92, cadence: 1.3, lift: 1.65 },
   sneak: { stride: 1.12, cadence: 0.65, lift: 0.55 },
 };
-const FIELDS = { walk: ["to"], say: ["text"], face: ["face"], pose: ["pose"], turn: ["yaw"], jump: [], sit: ["on"], hold: ["prop"], put: [], reach: ["hand", "x", "y"], react: ["kind"], gesture: ["hand", "gesture"], interact: ["target", "kind"], crouch: [], fall: [], recover: [] };
+const FIELDS = { walk: ["to"], say: ["text"], face: ["face"], pose: ["pose"], turn: ["yaw"], jump: [], sit: ["on"], hold: ["prop"], put: [], throw: ["prop", "to"], catch: ["prop"], "team-carry": ["target", "prop", "to"], reach: ["hand", "x", "y"], react: ["kind"], gesture: ["hand", "gesture"], interact: ["target", "kind"], crouch: [], fall: [], recover: [] };
 const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
 const smooth = (u) => { const k = clamp(u); return k * k * (3 - 2 * k); };
 const num = (v) => typeof v === "number" && Number.isFinite(v);
@@ -146,6 +146,9 @@ export function createScene(input = {}) {
     if (!PROPS.includes(p.type)) errors.push(`${p.id}: type must be one of ${PROPS.join(", ")}`);
     if (p.on === undefined && !num(p.x)) errors.push(`${p.id}: needs x, or "on" with a table or box id`);
     for (const k of ["x", "y", "size"]) if (p[k] !== undefined && !num(p[k])) errors.push(`${p.id}: ${k} must be a number`);
+    if (p.mass !== undefined && !(num(p.mass) && p.mass > 0 && p.mass <= 20)) errors.push(`${p.id}: mass must be greater than 0 and at most 20`);
+    if (p.friction !== undefined && !(num(p.friction) && p.friction >= 0 && p.friction <= 1)) errors.push(`${p.id}: friction must be between 0 and 1`);
+    if (p.restitution !== undefined && !(num(p.restitution) && p.restitution >= 0 && p.restitution <= 1)) errors.push(`${p.id}: restitution must be between 0 and 1`);
     if (p.color !== undefined && !/^#[0-9a-f]{6}$/i.test(p.color)) errors.push(`${p.id}: color must be #rrggbb`);
     let busy = 0;
     for (const m of [...(p.moves ?? [])].sort((a, b) => a.at - b.at)) {
@@ -189,10 +192,11 @@ export function createScene(input = {}) {
         if (!characterTarget && !propTarget) errors.push(`${where}: target must name another character or an existing prop`);
         if (characterTarget && propTarget) errors.push(`${where}: target id is ambiguous; character and prop ids must not collide`);
         if (characterTarget && a.target === ch.id) errors.push(`${where}: a character cannot interact with itself`);
-        if (characterTarget && !["handshake", "high-five", "push", "bump"].includes(a.kind)) errors.push(`${where}: character targets support handshake, high-five, push or bump`);
-        if (propTarget && !["push", "kick"].includes(a.kind)) errors.push(`${where}: prop targets support push or kick`);
+        if (characterTarget && !["handshake", "high-five", "push", "pull", "bump"].includes(a.kind)) errors.push(`${where}: character targets support handshake, high-five, push, pull or bump`);
+        if (propTarget && !["push", "pull", "kick"].includes(a.kind)) errors.push(`${where}: prop targets support push, pull or kick`);
         if (propTarget && a.kind === "kick" && byId.get(a.target)?.type !== "ball") errors.push(`${where}: kick requires a ball target`);
         if (propTarget && a.kind === "push" && !["ball", "box", "cup", "phone"].includes(byId.get(a.target)?.type)) errors.push(`${where}: push requires a movable prop (ball, box, cup or phone)`);
+        if (propTarget && a.kind === "pull" && !["box", "cup", "phone"].includes(byId.get(a.target)?.type)) errors.push(`${where}: pull requires a grippable prop (box, cup or phone)`);
         if (a.hand !== undefined && !["left", "right"].includes(a.hand)) errors.push(`${where}: hand must be left or right`);
         if (a.strength !== undefined && !(num(a.strength) && a.strength >= 0 && a.strength <= 2.5)) errors.push(`${where}: strength must be between 0 and 2.5`);
         if (a.direction !== undefined && ![-1, 1].includes(a.direction)) errors.push(`${where}: direction must be -1 or 1`);
@@ -212,13 +216,33 @@ export function createScene(input = {}) {
       if (a.type === "sit" && a.on !== undefined && byId.get(a.on)?.type !== "chair") errors.push(`${where}: "on" must name a chair`);
       if (a.type === "hold" && a.prop !== undefined && !HOLDABLE.includes(byId.get(a.prop)?.type)) errors.push(`${where}: "prop" must name a ${HOLDABLE.join(", ")}`);
       if (a.type === "put") {
-        if (!(ch.actions ?? []).some((h) => h.type === "hold" && h.at < a.at)) errors.push(`${where}: nothing is held yet`);
+        if (!(ch.actions ?? []).some((h) => ["hold", "catch"].includes(h.type) && h.at < a.at)) errors.push(`${where}: nothing is held yet`);
         if (a.x !== undefined && !num(a.x)) errors.push(`${where}: "x" must be a number`);
         if (a.on !== undefined && !SURFACES().includes(byId.get(a.on)?.type)) errors.push(`${where}: "on" must name a table or box`);
       }
+      if (a.type === "throw") {
+        if (!HOLDABLE.includes(byId.get(a.prop)?.type)) errors.push(`${where}: "prop" must name a holdable prop (${HOLDABLE.join(", ")})`);
+        if (!num(a.to)) errors.push(`${where}: "to" must be a numeric world-space x coordinate`);
+        if (a.height !== undefined && !(num(a.height) && a.height >= 0 && a.height <= 600)) errors.push(`${where}: height must be between 0 and 600`);
+        if (a.flightTime !== undefined && !(num(a.flightTime) && a.flightTime >= 0.25 && a.flightTime <= 8)) errors.push(`${where}: flightTime must be between 0.25 and 8 seconds`);
+        const heldBefore = (ch.actions ?? []).some((h) => ["hold", "catch"].includes(h.type) && h.prop === a.prop
+          && (h.type === "catch" ? h.at : h.at + reachTime(h)) <= throwReleaseTime(a)
+          && !(ch.actions ?? []).some((later) => ["put", "throw"].includes(later.type) && later.prop !== undefined && later.prop === a.prop && later.at > h.at && later.at < a.at));
+        if (!heldBefore) errors.push(`${where}: the character must hold "${a.prop}" before throwing it`);
+      }
+      if (a.type === "catch") {
+        if (!HOLDABLE.includes(byId.get(a.prop)?.type)) errors.push(`${where}: "prop" must name a holdable prop (${HOLDABLE.join(", ")})`);
+      }
+      if (a.type === "team-carry") {
+        const target = (characters ?? []).find((candidate) => candidate.id === a.target);
+        if (!target || target.id === ch.id) errors.push(`${where}: target must name another character`);
+        if (byId.get(a.prop)?.type !== "box") errors.push(`${where}: team-carry requires a box prop`);
+        if (!num(a.to)) errors.push(`${where}: "to" must be a numeric destination x coordinate`);
+        if (a.target === ch.id) errors.push(`${where}: a character cannot team-carry with itself`);
+      }
       const busyKeys = a.type === "reach" ? [`reach:${a.hand}`]
         : a.type === "gesture" ? (a.hand === "both" ? ["gesture:left", "gesture:right"] : [`gesture:${a.hand}`])
-          : a.type === "interact" ? ["interact"] : [a.type];
+          : a.type === "interact" ? ["interact"] : a.type === "team-carry" ? ["team-carry"] : [a.type];
       for (const busyKey of busyKeys) {
         if (a.at < (busy[busyKey] ?? 0) - 1e-9) errors.push(`${where}: overlaps another ${a.type}${a.type === "reach" || a.type === "gesture" ? ` on the ${a.hand} hand` : ""}`);
         busy[busyKey] = a.at + a.duration;
@@ -231,11 +255,11 @@ export function createScene(input = {}) {
   }
   // Explicit character contacts need to be physically reachable at their authored time.
   if (!errors.length) for (const ch of characters) for (const a of ch.actions ?? []) {
-    if (a.type !== "interact" || !["handshake", "high-five", "push", "bump"].includes(a.kind)) continue;
+    if (a.type !== "interact" || !["handshake", "high-five", "push", "pull", "bump"].includes(a.kind)) continue;
     const target = characters.find((candidate) => candidate.id === a.target);
     if (!target) continue;
     const distance = Math.abs(stateAt(ch, a.at).x - stateAt(target, a.at).x);
-    const limit = ((ch.size ?? 60) + (target.size ?? 60)) * (a.kind === "push" || a.kind === "bump" ? 1.15 : 1.35);
+    const limit = ((ch.size ?? 60) + (target.size ?? 60)) * (["push", "pull", "bump"].includes(a.kind) ? 1.15 : 1.35);
     if (distance > limit) errors.push(`${ch.id} ${a.kind} at ${a.at}: target "${a.target}" is too far away; move closer first`);
   }
   if (!errors.length) {
@@ -250,10 +274,62 @@ export function createScene(input = {}) {
         let held = false;
         for (const ownerAction of actionsOf(owner)) {
           if (ownerAction.at > a.at) break;
-          if (ownerAction.type === "hold" && ownerAction.prop === target.id) held = true;
+          if ((ownerAction.type === "hold" || ownerAction.type === "catch") && ownerAction.prop === target.id) held = true;
           if (ownerAction.type === "put" && held && releaseTime(ownerAction) <= a.at) held = false;
+          if (ownerAction.type === "throw" && ownerAction.prop === target.id && throwReleaseTime(ownerAction) <= a.at) held = false;
         }
         if (held) errors.push(`${ch.id} ${a.kind} at ${a.at}: prop "${target.id}" is currently held; put it down first`);
+      }
+    }
+    // Validate deterministic throw/catch windows and coordinated two-person carries.
+    for (const ch of characters) for (const action of ch.actions ?? []) {
+      if (action.type === "catch") {
+        const prop = byId.get(action.prop);
+        const throws = characters.flatMap((owner) => (owner.actions ?? [])
+          .filter((candidate) => candidate.type === "throw" && candidate.prop === action.prop && throwReleaseTime(candidate) < action.at)
+          .map((candidate) => ({ owner, action: candidate })));
+        throws.sort((a, b) => throwReleaseTime(b.action) - throwReleaseTime(a.action));
+        const thrown = throws[0];
+        if (!thrown) { errors.push(`${ch.id} catch at ${action.at}: prop "${action.prop}" has no earlier throw`); continue; }
+        const flight = thrown.action.flightTime ?? Math.max(0.6, Math.min(1.5, thrown.action.duration * 1.1));
+        const release = throwReleaseTime(thrown.action);
+        if (action.at > release + flight + 0.12) errors.push(`${ch.id} catch at ${action.at}: prop "${action.prop}" has already landed`);
+        if (prop) {
+          const from = stateAt(thrown.owner, release).x;
+          const dir = Math.sign(thrown.action.to - from) || 1;
+          const startX = from + dir * (thrown.owner.size ?? 60) * 0.55;
+          const u = clamp((action.at - release) / flight);
+          const catchX = startX + (thrown.action.to - startX) * u;
+          if (Math.abs(stateAt(ch, action.at).x - catchX) > (ch.size ?? 60) * 1.85) errors.push(`${ch.id} catch at ${action.at}: prop "${action.prop}" is outside catching reach`);
+        }
+        const otherCatch = characters.some((owner) => (owner.actions ?? []).some((candidate) => candidate !== action && candidate.type === "catch" && candidate.prop === action.prop && candidate.at > thrown.action.at && candidate.at < release + flight));
+        if (otherCatch) errors.push(`${ch.id} catch at ${action.at}: prop "${action.prop}" has another catch action in the same flight`);
+      }
+      if (action.type === "throw") {
+        for (const owner of characters) for (const candidate of owner.actions ?? []) {
+          if (["hold", "catch"].includes(candidate.type) && candidate.prop === action.prop && candidate.at < action.at && owner.id !== ch.id
+            && !owner.actions.some((release) => ["put", "throw"].includes(release.type) && release.prop === action.prop && release.at > candidate.at && release.at <= action.at)) {
+            errors.push(`${ch.id} throw at ${action.at}: prop "${action.prop}" is held by ${owner.id}`);
+          }
+        }
+        if (byId.get(action.prop)?.moves?.some((move) => move.at >= throwReleaseTime(action))) errors.push(`${ch.id} throw at ${action.at}: prop "${action.prop}" has conflicting authored moves`);
+      }
+      if (action.type === "team-carry") {
+        const partner = characters.find((candidate) => candidate.id === action.target);
+        const prop = byId.get(action.prop);
+        if (!partner || !prop) continue;
+        const actorX = stateAt(ch, action.at).x, partnerX = stateAt(partner, action.at).x;
+        const gap = Math.abs(actorX - partnerX);
+        if (gap > ((ch.size ?? 60) + (partner.size ?? 60)) * 2.1) errors.push(`${ch.id} team-carry at ${action.at}: partner "${partner.id}" is too far away`);
+        const propX = action.at > 0.001
+          ? propAt(sceneRef, prop, action.at - 0.001).x
+          : prop.x ?? (prop.on ? propAt(sceneRef, byId.get(prop.on), 0).x : NaN);
+        if (Math.abs((actorX + partnerX) / 2 - propX) > ((ch.size ?? 60) + (partner.size ?? 60)) * 0.95) errors.push(`${ch.id} team-carry at ${action.at}: box "${prop.id}" is out of shared reach`);
+        if (propPhysics(prop).mass > 12) errors.push(`${ch.id} team-carry at ${action.at}: box mass exceeds the two-person carry limit`);
+        for (const owner of characters) for (const candidate of owner.actions ?? []) {
+          if (candidate.type === "team-carry" && candidate !== action && candidate.prop === action.prop && candidate.at < action.at + action.duration && action.at < candidate.at + candidate.duration) errors.push(`${ch.id} team-carry at ${action.at}: box "${action.prop}" has overlapping team-carry actions`);
+          if ((candidate.type === "hold" || candidate.type === "catch") && candidate.prop === action.prop && candidate.at <= action.at) errors.push(`${ch.id} team-carry at ${action.at}: box "${action.prop}" is already held`);
+        }
       }
     }
   }
@@ -266,6 +342,7 @@ const SURFACES = () => Object.keys(TOP).filter((type) => type !== "chair");
 /** An item is grabbed, or set down, this long into its action. */
 const reachTime = (a) => Math.min(0.3, a.duration / 3);
 const releaseTime = (a) => a.at + a.duration / 2;
+const throwReleaseTime = (a) => a.at + Math.min(0.24, a.duration * 0.25);
 /** How far the hand has stretched toward an item, 0..1, around the moment it is grabbed or released. */
 const stretch = (t, moment, span) => smooth(1 - Math.abs(t - moment) / span);
 /** Progress through the voiced part of a recording, so mouth shapes wait during pauses. */
@@ -510,6 +587,18 @@ export function stateAt(ch, t, voices) {
       // once picked up, an item stays in the hand until it is put down
       carry = a;
       if (t >= a.at + reachTime(a)) holding = a.prop;
+    } else if (a.type === "throw") {
+      if (t < throwReleaseTime(a)) {
+        if (carry?.prop === a.prop) holding = a.prop;
+      } else {
+        holding = null;
+        carry = null;
+      }
+    } else if (a.type === "catch") {
+      if (t >= a.at) {
+        holding = a.prop;
+        carry = a;
+      }
     } else if (a.type === "put") {
       if (t >= releaseTime(a)) { holding = null; carry = null; }
     } else if (a.type === "turn") {
@@ -633,6 +722,30 @@ export function cameraAt(scene, t) {
   }
   return cam;
 }
+/** Analytic ballistic trajectory: the same timestamp always produces the same pose. */
+function thrownPropAt(scene, prop, owner, action, time) {
+  const release = throwReleaseTime(action), size = prop.size ?? 60;
+  const actorX = stateAt(owner, release).x;
+  const direction = Math.sign(action.to - actorX) || 1;
+  const startX = actorX + direction * (owner.size ?? 60) * 0.55;
+  const floor = scene.height * 0.82 + size * 0.4;
+  const startY = floor - size * 1.15;
+  const flight = action.flightTime ?? Math.max(0.6, Math.min(1.5, action.duration * 1.1));
+  const elapsed = Math.max(0, time - release), u = clamp(elapsed / flight);
+  const height = action.height ?? size * 0.9;
+  const x = startX + (action.to - startX) * u;
+  const y = startY + (floor - startY) * u - 4 * height * u * (1 - u);
+  if (elapsed <= flight) return { x, y };
+  if (prop.type !== "ball") return { x: action.to, y: floor };
+  const physics = propPhysics(prop), after = elapsed - flight;
+  const tau = 0.22 + (1 - physics.friction) * 1.15;
+  const speed = ((action.to - startX) / flight) * physics.restitution;
+  const bounceDuration = 0.42;
+  const bounce = after < bounceDuration
+    ? size * 0.2 * physics.restitution * Math.sin(Math.PI * after / bounceDuration) * Math.exp(-after / 0.32)
+    : 0;
+  return { x: action.to + speed * tau * (1 - Math.exp(-after / tau)), y: floor - bounce };
+}
 /** Where a prop stands at time t. */
 export function propAt(scene, prop, t) {
   const floor = scene.height * 0.82 + (prop.size ?? 60) * 0.4;
@@ -642,7 +755,8 @@ export function propAt(scene, prop, t) {
   for (const ch of scene.characters ?? []) {
     let item = null;
     for (const a of actionsOf(ch)) {
-      if (a.type === "hold") item = a.prop;
+      if (a.type === "hold" || a.type === "catch") item = a.prop;
+      else if (a.type === "throw" && item === prop.id && throwReleaseTime(a) <= t) item = null;
       else if (a.type === "put" && item === prop.id) { puts.push({ a, ch }); item = null; }
       else if (a.type === "put") item = null;
     }
@@ -665,19 +779,62 @@ export function propAt(scene, prop, t) {
     x += (m.x - x) * u;
     y += ((m.y ?? y) - y) * u - (u < 1 ? Math.sin(u * Math.PI) * (m.arc ?? 0) : 0);
   }
+  // Shared carrying is a deterministic two-person constraint. Both characters
+  // advance by the same root displacement so their spacing remains coherent.
+  for (const owner of scene.characters ?? []) for (const action of actionsOf(owner)) {
+    if (action.type !== "team-carry" || action.prop !== prop.id || t < action.at) continue;
+    const partner = scene.characters.find((character) => character.id === action.target);
+    if (!partner) continue;
+    const actorStart = stateAt(owner, action.at).x, partnerStart = stateAt(partner, action.at).x;
+    const progress = smooth(clamp((t - action.at) / action.duration));
+    const shift = (action.to - actorStart) * progress;
+    const inHands = t <= action.at + action.duration;
+    return { x: (actorStart + partnerStart) / 2 + shift, y: inHands ? floor - (prop.size ?? 60) * 0.82 : floor };
+  }
+  // A thrown prop follows an analytic arc; a catch freezes it at the receiver.
+  const throws = (scene.characters ?? []).flatMap((owner) => actionsOf(owner)
+    .filter((action) => action.type === "throw" && action.prop === prop.id && throwReleaseTime(action) <= t)
+    .map((action) => ({ owner, action, release: throwReleaseTime(action) })))
+    .sort((a, b) => a.release - b.release);
+  const latestThrow = throws.at(-1);
+  if (latestThrow) {
+    const nextEarlierThrow = throws.at(-2);
+    const catches = (scene.characters ?? []).flatMap((receiver) => actionsOf(receiver)
+      .filter((action) => action.type === "catch" && action.prop === prop.id && action.at >= latestThrow.release && action.at <= t)
+      .map((action) => ({ receiver, action })))
+      .filter(({ action }) => !nextEarlierThrow || action.at > nextEarlierThrow.release)
+      .sort((a, b) => a.action.at - b.action.at);
+    if (catches.length) {
+      const caughtAt = catches[0].action.at;
+      const laterPut = puts.filter(({ a }) => releaseTime(a) >= caughtAt && releaseTime(a) <= t).sort((a, b) => releaseTime(a.a) - releaseTime(b.a)).at(-1);
+      if (laterPut) {
+        const target = laterPut.a.on === undefined ? null : scene.props.find((item) => item.id === laterPut.a.on);
+        if (target) {
+          const at = propAt(scene, target, releaseTime(laterPut.a));
+          return { x: laterPut.a.x ?? at.x, y: at.y - TOP[target.type] * (target.size ?? 60) };
+        }
+        return { x: laterPut.a.x ?? stateAt(laterPut.ch, releaseTime(laterPut.a)).x + (laterPut.ch.size ?? 60), y: floor };
+      }
+      return thrownPropAt(scene, prop, latestThrow.owner, latestThrow.action, caughtAt);
+    }
+    return thrownPropAt(scene, prop, latestThrow.owner, latestThrow.action, t);
+  }
   // Contact impulses are evaluated analytically so prop trajectories are seek-safe.
   for (const ch of scene.characters ?? []) for (const action of actionsOf(ch)) {
-    if (action.type !== "interact" || action.target !== prop.id || !["push", "kick"].includes(action.kind)) continue;
+    if (action.type !== "interact" || action.target !== prop.id || !["push", "pull", "kick"].includes(action.kind)) continue;
     const impactAt = action.at + action.duration * 0.22;
     if (t < impactAt) continue;
     const elapsed = t - impactAt;
     if (elapsed > 3.5) continue;
     const actorX = stateAt(ch, impactAt).x;
-    const direction = action.direction ?? (Math.sign((prop.x ?? x) - actorX) || 1);
+    const direction = (action.direction ?? (Math.sign((prop.x ?? x) - actorX) || 1)) * (action.kind === "pull" ? -1 : 1);
     const impulse = action.strength ?? (action.kind === "kick" ? 1.25 : 0.65);
-    const tau = action.kind === "kick" ? 0.62 : 0.82;
+    const physics = propPhysics(prop), defaults = DEFAULT_PROP_PHYSICS[prop.type] ?? DEFAULT_PROP_PHYSICS.box;
+    const tauBase = action.kind === "kick" ? 0.62 : 0.82;
+    const tau = tauBase * (1 + (physics.friction - defaults.friction) * 0.6);
     const z = elapsed / tau;
-    const distance = (prop.size ?? 60) * (action.kind === "kick" ? 2.8 : 1.15) * impulse;
+    const massScale = Math.sqrt(defaults.mass / physics.mass);
+    const distance = (prop.size ?? 60) * (action.kind === "kick" ? 2.8 : 1.15) * impulse * massScale;
     x += direction * distance * (1 - Math.exp(-z));
     if (prop.type === "ball" && action.kind === "kick" && elapsed < 1.25) {
       y -= (prop.size ?? 60) * 0.72 * Math.sin(Math.PI * clamp(elapsed / 1.25)) * impulse;
@@ -697,6 +854,7 @@ function resolveCharacterContacts(scene, states) {
   for (let pass = 0; pass < 6; pass++) {
     for (let i = 0; i < states.length; i++) for (let j = i + 1; j < states.length; j++) {
       const a = states[i], b = states[j], ca = scene.characters[i], cb = scene.characters[j];
+      if (a.teamCarry?.prop && a.teamCarry.prop === b.teamCarry?.prop) continue;
       const sizeA = ca.size ?? 60, sizeB = cb.size ?? 60;
       const depthA = ca.y ?? scene.height * 0.82 + sizeA * 0.4;
       const depthB = cb.y ?? scene.height * 0.82 + sizeB * 0.4;
@@ -750,15 +908,21 @@ function resolveInteractions(scene, states, time) {
           target.handGestures[targetHand] = gesture;
           actor.interaction = { kind: action.kind, target: targetChar.id, weight: w };
           target.interaction = { kind: action.kind, target: ch.id, weight: w };
-        } else if (action.kind === "push" || action.kind === "bump") {
+        } else if (["push", "pull", "bump"].includes(action.kind)) {
           const strength = action.strength ?? (action.kind === "bump" ? 0.45 : 0.8);
           const impulse = (targetChar.size ?? 60) * strength * 0.22 * w;
-          target.x += direction * impulse;
-          actor.x -= direction * impulse * 0.16;
-          target.bodyTilt += -direction * strength * 12 * w;
+          const responseDirection = action.kind === "pull" ? -direction : direction;
+          target.x += responseDirection * impulse;
+          actor.x -= responseDirection * impulse * 0.16;
+          target.bodyTilt += -responseDirection * strength * 12 * w;
           target.squash = Math.min(target.squash, 1 - 0.08 * w * strength);
           target.handGestures.left = { kind: "open", weight: w };
           target.handGestures.right = { kind: "open", weight: w };
+          for (const state of [actor, target]) {
+            state.grounded = true;
+            state.footContact = { left: true, right: true };
+            state.footPlant ??= { left: -(state.size ?? 60) * 0.16, right: (state.size ?? 60) * 0.16 };
+          }
           target.interaction = { kind: action.kind, target: ch.id, weight: w, impulse };
           actor.interaction = { kind: action.kind, target: targetChar.id, weight: w };
         }
@@ -768,11 +932,15 @@ function resolveInteractions(scene, states, time) {
         const propState = propAt(scene, prop, time);
         const direction = action.direction ?? (Math.sign(propState.x - actor.x) || 1);
         const size = ch.size ?? 60;
-        if (action.kind === "push") {
+        if (action.kind === "push" || action.kind === "pull") {
           const hand = action.hand ?? (direction > 0 ? "right" : "left");
           const point = { x: propState.x, y: propState.y - (prop.size ?? size) * 0.45, weight: w, bend: 1 };
           actor[hand === "left" ? "reachLeft" : "reachRight"] = point;
-          actor.handGestures[hand] = { kind: "open", weight: w };
+          actor.handGestures[hand] = { kind: action.kind === "pull" ? "fist" : "open", weight: w };
+          actor.bodyTilt += (action.kind === "pull" ? -1 : 1) * direction * 4.5 * w;
+          actor.grounded = true;
+          actor.footContact = { left: true, right: true };
+          actor.footPlant ??= { left: -size * 0.16, right: size * 0.16 };
         } else if (action.kind === "kick") {
           actor.bodyTilt += direction * 7 * w;
           actor.crouch = Math.max(actor.crouch, 0.13 * w);
@@ -783,16 +951,85 @@ function resolveInteractions(scene, states, time) {
   });
 }
 
+/** Resolve one authored team-carry action onto both participants. */
+function resolveTeamCarries(scene, states, time) {
+  const indexOf = new Map(scene.characters.map((ch, i) => [ch.id, i]));
+  scene.characters.forEach((ch, i) => {
+    for (const action of actionsOf(ch)) {
+      if (action.type !== "team-carry" || time < action.at) continue;
+      const partnerIndex = indexOf.get(action.target);
+      const prop = scene.props.find((item) => item.id === action.prop);
+      if (partnerIndex === undefined || !prop) continue;
+      const partner = scene.characters[partnerIndex], leaderStart = stateAt(ch, action.at).x;
+      const partnerStart = stateAt(partner, action.at).x;
+      const progress = smooth(clamp((time - action.at) / action.duration));
+      const shift = (action.to - leaderStart) * progress;
+      const leftOfProp = states[i].x <= states[partnerIndex].x;
+      const leaderHand = leftOfProp ? "right" : "left", partnerHand = leftOfProp ? "left" : "right";
+      const propState = propAt(scene, prop, time), active = time <= action.at + action.duration;
+      for (const [stateIndex, hand, other] of [[i, leaderHand, partner], [partnerIndex, partnerHand, ch]]) {
+        const state = states[stateIndex], size = scene.characters[stateIndex].size ?? 60;
+        const ownStart = stateIndex === i ? leaderStart : partnerStart;
+        state.x = ownStart + shift;
+        state.teamCarry = { prop: prop.id, partner: other.id, weight: active ? 1 : 0, progress };
+        if (active) {
+          state[hand === "left" ? "reachLeft" : "reachRight"] = {
+            x: propState.x, y: propState.y - (prop.size ?? size) * 0.15, weight: 1, bend: 1,
+          };
+          state.handGestures[hand] = { kind: "fist", weight: 1 };
+          state.bodyTilt -= Math.sign(action.to - leaderStart) * 2.5;
+          state.grounded = true;
+          state.footContact = { left: true, right: true };
+          state.footPlant ??= { left: -size * 0.16, right: size * 0.16 };
+        }
+      }
+    }
+  });
+}
+
+/** Estimate support margin from stance, body lean and carried load. */
+function resolveBalance(scene, states) {
+  states.forEach((state, index) => {
+    const ch = scene.characters[index], size = ch.size ?? 60;
+    const heldProp = scene.props.find((prop) => prop.id === state.holding);
+    const heldMass = heldProp ? propPhysics(heldProp).mass : 0;
+    const sharedMass = state.teamCarry?.weight ? propPhysics(scene.props.find((prop) => prop.id === state.teamCarry.prop)).mass / 2 : 0;
+    const load = heldMass + sharedMass;
+    const stance = state.sit > 0.5 ? 0.7 : state.crouch > 0.16 ? 0.64 : state.grounded || state.step !== null ? 0.55 : 0.43;
+    const supportHalf = size * stance;
+    const leanOffset = Math.sin((state.bodyTilt ?? 0) * Math.PI / 180) * size * 0.58;
+    const loadOffset = size * 0.24 * (load / (load + 1.8));
+    const centerOffset = leanOffset + loadOffset;
+    const margin = supportHalf - Math.abs(centerOffset);
+    const stable = margin >= -size * 0.04;
+    const over = Math.max(0, -margin / size);
+    if (!stable && state.sit < 0.5) {
+      state.bodyTilt += -Math.sign(centerOffset) * Math.min(9, over * 18);
+      state.squash = Math.min(state.squash, 1 - Math.min(0.08, over * 0.12));
+    }
+    state.balance = {
+      centerOfMass: { x: state.x + centerOffset, y: scene.height * 0.82 - size * 2.1 },
+      support: { left: state.x - supportHalf, right: state.x + supportHalf },
+      margin,
+      stable,
+      load,
+      recovery: clamp(1 - over * 2),
+    };
+  });
+}
+
 /** Every character's state, with what depends on the others: ownership, contact and interactions. */
 export function statesAt(scene, t, voices) {
   const states = scene.characters.map((ch) => stateAt(ch, t, voices));
   // an item taken by someone else leaves the first person's hand
-  const grabbed = (i) => Math.max(...(scene.characters[i].actions ?? []).filter((a) => a.type === "hold" && a.prop === states[i].holding && a.at <= t).map((a) => a.at));
+  const grabbed = (i) => Math.max(...(scene.characters[i].actions ?? []).filter((a) => ["hold", "catch"].includes(a.type) && a.prop === states[i].holding && a.at <= t).map((a) => a.at));
   states.forEach((s, i) => {
     if (s.holding && states.some((o, j) => j !== i && o.holding === s.holding && (grabbed(j) > grabbed(i) || (grabbed(j) === grabbed(i) && j > i)))) s.holding = null;
   });
   resolveInteractions(scene, states, t);
+  resolveTeamCarries(scene, states, t);
   resolveCharacterContacts(scene, states);
+  resolveBalance(scene, states);
   // listeners turn their eyes and head toward whoever is speaking
   let speaker = null, started = -Infinity, ends = 0;
   scene.characters.forEach((ch) => {
@@ -845,11 +1082,16 @@ export function renderScene(scene, t, voices) {
       right: s.reachRight ? { ...s.reachRight, x: s.reachRight.x - x, y: s.reachRight.y - (y + s.yOffset - s.lift) + footHeight(ch.spec, size) } : null,
     };
     for (const a of actionsOf(ch)) {
-      if (a.type !== "hold" && a.type !== "put") continue;
-      const moment = a.type === "hold" ? a.at + reachTime(a) : releaseTime(a), span = a.type === "hold" ? reachTime(a) : 0.3;
+      if (!["hold", "put", "throw", "catch"].includes(a.type)) continue;
+      const moment = a.type === "hold" ? a.at + reachTime(a)
+        : a.type === "throw" ? throwReleaseTime(a)
+          : a.type === "catch" ? a.at : releaseTime(a);
+      const span = a.type === "hold" ? reachTime(a) : 0.3;
       const w = stretch(t, moment, span);
       if (!(w > 0)) continue;
-      const carried = a.type === "put" ? actionsOf(ch).filter((h) => h.type === "hold" && h.at < a.at).at(-1)?.prop : a.prop;
+      const carried = a.type === "put"
+        ? actionsOf(ch).filter((h) => ["hold", "catch"].includes(h.type) && h.at < a.at).at(-1)?.prop
+        : a.prop;
       const target = props.find((p) => p.id === carried);
       if (!target) continue;
       const at = propAt(scene, target, a.type === "hold" ? a.at : moment);

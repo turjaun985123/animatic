@@ -200,3 +200,69 @@ Supported prop interactions are `push` (ball, box, cup or phone) and `kick` (bal
 High-level script lines can also use `{ "who": "kael", "interact": "mina", "interaction": "high-five" }`. If the target is too far away, the scene validator asks the agent to move closer instead of silently stretching the character. All contact and prop trajectories are evaluated from the requested timestamp, so random-access frame rendering remains deterministic.
 
 Run the V3.6 demonstration with `npm run demo:v36` (Sharp and FFmpeg required). It writes `out/animatic-v3.6-demo.mp4`.
+
+## V3.7 agent-native physical animation
+
+V3.7 extends the deterministic interaction layer with stylized balance estimates, mass-aware prop response, pull actions, analytic throw/catch trajectories and coordinated two-character box carrying. It remains a headless JSON engine; no visual editor or mutable physics playback loop is required.
+
+### Prop physical properties
+
+Props may override their default physical profile:
+
+```json
+{
+  "id": "crate",
+  "type": "box",
+  "x": 360,
+  "mass": 4.2,
+  "friction": 0.65,
+  "restitution": 0.08
+}
+```
+
+`mass` must be greater than 0 and at most 20. `friction` and `restitution` range from 0 to 1. Defaults are selected by prop type and are exposed through `DEFAULT_PROP_PHYSICS` and `propPhysics()`.
+
+### Pulling and character balance
+
+`interact` supports `kind: "pull"` for characters and grippable props. Character push/pull contacts keep feet grounded and provide a deterministic balance estimate on each evaluated state. The state includes center-of-mass estimate, left/right support margins, stability and carried load. These are stylized animation-control values, not a full biomechanical solver.
+
+### Throw and catch
+
+A character must hold a holdable prop before throwing it. Throws use a timestamp-evaluated ballistic arc, optional `height` and `flightTime`, and mass/friction/restitution-aware landing or ball roll-out. A receiver can catch the prop during its flight:
+
+```json
+{
+  "characters": [
+    { "id": "sender", "x": 150,
+      "actions": [
+        { "type": "hold", "prop": "ball", "at": 0, "duration": 0.5 },
+        { "type": "throw", "prop": "ball", "to": 430, "at": 0.8, "duration": 0.8, "height": 72, "flightTime": 1.4 }
+      ]
+    },
+    { "id": "receiver", "x": 390,
+      "actions": [
+        { "type": "catch", "prop": "ball", "at": 2.1, "duration": 0.5 }
+      ]
+    }
+  ]
+}
+```
+
+The scene validator checks that the prop is held before release and that the catch occurs within the flight window and within receiver reach. On catch, prop ownership transfers to the receiver and subsequent `put` actions can place it.
+
+### Coordinated two-character carrying
+
+Use one `team-carry` action to move two nearby characters together with a box prop. The engine preserves their spacing, computes a shared carry point, and animates their inward hands and grounded stance:
+
+```json
+{
+  "id": "mina",
+  "actions": [
+    { "type": "team-carry", "target": "tariq", "prop": "crate", "to": 470, "at": 2, "duration": 1.8 }
+  ]
+}
+```
+
+Team-carry is limited to box props whose mass does not exceed 12; both characters and the prop must be within shared reach. The other character does not need a duplicate action.
+
+Run the V3.7 demonstration with `npm run demo:v37` (Sharp and FFmpeg required). It writes `out/animatic-v3.7-demo.mp4` and demonstrates a throw/catch, coordinated box carry, and prop interaction. All trajectories and balance estimates are evaluated from the requested timestamp for deterministic random-access rendering.

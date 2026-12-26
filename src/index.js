@@ -57,6 +57,7 @@ export { MOTION_PRESETS, MOTION_COMPONENTS, springDisplacement, secondaryMotionA
 export { SETS } from "./backdrop.js";
 export { exportMp4 } from "./export.js";
 export { PROPS } from "./props.js";
+export { DEFAULT_PROP_PHYSICS, propPhysics } from "./props.js";
 export { scriptToScene } from "./script.js";
 export { createFilm, renderShot } from "./film.js";
 export { exportFilm, soundArgs } from "./export.js";

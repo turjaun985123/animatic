@@ -11,10 +11,11 @@ const base = (characters, props = [], duration = 4) => ({
 
 test("agent schema advertises character and prop interaction actions", () => {
   assert.ok(ACTIONS.includes("interact"));
-  assert.deepEqual(INTERACTION_KINDS, ["handshake", "high-five", "push", "bump", "kick"]);
+  assert.deepEqual(INTERACTION_KINDS, ["handshake", "high-five", "push", "pull", "bump", "kick"]);
   const action = animateTool.input_schema.properties.characters.items.properties.actions.items;
   assert.ok(action.properties.kind.enum.includes("high-five"));
   assert.ok(action.properties.kind.enum.includes("kick"));
+  assert.ok(action.properties.kind.enum.includes("pull"));
   assert.equal(action.properties.target.type, "string");
   assert.ok(action.properties.strength.maximum === 2.5);
 });
