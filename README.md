@@ -94,3 +94,23 @@ A character can define independent keyframe channels under `tracks`:
 - Track keys are compiled, sorted, validated and frozen with the scene snapshot. Rendering remains deterministic and can sample any timestamp.
 
 Run the V3.2 feature demo with `npm run demo:v32` (Sharp and FFmpeg required). It writes `out/animatic-v3.2-demo.mp4`.
+
+
+## V3.3 agent-native locomotion and acting
+
+V3.3 adds stance-phase foot locking with two-bone leg IK, independent walk/run/sneak gait profiles, and acceleration-driven follow-through for the head, arms and hair. Use `style` on a `walk` action to select the gait; `cadence` and `stride` remain optional overrides. Stance contacts are computed deterministically from the action clock, so they work with random-access frame rendering and compiled scenes.
+
+Timed acting beats use a `react` action:
+
+```js
+{
+  type: "react",
+  kind: "anticipate", // anticipate | recoil | nod | shake | settle
+  at: 4.2,
+  duration: 0.8
+}
+```
+
+`anticipate` compresses and prepares the body, `recoil` produces a brief hit response, `nod` and `shake` animate the head, and `settle` damps residual motion. These actions are plain data and are exposed through the agent tool schema.
+
+Run the V3.3 motion demo with `npm run demo:v33` (Sharp and FFmpeg required). It writes `out/animatic-v3.3-demo.mp4`.

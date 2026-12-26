@@ -14,8 +14,15 @@ import { drawProp, PROPS, HOLDABLE, TOP } from "./props.js";
 import { LIMITS, n, path, INK } from "./draw.js";
 import { TRACK_CHANNELS, TRACK_EASINGS, sortKeys, sampleKeys, mixNumbers } from "./tracks.js";
 
-export const ACTIONS = ["walk", "say", "face", "pose", "turn", "jump", "sit", "hold", "put", "reach"];
-const FIELDS = { walk: ["to"], say: ["text"], face: ["face"], pose: ["pose"], turn: ["yaw"], jump: [], sit: ["on"], hold: ["prop"], put: [], reach: ["hand", "x", "y"] };
+export const ACTIONS = ["walk", "say", "face", "pose", "turn", "jump", "sit", "hold", "put", "reach", "react"];
+export const GAIT_STYLES = ["walk", "run", "sneak"];
+export const REACTION_KINDS = ["anticipate", "recoil", "nod", "shake", "settle"];
+const GAITS = {
+  walk: { stride: 1, cadence: 1, lift: 1 },
+  run: { stride: 0.92, cadence: 1.3, lift: 1.65 },
+  sneak: { stride: 1.12, cadence: 0.65, lift: 0.55 },
+};
+const FIELDS = { walk: ["to"], say: ["text"], face: ["face"], pose: ["pose"], turn: ["yaw"], jump: [], sit: ["on"], hold: ["prop"], put: [], reach: ["hand", "x", "y"], react: ["kind"] };
 const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
 const smooth = (u) => { const k = clamp(u); return k * k * (3 - 2 * k); };
 const num = (v) => typeof v === "number" && Number.isFinite(v);
@@ -161,6 +168,8 @@ export function createScene(input = {}) {
       if (a.type === "walk" && a.to !== undefined && !num(a.to)) errors.push(`${where}: "to" must be a number`);
       if (a.type === "walk" && a.cadence !== undefined && !(num(a.cadence) && a.cadence > 0 && a.cadence <= 8)) errors.push(`${where}: "cadence" must be greater than 0 and at most 8 cycles/second`);
       if (a.type === "walk" && a.stride !== undefined && !(num(a.stride) && a.stride > 0)) errors.push(`${where}: "stride" must be a positive number`);
+      if (a.type === "walk" && a.style !== undefined && !GAIT_STYLES.includes(a.style)) errors.push(`${where}: "style" must be ${GAIT_STYLES.join(", ")}`);
+      if (a.type === "react" && !REACTION_KINDS.includes(a.kind)) errors.push(`${where}: "kind" must be ${REACTION_KINDS.join(", ")}`);
       if (a.type === "reach") {
         if (!["left", "right"].includes(a.hand)) errors.push(`${where}: hand must be left or right`);
         if (!num(a.x) || !num(a.y)) errors.push(`${where}: reach needs numeric world-space x and y`);
@@ -243,12 +252,90 @@ function sampleLookTrack(ch, t, initial) {
     mixNumbers);
 }
 
+/** Build a phase-to-time/root map for every declarative walk segment. */
+function walkSegmentsFor(ch, actions) {
+  let x = ch.x, phase = 0;
+  const segments = [];
+  for (const action of actions) {
+    if (action.type !== "walk") continue;
+    const from = x, to = action.to, dir = Math.sign(to - from);
+    if (!dir) continue;
+    const gait = GAITS[action.style ?? "walk"];
+    const stride = Math.max(1, (action.stride ?? (ch.size ?? 60) * 0.55) * gait.stride);
+    const cycles = Math.max(0.25, action.cadence ? action.cadence * action.duration : Math.abs(to - from) / stride * gait.cadence);
+    const totalPhase = cycles * Math.PI * 2;
+    segments.push({ action, from, to, phaseStart: phase, phaseEnd: phase + totalPhase, totalPhase });
+    phase += totalPhase;
+    x = to;
+  }
+  return segments;
+}
+function segmentAtGaitPhase(segments, phase) {
+  let previous = null;
+  for (const segment of segments) {
+    if (phase < segment.phaseStart) return previous;
+    if (phase <= segment.phaseEnd) return segment;
+    previous = segment;
+  }
+  return previous;
+}
+function rootXAtGaitPhase(ch, segments, phase) {
+  const segment = segmentAtGaitPhase(segments, phase);
+  if (!segment) return ch.x;
+  const u = clamp((phase - segment.phaseStart) / segment.totalPhase);
+  return segment.from + (segment.to - segment.from) * smooth(u);
+}
+function timeAtGaitPhase(segments, phase) {
+  const segment = segmentAtGaitPhase(segments, phase);
+  if (!segment) return segments[0]?.action.at ?? 0;
+  return segment.action.at + clamp((phase - segment.phaseStart) / segment.totalPhase) * segment.action.duration;
+}
+/** Deterministic planted-foot offsets in character-forward space. */
+function plantedFeet(motion, currentX, side, segments, rootTrackAt = null) {
+  const { action, from, to, phase, phaseBase, totalPhase, cycleDistance, dir } = motion;
+  const front = cycleDistance * 0.12;
+  const offsets = {}, contacts = {};
+  for (const [name, phaseOffset] of [["left", 0], ["right", Math.PI]]) {
+    const p = phase + phaseOffset;
+    const cycle = Math.floor(p / (Math.PI * 2));
+    const local = p - cycle * Math.PI * 2;
+    const contactPhase = cycle * Math.PI * 2 - phaseOffset;
+    const contactSegment = segmentAtGaitPhase(segments, contactPhase);
+    const contactFront = contactSegment
+      ? (Math.abs(contactSegment.to - contactSegment.from) / (contactSegment.totalPhase / (Math.PI * 2))) * 0.12
+      : front;
+    const contactX = rootTrackAt
+      ? rootTrackAt(timeAtGaitPhase(segments, contactPhase))
+      : rootXAtGaitPhase({ x: 0 }, segments, contactPhase);
+    contacts[name] = local <= Math.PI;
+    if (contacts[name]) {
+      // Keep the contact's original stride offset when gait style changes mid-stance.
+      offsets[name] = (contactFront + (contactX - currentX) * dir) * (side ? 1 : dir);
+    } else {
+      // During swing, recover smoothly from the rear of the stride to the next contact.
+      const releasePhase = contactPhase + Math.PI;
+      const releaseSegment = segmentAtGaitPhase(segments, releasePhase);
+      const releaseFront = releaseSegment
+        ? (Math.abs(releaseSegment.to - releaseSegment.from) / (releaseSegment.totalPhase / (Math.PI * 2))) * 0.12
+        : front;
+      const releaseX = rootTrackAt
+        ? rootTrackAt(timeAtGaitPhase(segments, releasePhase))
+        : rootXAtGaitPhase({ x: 0 }, segments, releasePhase);
+      const rear = releaseFront + (releaseX - currentX) * dir;
+      const swing = smooth((local - Math.PI) / Math.PI);
+      offsets[name] = (rear + (front - rear) * swing) * (side ? 1 : dir);
+    }
+  }
+  return { offsets, contacts };
+}
+
 /** voices maps a say action to the envelope of its audio file. */
 export function stateAt(ch, t, voices) {
   const actions = actionsOf(ch);
+  const walkSegments = walkSegmentsFor(ch, actions);
   const seed = seedOf(ch.id);
   let side = 0, sit = 0, chair = null, holding = null, carry = null, crouch = 0, air = 0, x = ch.x, yaw = ch.yaw ?? 0, lift = 0, step = null, speech = null, mouth = 0, lips = null, squash = 1;
-  let reachLeft = null, reachRight = null, yOffset = 0;
+  let reachLeft = null, reachRight = null, yOffset = 0, footPlant = null, footContact = null, gaitBounce = 0, walkMotion = null, walkPhaseBase = 0, headMotion = 0, reactionYaw = 0;
   let face = sampleFaceTrack(ch, t, expression(ch.face ?? "neutral"));
   const base = samplePoseTrack(ch, t, poseAngles(ch.pose ?? "stand"));
   const look = sampleLookTrack(ch, t, { x: face.lookX, y: face.lookY });
@@ -260,27 +347,58 @@ export function stateAt(ch, t, voices) {
     if (a.type === "walk") {
       const from = x;
       x = from + (a.to - from) * smooth(u);
-      if (active && a.to !== from) {
-        const w = weight(a, t);
-        // the head turns first, then the body swaps to profile, and back again at the end
-        if (a.view !== "front" && w > 0.6) side = Math.sign(a.to - from);
-        // narrow for a moment around the swap so it reads as a turn, not a jump cut
-        if (a.view !== "front" && a.duration > 0.6) squash = 1 - 0.35 * Math.max(0, 1 - Math.abs(w - 0.6) / 0.35);
-        yaw += (Math.sign(a.to - from) * LIMITS.yaw - yaw) * w;
-        // Phase advances linearly in time. The default cadence is derived from
-        // stride length and travel distance, while an explicit cadence can tune it.
-        const stride = Math.max(1, a.stride ?? (ch.size ?? 60) * 0.55);
-        const cycles = Math.max(0.25, a.cadence ? a.cadence * a.duration : Math.abs(a.to - from) / stride);
-        step = (u * cycles * Math.PI * 2) % (Math.PI * 2);
-        arms.armL[0] += Math.sin(step) * 16 * w;
-        arms.armR[0] -= Math.sin(step) * 16 * w;
-        lift += Math.abs(Math.cos(step)) * (ch.size ?? 60) * 0.07 * w;
+      if (a.to !== from) {
+        const dir = Math.sign(a.to - from), gaitStyle = a.style ?? "walk", gait = GAITS[gaitStyle];
+        const stride = Math.max(1, (a.stride ?? (ch.size ?? 60) * 0.55) * gait.stride);
+        const cycles = Math.max(0.25, a.cadence ? a.cadence * a.duration : Math.abs(a.to - from) / stride * gait.cadence);
+        const totalPhase = cycles * Math.PI * 2;
+        if (active) {
+          const w = weight(a, t), phase = walkPhaseBase + u * totalPhase;
+          // Gait phase carries across consecutive walk actions, including walk-to-run changes.
+          if (a.view !== "front" && w > 0.6) side = dir;
+          if (a.view !== "front" && a.duration > 0.6) squash = 1 - 0.35 * Math.max(0, 1 - Math.abs(w - 0.6) / 0.35);
+          yaw += (dir * LIMITS.yaw - yaw) * w;
+          step = phase % (Math.PI * 2);
+          walkMotion = { action: a, from, to: a.to, u, phase, phaseBase: walkPhaseBase, totalPhase, cycles, cycleDistance: Math.abs(a.to - from) / cycles, dir, gaitStyle, gait };
+          gaitBounce = Math.abs(Math.cos(step)) * (ch.size ?? 60) * 0.07 * gait.lift * w;
+          lift += gaitBounce;
+          arms.armL[0] += Math.sin(step) * 16 * w;
+          arms.armR[0] -= Math.sin(step) * 16 * w;
+          if (u >= 1) walkPhaseBase += totalPhase;
+        } else {
+          walkPhaseBase += totalPhase;
+        }
       }
     } else if (a.type === "reach") {
       const w = weight(a, t);
       if (w > 0) {
         const value = { x: a.x, y: a.y, weight: w, bend: a.bend ?? 1 };
         if (a.hand === "left") reachLeft = value; else reachRight = value;
+      }
+    } else if (a.type === "react") {
+      if (!active) continue;
+      const v = clamp(u), envelope = smooth(v / 0.12) * smooth((1 - v) / 0.3);
+      const damped = Math.exp(-v * 5.5) * Math.sin(v * Math.PI * 6);
+      if (a.kind === "anticipate") {
+        const pulse = Math.sin(Math.PI * clamp(v / 0.42)) * smooth((1 - v) / 0.58);
+        crouch = Math.max(crouch, 0.22 * pulse);
+        yOffset -= (ch.size ?? 60) * 0.035 * pulse;
+        headMotion -= 6 * pulse;
+        arms.armL[0] += 9 * pulse; arms.armR[0] += 9 * pulse;
+      } else if (a.kind === "recoil") {
+        headMotion -= 10 * damped;
+        reactionYaw += 5 * damped;
+        arms.armL[0] -= 13 * envelope; arms.armR[0] -= 13 * envelope;
+        squash = Math.min(squash, 1 - 0.055 * Math.exp(-v * 8));
+        air += (ch.size ?? 60) * 0.035 * Math.max(0, damped);
+      } else if (a.kind === "nod") {
+        headMotion += 8 * Math.sin(v * Math.PI * 4) * envelope;
+      } else if (a.kind === "shake") {
+        reactionYaw += 11 * Math.sin(v * Math.PI * 6) * envelope;
+      } else if (a.kind === "settle") {
+        headMotion += 5 * damped;
+        yOffset += (ch.size ?? 60) * 0.018 * damped;
+        arms.armL[0] += 2.5 * damped; arms.armR[0] -= 2.5 * damped;
       }
     } else if (a.type === "hold") {
       // once picked up, an item stays in the hand until it is put down
@@ -330,18 +448,38 @@ export function stateAt(ch, t, voices) {
     if (moved("armR") > 20 && moved("armL") < 18) arms.armL = arms.armL.map((v, i) => v + (arms.armR[i] - v) * k);
     arms.armR = arms.armR.map((v, i) => v + ([35, 75][i] - v) * k);
   }
+  yaw += reactionYaw;
   // Declarative root tracks are an absolute transform layer over action-driven motion.
   const rootKeys = tracksOf(ch).root;
   const root = rootKeys.length ? sampleRootTrack(ch, t) : { x, y: 0, yaw, tilt: 0 };
   if (rootKeys.some((key) => key.x !== undefined)) x = root.x;
   if (rootKeys.some((key) => key.y !== undefined)) yOffset = root.y;
   if (rootKeys.some((key) => key.yaw !== undefined)) yaw = root.yaw;
+  if (walkMotion) {
+    const rootTrackDrivesX = rootKeys.some((key) => key.x !== undefined);
+    const rootAt = rootTrackDrivesX ? (time) => sampleRootTrack(ch, time).x : null;
+    const plants = plantedFeet(walkMotion, x, side, walkSegments, rootAt);
+    footPlant = plants.offsets;
+    footContact = plants.contacts;
+  }
   const lids = blinkAt(t, seed);
   face = { ...face, wide: lips === null ? face.wide : face.wide * lips, open: face.open * (1 - lids), mouth: Math.max(speech === null ? face.mouth : face.mouth * 0.15, mouth) };
   const breath = Math.sin(t * Math.PI * 0.6 + (seed % 7));
-  // small idle motion so nobody stands frozen
+  // Secondary motion follows travel velocity/acceleration instead of being a static loop.
+  let velocity = 0, acceleration = 0, hairLag = 0, headLag = 0;
+  if (walkMotion) {
+    const { action, from, to, u, gait } = walkMotion, size = ch.size ?? 60;
+    velocity = (to - from) * 6 * u * (1 - u) / action.duration;
+    acceleration = (to - from) * 6 * (1 - 2 * u) / (action.duration * action.duration);
+    const v = clamp(velocity / (size * 2), -1, 1), acc = clamp(acceleration / (size * 5), -1, 1);
+    hairLag = v * 0.38 - acc * 0.2;
+    headLag = -v * 2.8 - acc * 1.1;
+    for (const [key, sign] of [["armL", 1], ["armR", -1]]) arms[key][1] += acc * sign * 3.5;
+  }
+  // Small idle motion so nobody stands frozen.
   if (step === null) for (const [key, sign] of [["armL", 1], ["armR", -1]]) arms[key][0] += breath * sign * 1.5;
-  return { crouch, air, squash, side, sit, chair, holding, x, yOffset, yaw, lift, step, arms, face, speech, reachLeft, reachRight, tilt: root.tilt + breath * 0.8, breath, sway: Math.sin(t * 2.2 + (seed % 5)) * (step === null ? 0.25 : 1) };
+  const sway = Math.sin(t * 2.2 + (seed % 5)) * (step === null ? 0.25 : 0.72) + hairLag;
+  return { crouch, air, squash, side, sit, chair, holding, x, yOffset, yaw, lift, step, footPlant, footContact, gaitBounce, gaitStyle: walkMotion?.gaitStyle ?? null, gaitPhase: walkMotion?.phase ?? null, gaitCycles: walkMotion?.cycles ?? null, arms, face, speech, reachLeft, reachRight, tilt: root.tilt + breath * 0.8 + headLag + headMotion, breath, sway };
 }
 
 const escape = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -485,7 +623,7 @@ export function renderScene(scene, t, voices) {
       const at = propAt(scene, target, a.type === "hold" ? a.at : moment);
       reach.right = { x: at.x - x, y: at.y - (target.size ?? size) * 0.25 - (y + s.yOffset - s.lift) + footHeight(ch.spec, size), weight: w };
     }
-    cast += characterGroup(ch.spec ?? {}, { reach, crouch: s.crouch, air: s.air, squash: s.squash, side: s.side, sit: s.sit, held: inHand, x, y: y + s.yOffset - s.lift, size, yaw: s.yaw, tilt: s.tilt, pose: s.arms, face: s.face, step: s.step, sway: s.sway, id: ch.id });
+    cast += characterGroup(ch.spec ?? {}, { reach, footPlant: s.footPlant, footContact: s.footContact, footPlantLift: s.gaitBounce, crouch: s.crouch, air: s.air, squash: s.squash, side: s.side, sit: s.sit, held: inHand, x, y: y + s.yOffset - s.lift, size, yaw: s.yaw, tilt: s.tilt, pose: s.arms, face: s.face, step: s.step, sway: s.sway, id: ch.id });
     const tall = (ch.spec?.build === "tall" ? 5.6 : 4.3) * size;
     // bubbles stay in screen space so their text is always readable
     if (s.speech !== null) bubbles += bubble(s.speech, x * main.zoom + main.tx, (y + s.yOffset - s.lift - tall - size * 0.6) * main.zoom + main.ty, W, H, placed);
