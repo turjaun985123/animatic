@@ -16,7 +16,7 @@ import { TRACK_CHANNELS, TRACK_EASINGS, sortKeys, sampleKeys, mixNumbers } from 
 import { secondaryMotionAt, validateMotionConfig } from "./motion.js";
 import { planPath, pathDistance, samplePath } from "./pathfinding.js";
 
-export const ACTIONS = ["walk", "navigate", "approach", "formation", "say", "face", "pose", "turn", "jump", "sit", "hold", "put", "throw", "catch", "team-carry", "reach", "react", "gesture", "interact", "crouch", "fall", "recover"];
+export const ACTIONS = ["walk", "navigate", "approach", "follow", "formation", "say", "face", "pose", "turn", "jump", "sit", "hold", "put", "throw", "catch", "team-carry", "reach", "react", "gesture", "interact", "crouch", "fall", "recover"];
 export const GAIT_STYLES = ["walk", "run", "sneak"];
 export const REACTION_KINDS = ["anticipate", "recoil", "nod", "shake", "settle"];
 export const GESTURE_KINDS = ["open", "point", "fist", "pinch", "thumbs-up", "beckon", "stop"];
@@ -26,7 +26,7 @@ const GAITS = {
   run: { stride: 0.92, cadence: 1.3, lift: 1.65 },
   sneak: { stride: 1.12, cadence: 0.65, lift: 0.55 },
 };
-const FIELDS = { walk: ["to"], navigate: ["x", "y"], approach: ["target"], formation: ["target", "x", "y"], say: ["text"], face: ["face"], pose: ["pose"], turn: ["yaw"], jump: [], sit: ["on"], hold: ["prop"], put: [], throw: ["prop", "to"], catch: ["prop"], "team-carry": ["target", "prop", "to"], reach: ["hand", "x", "y"], react: ["kind"], gesture: ["hand", "gesture"], interact: ["target", "kind"], crouch: [], fall: [], recover: [] };
+const FIELDS = { walk: ["to"], navigate: ["x", "y"], approach: ["target"], follow: ["target"], formation: ["target", "x", "y"], say: ["text"], face: ["face"], pose: ["pose"], turn: ["yaw"], jump: [], sit: ["on"], hold: ["prop"], put: [], throw: ["prop", "to"], catch: ["prop"], "team-carry": ["target", "prop", "to"], reach: ["hand", "x", "y"], react: ["kind"], gesture: ["hand", "gesture"], interact: ["target", "kind"], crouch: [], fall: [], recover: [] };
 const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
 const smooth = (u) => { const k = clamp(u); return k * k * (3 - 2 * k); };
 const num = (v) => typeof v === "number" && Number.isFinite(v);
@@ -206,6 +206,13 @@ export function createScene(input = {}) {
         if (targetCharacter && a.target === ch.id) errors.push(`${where}: a character cannot approach itself`);
         if (a.distance !== undefined && !(num(a.distance) && a.distance > 0 && a.distance <= 1000)) errors.push(`${where}: distance must be greater than 0 and at most 1000`);
       }
+      if (a.type === "follow") {
+        const target = (characters ?? []).find((candidate) => candidate.id === a.target);
+        if (!target || target.id === ch.id) errors.push(`${where}: target must name another character`);
+        if (a.distance !== undefined && !(num(a.distance) && a.distance >= 20 && a.distance <= 1000)) errors.push(`${where}: distance must be between 20 and 1000`);
+        if (a.side !== undefined && ![-1, 1].includes(a.side)) errors.push(`${where}: side must be -1 or 1`);
+        if (a.style !== undefined && !GAIT_STYLES.includes(a.style)) errors.push(`${where}: style must be ${GAIT_STYLES.join(", ")}`);
+      }
       if (a.type === "formation") {
         const target = (characters ?? []).find((candidate) => candidate.id === a.target);
         if (!target || target.id === ch.id) errors.push(`${where}: target must name another character`);
@@ -272,7 +279,7 @@ export function createScene(input = {}) {
         if (!num(a.to)) errors.push(`${where}: "to" must be a numeric destination x coordinate`);
         if (a.target === ch.id) errors.push(`${where}: a character cannot team-carry with itself`);
       }
-      const busyKeys = ["walk", "navigate", "approach", "formation"].includes(a.type) ? ["movement"]
+      const busyKeys = ["walk", "navigate", "approach", "follow", "formation"].includes(a.type) ? ["movement"]
         : a.type === "reach" ? [`reach:${a.hand}`]
           : a.type === "gesture" ? (a.hand === "both" ? ["gesture:left", "gesture:right"] : [`gesture:${a.hand}`])
             : a.type === "interact" ? ["interact"] : a.type === "team-carry" ? ["team-carry"] : [a.type];
@@ -377,7 +384,34 @@ export function createScene(input = {}) {
   // Normalize navigation into immutable, timestamp-addressable routes. A single
   // formation command produces synchronized routes for both participants.
   const normalizedCharacters = characters.map((ch) => ({ ...ch, actions: actionsOf(ch).map((action) => ({ ...action })) }));
+  const baseY = (ch) => ch.y ?? height * 0.82 + (ch.size ?? 60) * 0.4;
   const normalizedById = new Map(normalizedCharacters.map((ch) => [ch.id, ch]));
+  // Following is evaluated from target timestamps. Reject cyclic dependency
+  // graphs so random-access evaluation cannot depend on character iteration order.
+  const followEdges = new Map(normalizedCharacters.map((actor) => [actor.id,
+    (actor.actions ?? []).filter((action) => action.type === "follow").map((action) => action.target)]));
+  const visitingFollow = new Set(), visitedFollow = new Set();
+  const visitFollow = (id) => {
+    if (visitingFollow.has(id)) { errors.push(`cyclic follow dependency involving "${id}"`); return; }
+    if (visitedFollow.has(id)) return;
+    visitingFollow.add(id);
+    for (const targetId of followEdges.get(id) ?? []) if (followEdges.has(targetId)) visitFollow(targetId);
+    visitingFollow.delete(id);
+    visitedFollow.add(id);
+  };
+  for (const id of followEdges.keys()) visitFollow(id);
+  for (const actor of normalizedCharacters) for (const action of actor.actions ?? []) if (action.type === "follow") {
+    const target = normalizedById.get(action.target);
+    if (!target) continue;
+    const follows = (actor.actions ?? []).filter((candidate) => candidate.type === "follow");
+    if (follows.length > 1) errors.push(`${actor.id}: only one follow action per character is supported in V3.9`);
+    const startState = stateAt(actor, action.at), targetState = stateAt(target, action.at);
+    const side = action.side ?? (startState.x <= targetState.x ? -1 : 1);
+    action._followFrom = { x: startState.x, y: baseY(actor) + startState.yOffset };
+    action._followSide = side;
+    action._followDistance = action.distance ?? ((actor.size ?? 60) + (target.size ?? 60)) * 0.7;
+    action._followBaseY = baseY(actor);
+  }
   for (const actor of characters) for (const action of actor.actions ?? []) if (action.type === "formation") {
     const partner = normalizedById.get(action.target);
     if (!partner) continue;
@@ -386,7 +420,6 @@ export function createScene(input = {}) {
       && candidate.at < action.at + action.duration && action.at < candidate.at + candidate.duration);
     if (movementConflict) errors.push(`${actor.id} formation at ${action.at}: partner "${action.target}" has a conflicting movement action`);
   }
-  const baseY = (ch) => ch.y ?? height * 0.82 + (ch.size ?? 60) * 0.4;
   const tasks = normalizedCharacters.flatMap((ch) => ch.actions
     .filter((action) => ["navigate", "approach", "formation"].includes(action.type))
     .map((action) => ({ actor: ch, action })))
@@ -448,6 +481,28 @@ export function createScene(input = {}) {
         actor.actions.sort((a, b) => a.at - b.at);
         partner.actions.sort((a, b) => a.at - b.at);
       } catch (error) { errors.push(`${actor.id} formation at ${action.at}: ${error.message}`); }
+    }
+  }
+  if (!errors.length) {
+    // Resolve follower endpoints from target to follower, so chained follows
+    // have a stable frozen endpoint after each authored follow window.
+    const followOrder = [], seenFollow = new Set();
+    const orderFollow = (id) => {
+      if (seenFollow.has(id)) return;
+      seenFollow.add(id);
+      for (const targetId of followEdges.get(id) ?? []) if (followEdges.has(targetId)) orderFollow(targetId);
+      followOrder.push(id);
+    };
+    for (const id of followEdges.keys()) orderFollow(id);
+    for (const id of followOrder) {
+      const actor = normalizedById.get(id);
+      for (const action of actor?.actions ?? []) if (action.type === "follow") {
+        const target = normalizedById.get(action.target);
+        if (!target) continue;
+        const targetState = stateAt(target, action.at + action.duration);
+        action._followTo = { x: targetState.x + (action._followSide ?? -1) * (action._followDistance ?? 0),
+          y: baseY(target) + targetState.yOffset };
+      }
     }
   }
   if (!errors.length) {
@@ -687,6 +742,13 @@ export function stateAt(ch, t, voices) {
         walkPhaseBase += totalPhase;
       }
       if (Math.abs(x - previousX) > 0.5 && a.view !== "front") side = dir;
+    } else if (a.type === "follow") {
+      // Once a follow window ends, keep its final target-relative position as
+      // the character's base state. During the window statesAt applies live tracking.
+      if (t >= a.at + a.duration && a._followTo) {
+        x = a._followTo.x;
+        yOffset = a._followTo.y - (a._followBaseY ?? (ch.y ?? 0));
+      }
     } else if (a.type === "reach") {
       const w = weight(a, t);
       if (w > 0) {
@@ -1193,7 +1255,51 @@ function resolveBalance(scene, states) {
 
 /** Every character's state, with what depends on the others: ownership, contact and interactions. */
 export function statesAt(scene, t, voices) {
-  const states = scene.characters.map((ch) => stateAt(ch, t, voices));
+  const baseYFor = (ch) => ch.y ?? scene.height * 0.82 + (ch.size ?? 60) * 0.4;
+  // Resolve target follow chains recursively. Every target is evaluated at the
+  // requested timestamp (clamped to its follow window), not at playback time.
+  const followStateAt = (index, time, visiting = new Set()) => {
+    const ch = scene.characters[index];
+    const state = stateAt(ch, time, voices);
+    const follow = actionsOf(ch).filter((action) => action.type === "follow" && time >= action.at).at(-1);
+    if (!follow || visiting.has(index)) return state;
+    const targetIndex = scene.characters.findIndex((candidate) => candidate.id === follow.target);
+    if (targetIndex < 0) return state;
+    const nextVisiting = new Set(visiting);
+    nextVisiting.add(index);
+    const targetTime = Math.min(time, follow.at + follow.duration);
+    const targetState = followStateAt(targetIndex, targetTime, nextVisiting);
+    const target = scene.characters[targetIndex];
+    const fromState = follow._followFrom ?? stateAt(ch, follow.at, voices);
+    const start = follow._followFrom ?? { x: fromState.x, y: baseYFor(ch) + fromState.yOffset };
+    const side = follow._followSide ?? (start.x <= targetState.x ? -1 : 1);
+    const gap = follow._followDistance ?? ((ch.size ?? 60) + (target.size ?? 60)) * 0.7;
+    const destination = { x: targetState.x + side * gap, y: baseYFor(target) + targetState.yOffset };
+    const progress = smooth(clamp((time - follow.at) / follow.duration));
+    let position;
+    try {
+      const route = planPath(start, destination, scene.obstacles ?? [], { clearance: (ch.size ?? 60) * 0.28 });
+      position = samplePath(route.points, progress);
+    } catch {
+      position = { x: start.x + (destination.x - start.x) * progress, y: start.y + (destination.y - start.y) * progress };
+    }
+    state.x = position.x;
+    state.yOffset = position.y - baseYFor(ch);
+    const previousProgress = Math.max(0, progress - 0.02);
+    const previousX = start.x + (destination.x - start.x) * previousProgress;
+    const dir = Math.sign(position.x - previousX) || side;
+    if (time <= follow.at + follow.duration && progress > 0.01) {
+      const style = follow.style ?? "walk", cadence = style === "run" ? 1.3 : style === "sneak" ? 0.65 : 1;
+      const phase = (time - follow.at) * (follow.cadence ?? 1.15) * cadence * Math.PI * 2;
+      state.step = phase % (Math.PI * 2);
+      state.gaitPhase = phase;
+      state.gaitStyle = style;
+      state.side = dir;
+      state.lift += Math.abs(Math.cos(phase)) * (ch.size ?? 60) * (style === "run" ? 0.1 : 0.055);
+    }
+    return state;
+  };
+  const states = scene.characters.map((_, index) => followStateAt(index, t));
   // an item taken by someone else leaves the first person's hand
   const grabbed = (i) => Math.max(...(scene.characters[i].actions ?? []).filter((a) => ["hold", "catch"].includes(a.type) && a.prop === states[i].holding && a.at <= t).map((a) => a.at));
   states.forEach((s, i) => {
