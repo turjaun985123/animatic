@@ -1,6 +1,7 @@
 /** Turn a script into a timed scene: placement, timing, turns and camera are worked out here. */
 import { createScene, stateAt } from "./timeline.js";
 import { resolveAudio, loadEnvelope } from "./audio.js";
+import { speak } from "./tts.js";
 
 /** Reading time by visible characters. Bangla clusters carry more sound than Latin letters. */
 export function lineSeconds(text) {
@@ -18,7 +19,7 @@ export function frameShot(speakerX, xs, size, width, height) {
   return { x: Math.round(x), y: Math.round(height * 0.82 - (height * 0.32) / zoom), zoom: Math.round(zoom * 100) / 100 };
 }
 
-export async function scriptToScene(script = {}, { audioDir } = {}) {
+export async function scriptToScene(script = {}, { audioDir, tts } = {}) {
   const { cast = [], lines = [], props = [], set = "park", closeUps = true, width = 1280, height = 720, fps = 30, title } = script;
   if (!Array.isArray(cast) || cast.length < 1 || cast.length > 4) throw new Error("cast must list 1 to 4 characters");
   if (!Array.isArray(lines) || lines.length === 0) throw new Error("lines must be a non-empty list");
@@ -78,9 +79,10 @@ export async function scriptToScene(script = {}, { audioDir } = {}) {
     let duration = line.duration;
     if (line.text !== undefined) {
       if (typeof line.text !== "string" || !line.text) throw new Error(`${where}: "text" must be words`);
-      if (duration === undefined && line.audio) duration = (await loadEnvelope(await resolveAudio(line.audio, audioDir))).seconds;
+      const audio = line.audio ?? (tts ? await speak(tts, { text: line.text, voice: cast.find((c) => c.id === who.id).voice }, audioDir) : undefined);
+      if (duration === undefined && audio) duration = (await loadEnvelope(await resolveAudio(audio, audioDir))).seconds;
       duration ??= lineSeconds(line.text);
-      who.actions.push({ type: "say", at: t, duration, text: line.text, ...(line.audio ? { audio: line.audio } : {}) });
+      who.actions.push({ type: "say", at: t, duration, text: line.text, ...(audio ? { audio } : {}) });
       subtitles.push({ from: t, to: t + duration, text: line.text });
       if (closeUps && characters.length > 1) {
         const x = stateAt(who, t).x, xs = characters.map((c) => stateAt(c, t).x).filter((v) => v > 0 && v < width);
