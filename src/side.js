@@ -1,24 +1,31 @@
 /** Profile view, drawn facing right and mirrored for left. Head centre is (0, 0). */
 import { n, INK, shade, light, path, ellipse } from "./draw.js";
+import { proportions, chain, reachFor, degrees, solveIK } from "./rig.js";
+import { poseAngles, POSES } from "./body.js";
 
-export function drawSide(c, ex, r, step, sway) {
-  const tall = c.build === "tall", torso = r * (tall ? 1.45 : 1.05), leg = r * (tall ? 1.7 : 0.9);
-  const top = r * 0.98, hip = top + torso, foot = hip + leg, lw = r * 0.04;
+export function drawSide(c, ex, r, step, sway, { pose = "stand", sit = 0, held = null, reach = null } = {}) {
+  const { torso, leg, top, hip, foot } = proportions(c, r);
+  const lw = r * 0.04, drop = leg * 0.5 * sit, angles = poseAngles(pose);
   const stroke = `stroke="${INK}" stroke-width="${n(lw)}"`;
   const limb = (pts, color, w) => { const d = "M " + pts.map((q) => `${n(q[0])} ${n(q[1])}`).join(" L "); return path(d, "none", INK, w + r * 0.08) + path(d, "none", color, w); };
   // thigh swings from the hip; the knee bends only while the leg travels forward
   const oneLeg = (phase, tone) => {
     const a = Math.sin(phase) * 0.5, bend = Math.max(0, Math.cos(phase)) * 0.9, l = (leg - r * 0.1) / 2;
-    const knee = [Math.sin(a) * l, hip + Math.cos(a) * l];
-    const ankle = [knee[0] + Math.sin(a - bend) * l, knee[1] + Math.cos(a - bend) * l];
-    return limb([[0, hip - r * 0.05], knee, ankle], shade(c.pants, tone), r * 0.32) + ellipse(ankle[0] + r * 0.13, ankle[1] + r * 0.1, r * 0.3, r * 0.15, c.shoes, stroke);
+    let joints = chain([0, hip], a, -bend, l, l);
+    // seated: keep the foot on the floor and solve for the knee in front of the body
+    if (sit > 0) joints = solveIK([0, hip + drop], [joints.end[0] + (l - joints.end[0]) * sit, joints.end[1] + (foot - r * 0.12 - joints.end[1]) * sit], l, l, -1);
+    const { mid: knee, end: ankle } = joints;
+    return limb([[0, hip + drop - r * 0.05], knee, ankle], shade(c.pants, tone), r * 0.32) + ellipse(ankle[0] + r * 0.13, ankle[1] + r * 0.1, r * 0.3, r * 0.15, c.shoes, stroke);
   };
-  const oneArm = (phase, tone) => {
-    const a = Math.sin(phase) * 0.55, len = torso * 0.45, s = [0, top + r * 0.27];
-    const elbow = [Math.sin(a) * len, s[1] + Math.cos(a) * len];
-    const hand = [elbow[0] + Math.sin(a + 0.35) * len, elbow[1] + Math.cos(a + 0.35) * len];
+  // the profile arm swings with the walk, plus however far the pose differs from standing
+  const oneArm = (phase, tone, key, item = null, target = null) => {
+    const [da, db] = degrees(angles[key].map((v, i) => v - POSES.stand[key][i]));
+    const a = Math.sin(phase) * (item ? 0.1 : 0.55) + da, len = torso * 0.45, s = [0, top + r * 0.27];
+    let joints = chain(s, a, 0.35 + db, len, len);
+    if (target) joints = reachFor(joints, { ...target, y: target.y - drop }, len, len, 1);
+    const { mid: elbow, end: hand } = joints;
     const sleeve = [(s[0] + elbow[0] * 3) / 4, (s[1] + elbow[1] * 3) / 4];
-    return limb([s, elbow, hand], shade(c.skin, tone), r * 0.19) + limb([s, sleeve], shade(c.shirt, tone), r * 0.3) + ellipse(hand[0], hand[1], r * 0.14, r * 0.14, shade(c.skin, tone), stroke);
+    return limb([s, elbow, hand], shade(c.skin, tone), r * 0.19) + limb([s, sleeve], shade(c.shirt, tone), r * 0.3) + ellipse(hand[0], hand[1], r * 0.14, r * 0.14, shade(c.skin, tone), stroke) + (item ? item(hand[0], hand[1]) : "");
   };
   const body = `M ${n(-r * 0.22)} ${n(top)} C ${n(-r * 0.46)} ${n(top + r * 0.3)} ${n(-r * 0.36)} ${n(hip)} ${n(-r * 0.3)} ${n(hip)} Q 0 ${n(hip + r * 0.14)} ${n(r * 0.3)} ${n(hip)} C ${n(r * 0.42)} ${n(hip - r * 0.4)} ${n(r * 0.42)} ${n(top + r * 0.2)} ${n(r * 0.22)} ${n(top)} Z`;
   const head = path(`M ${n(-r)} ${n(-r * 0.1)} C ${n(-r)} ${n(-r * 1.4)} ${n(r)} ${n(-r * 1.4)} ${n(r * 0.95)} ${n(-r * 0.1)} Q ${n(r * 0.93)} ${n(r * 0.12)} ${n(r * 1.14)} ${n(r * 0.32)} Q ${n(r * 1.08)} ${n(r * 0.44)} ${n(r * 0.9)} ${n(r * 0.45)} C ${n(r * 0.9)} ${n(r * 1.1)} ${n(r * 0.2)} ${n(r * 1.12)} ${n(-r * 0.2)} ${n(r * 0.88)} C ${n(-r * 0.7)} ${n(r * 0.75)} ${n(-r)} ${n(r * 0.35)} ${n(-r)} ${n(-r * 0.1)} Z`, c.skin, INK, lw);
@@ -44,5 +51,8 @@ export function drawSide(c, ex, r, step, sway) {
   const blush = ellipse(r * 0.45, r * 0.42, r * 0.14, r * 0.08, "#f0607a", `opacity="${n(ex.blush * 0.4)}"`);
   const glasses = c.glasses ? ellipse(r * 0.62, eyeY, r * 0.22, r * 0.3, "none", `stroke="#4a3b52" stroke-width="${n(r * 0.045)}"`) + path(`M ${n(r * 0.4)} ${n(eyeY)} L ${n(-r * 0.15)} ${n(eyeY)}`, "none", "#4a3b52", r * 0.045) : "";
   const neck = limb([[0, r * 0.7], [0, top + r * 0.08]], shade(c.skin, 0.12), r * 0.26);
-  return { foot, svg: back + oneArm(step, 0.2) + oneLeg(step + Math.PI, 0.2) + oneLeg(step, 0) + neck + path(body, c.shirt, INK, lw) + oneArm(step + Math.PI, 0) + head + blush + eye + brow + mouth + ear + hair + glasses };
+  const lower = (svg) => (drop ? `<g transform="translate(0 ${n(drop)})">${svg}</g>` : svg);
+  const far = oneArm(step, 0.2, "armL"), near = oneArm(step + Math.PI, 0, "armR", held, reach);
+  const behind = lower(back) + lower(far), legs = oneLeg(step + Math.PI, 0.2) + oneLeg(step, 0);
+  return { foot, svg: behind + legs + lower(neck + path(body, c.shirt, INK, lw) + near + head + blush + eye + brow + mouth + ear + hair + glasses) };
 }

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /** animatic <input.json> <output.mp4|.png> [--audio folder]. A .png output is a storyboard. Input: a scene, a film {shots} or a script {cast, lines}. */
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, writeFile, mkdir } from "node:fs/promises";
+import { dirname } from "node:path";
 import { toPng } from "../src/raster.js";
 import { exportFilm, scriptToScene, storyboard, toSrt } from "../src/index.js";
 
@@ -16,6 +17,7 @@ try {
   const data = JSON.parse(await readFile(input, "utf8"));
   const toShot = (s) => (s.lines ? scriptToScene(s, { audioDir }) : s);
   const film = data.shots ? { ...data, shots: await Promise.all(data.shots.map(toShot)) } : { shots: [await toShot(data)], fade: 0 };
+  await mkdir(dirname(output), { recursive: true });
   if (output.endsWith(".png")) {
     await writeFile(output, await toPng(storyboard(film)));
     console.log({ file: output });
