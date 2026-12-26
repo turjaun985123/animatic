@@ -18,6 +18,9 @@ const svg = svgDocument(400, 400, hero);
 
 A shot needs only `cast` and `lines`; placement, timing and camera are automatic. Add `title` to a shot, and `"music": { "file": "song.mp3" }` to the film (with `--audio folder`). Music gets quieter under recorded voices.
 
+Lines can also move people: `{ "who": "mina", "walk": "left" }`, `{ "who": "mina", "sit": "chair" }`, `"hold": "cup"`, `{ "wait": 1 }`, and a cast member can `"enter": "left"`. A `.srt` file is written next to the video.
+`node bin/animatic.js examples/story.json out/board.png` draws a storyboard first.
+
 ## Status
 Done: character design, expressions, 2.5D head turn (±28°), poses, timeline (walk, talk, jump, turn), blinking, MP4 export, agent tools.
 Also done: camera pan and zoom, parallax sets (park, city, night, room).

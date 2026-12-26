@@ -1,5 +1,6 @@
 import { writeFileSync, mkdirSync } from "node:fs";
 import { characterGroup, svgDocument, EXPRESSIONS, HAIR_STYLES, POSES } from "../src/index.js";
+import { toPng } from "../src/raster.js";
 
 const hero = { name: "Mina", hairStyle: "bob" };
 let out = "";
@@ -13,5 +14,4 @@ void HAIR_STYLES;
 mkdirSync("out", { recursive: true });
 const svg = svgDocument(1600, 1030, out);
 writeFileSync("out/sheet.svg", svg);
-const { Resvg } = await import("@resvg/resvg-js").catch(() => ({}));
-if (Resvg) writeFileSync("out/sheet.png", new Resvg(svg, { font: { loadSystemFonts: true } }).render().asPng());
+writeFileSync("out/sheet.png", await toPng(svg));

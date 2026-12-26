@@ -1,8 +1,9 @@
-/** MP4 export. Needs @resvg/resvg-js and an ffmpeg binary on PATH. */
+/** MP4 export. Needs sharp and an ffmpeg binary on PATH. */
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { createFilm, renderShot } from "./film.js";
 import { resolveAudio, loadEnvelope } from "./audio.js";
+import { toPng } from "./raster.js";
 
 /** Build ffmpeg audio arguments: voice clips at their times, music looped and lowered under speech. */
 export function soundArgs(clips, music, duration) {
@@ -25,7 +26,6 @@ export function soundArgs(clips, music, duration) {
 
 export async function exportFilm(input, file, { audioDir } = {}) {
   const film = createFilm(input);
-  const { Resvg } = await import("@resvg/resvg-js");
   const voices = new Map(), clips = [], warnings = [];
   for (const shot of film.shots) for (const ch of shot.scene.characters) for (const a of ch.actions ?? []) {
     if (a.audio === undefined) continue;
@@ -47,7 +47,7 @@ export async function exportFilm(input, file, { audioDir } = {}) {
   let frames = 0;
   try {
     for (const [index, shot] of film.shots.entries()) for (let i = 0; i < shot.frames && ffmpeg.exitCode === null; i++, frames++) {
-      const png = new Resvg(renderShot(film, index, i / film.fps, voices), { font: { loadSystemFonts: true } }).render().asPng();
+      const png = await toPng(renderShot(film, index, i / film.fps, voices));
       if (!ffmpeg.stdin.write(png)) await Promise.race([once(ffmpeg.stdin, "drain"), done]);
     }
   } catch (error) {
