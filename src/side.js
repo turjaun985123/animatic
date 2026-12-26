@@ -18,6 +18,7 @@ export function drawSide(c, ex, r, step, sway, { pose = "stand", sit = 0, held =
     return limb([[0, hip + drop - r * 0.05], knee, ankle], shade(c.pants, tone), r * 0.32) + ellipse(ankle[0] + r * 0.13, ankle[1] + r * 0.1, r * 0.3, r * 0.15, c.shoes, stroke);
   };
   // the profile arm swings with the walk, plus however far the pose differs from standing
+  let raised = false;
   const oneArm = (phase, tone, key, item = null, target = null) => {
     const [da, db] = degrees(angles[key].map((v, i) => v - POSES.stand[key][i]));
     const a = Math.sin(phase) * (item ? 0.1 : 0.55) + da, len = torso * 0.45, s = [0, top + r * 0.27];
@@ -25,6 +26,7 @@ export function drawSide(c, ex, r, step, sway, { pose = "stand", sit = 0, held =
     if (target) joints = reachFor(joints, { ...target, y: target.y - drop }, len, len, 1);
     const { mid: elbow, end: hand } = joints;
     const sleeve = [(s[0] + elbow[0] * 3) / 4, (s[1] + elbow[1] * 3) / 4];
+    if (key === "armR") raised = hand[1] < top;
     return limb([s, elbow, hand], shade(c.skin, tone), r * 0.19) + limb([s, sleeve], shade(c.shirt, tone), r * 0.3) + ellipse(hand[0], hand[1], r * 0.14, r * 0.14, shade(c.skin, tone), stroke) + (item ? item(hand[0], hand[1]) : "");
   };
   const body = `M ${n(-r * 0.22)} ${n(top)} C ${n(-r * 0.46)} ${n(top + r * 0.3)} ${n(-r * 0.36)} ${n(hip)} ${n(-r * 0.3)} ${n(hip)} Q 0 ${n(hip + r * 0.14)} ${n(r * 0.3)} ${n(hip)} C ${n(r * 0.42)} ${n(hip - r * 0.4)} ${n(r * 0.42)} ${n(top + r * 0.2)} ${n(r * 0.22)} ${n(top)} Z`;
@@ -54,5 +56,5 @@ export function drawSide(c, ex, r, step, sway, { pose = "stand", sit = 0, held =
   const lower = (svg) => (drop ? `<g transform="translate(0 ${n(drop)})">${svg}</g>` : svg);
   const far = oneArm(step, 0.2, "armL"), near = oneArm(step + Math.PI, 0, "armR", held, reach);
   const behind = lower(back) + lower(far), legs = oneLeg(step + Math.PI, 0.2) + oneLeg(step, 0);
-  return { foot, svg: behind + legs + lower(neck + path(body, c.shirt, INK, lw) + near + head + blush + eye + brow + mouth + ear + hair + glasses) };
+  return { foot, svg: behind + legs + lower(neck + path(body, c.shirt, INK, lw) + (raised ? "" : near) + head + blush + eye + brow + mouth + ear + hair + glasses + (raised ? near : "")) };
 }
